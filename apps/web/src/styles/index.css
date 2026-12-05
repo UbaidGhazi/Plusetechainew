@@ -1,2 +1,26 @@
 @import "tailwindcss";
-/* Section 2: @import "./pulse-theme-v2.css"; goes here, after tailwindcss. */
+@import "./pulse-theme-v2.css";
+
+/* Self-hosted fonts (no third-party font requests). Inter's opsz axis gives the display
+   optical size automatically at heading sizes; "Inter Display" itself is not on npm. */
+@import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+
+/* Map the theme's font tokens to the npm family names, keeping the spec's fallbacks. */
+@theme {
+  --font-display: "Inter Display", "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    color: var(--color-text);
+    background: var(--color-page);
+    font-optical-sizing: auto;
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    color: var(--color-text-strong);
+  }
+}

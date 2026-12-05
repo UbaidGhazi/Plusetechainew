@@ -1,0 +1,67 @@
+/* Pulse BusinessOS theme v2. Tailwind v4: import after @import "tailwindcss"; */
+/* Transcribed from Frontend Spec v4, section 17. Only change: the reduced-motion rule's
+   "animation-iteration-count" was split across two lines in the PDF and is joined here. */
+@theme {
+  --color-page:#FFFFFF; --color-soft:#FAFAFB; --color-soft-2:#F3F4F6;
+  --color-line-1:#EEEFF1; --color-line-2:#E6E7EA; --color-line-3:#E4E7EC; --color-line-4:#CAD0D9;
+  --color-input-line:#75777C;
+  --color-dark-1:#101010; --color-dark-2:#1C1D1F; --color-dark-3:#232529; --color-dark-4:#2E3238;
+  --color-text:#1C1D1F; --color-text-strong:#242629; --color-text-2:#505967;
+  --color-muted:#8F99A8; --color-muted-2:#B5BDC9;
+  --color-blue:#266DF0; --color-blue-tint:#E8F0FF; --color-blue-ink:#1A56C4;
+  --color-purple:#9B69FF; --color-coral:#FF5B59; --color-mint:#E0FCED; --color-mint-2:#CBF7E1;
+  --color-assigned-ink:#6B3FD0; --color-assigned-bg:#F1EBFF;
+  --color-due-ink:#7A5200; --color-due-bg:#FFF2D1;
+  --color-booked-ink:#0F6B45;
+  --color-danger:#B3261E; --color-danger-bg:#FFECEB;
+  --font-display:"Inter Display","Inter",system-ui,sans-serif;
+  --font-sans:"Inter",system-ui,sans-serif; --font-mono:"JetBrains Mono",ui-monospace,monospace;
+  --radius-control:8px; --radius-card:12px; --radius-pill:999px;
+  --ease-standard:cubic-bezier(.2,0,0,1); --ease-out-soft:cubic-bezier(.33,1,.68,1);
+  --ease-exit:cubic-bezier(.4,0,1,1);
+}
+:root{--t-press:50ms;--t-hover:200ms;--t-pop:250ms;--t-panel:300ms;--t-move:550ms;--t-reveal:600ms}
+
+@keyframes fade-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes fade-in{from{opacity:0}to{opacity:1}}
+@keyframes dialog-in{from{opacity:0;transform:scale(.96)}}
+@keyframes dialog-out{to{opacity:0;transform:scale(.96)}}
+@keyframes menu-in{from{opacity:0;filter:blur(4px);transform:translateX(24px)}}
+@keyframes drawer-in{from{opacity:0;transform:translateX(32px)}}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes acc-open{from{height:0}to{height:var(--radix-accordion-content-height)}}
+@keyframes acc-close{from{height:var(--radix-accordion-content-height)}to{height:0}}
+@keyframes ping-once{to{transform:scale(2);opacity:0}}
+@keyframes pulse-soft{50%{opacity:.5}}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+@keyframes typing{30%{transform:translateY(-4px)}}
+@keyframes grow-x{from{transform:scaleX(0)}}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes row-new{from{background:var(--color-blue-tint)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.a-reveal{animation:fade-up var(--t-reveal) var(--ease-out-soft) both;animation-delay:calc(var(--i,0)*80ms)}
+.a-fade{animation:fade-in var(--t-pop) ease-out both}
+.a-dialog{animation:dialog-in var(--t-pop) var(--ease-standard)}
+.a-dialog-out{animation:dialog-out 150ms var(--ease-exit) forwards}
+.a-menu{animation:menu-in var(--t-panel) var(--ease-standard)}
+.a-drawer{animation:drawer-in var(--t-panel) var(--ease-standard)}
+.a-wipe{animation:wipe var(--t-reveal) var(--ease-standard) both}
+.a-acc-open{overflow:hidden;animation:acc-open var(--t-pop) var(--ease-standard)}
+.a-acc-close{overflow:hidden;animation:acc-close 200ms var(--ease-standard)}
+.a-ping{animation:ping-once 900ms ease-out 2 forwards}
+.a-skeleton{background:var(--color-soft-2);animation:pulse-soft 1.4s ease-in-out infinite}
+.a-error{animation:shake 320ms ease-in-out}
+.a-dot{animation:typing 1s infinite}
+.a-meter{transform-origin:left;animation:grow-x 800ms var(--ease-standard) both}
+.a-check path{stroke-dasharray:32;stroke-dashoffset:32;animation:draw 500ms var(--ease-standard) forwards}
+.a-new-row{animation:row-new 1.8s ease-out}
+.a-spin{animation:spin 700ms linear infinite}
+.a-colors{transition:color var(--t-hover) var(--ease-standard),background-color var(--t-hover) var(--ease-standard),border-color var(--t-hover) var(--ease-standard)}
+.a-move{transition:translate var(--t-move) var(--ease-standard)}
+.a-lift{transition:translate var(--t-hover) var(--ease-out-soft),box-shadow var(--t-hover)}
+.a-lift:hover{translate:0 -4px;box-shadow:0 16px 32px -16px rgb(16 17 18/.2)}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:1ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}
+}

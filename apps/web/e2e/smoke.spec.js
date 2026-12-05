@@ -17,7 +17,9 @@ test('dashboard route sends signed-out visitors to sign in', async ({ page }) =>
   await expect(page).toHaveURL(/\/login$/)
 })
 
-test('demo page is not in production builds', async ({ page }) => {
-  await page.goto('/demo/client-site')
-  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
-})
+for (const path of ['/demo/client-site', '/styleguide']) {
+  test(`${path} is not in production builds`, async ({ page }) => {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
+  })
+}

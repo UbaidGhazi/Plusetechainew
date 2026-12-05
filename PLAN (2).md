@@ -28,10 +28,10 @@ How to use with Claude Code (plan mode first, /clear between sections):
 **Done when:** install, lint, test and build pass.
 
 ## Section 2: Design system (spec 4, 5, 17)
-- [ ] Import pulse-theme-v2.css; fonts
-- [ ] Button, Field, DataTable, StatusBadge, UsageMeter
-- [ ] ConfirmDialog, Toast, EmptyState, ErrorState, Skeleton
-- [ ] Dev-only /styleguide page
+- [x] Import pulse-theme-v2.css; fonts
+- [x] Button, Field, DataTable, StatusBadge, UsageMeter
+- [x] ConfirmDialog, Toast, EmptyState, ErrorState, Skeleton
+- [x] Dev-only /styleguide page
 
 **Done when:** every state works at 360 px, by keyboard and with reduced motion.
 

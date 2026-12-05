@@ -26,6 +26,8 @@ npm run dev
 - Web: http://localhost:5173 (calls to `/api` are proxied to the API, so cookies stay same-site)
 - API health: http://localhost:3001/api/health
 
+The dev-only component gallery is at http://localhost:5173/styleguide. Components live in `apps/web/src/components/ui`.
+
 Until sign-in is built (Section 5), set `VITE_DEV_ROLE=staff` or `admin` in `.env` to view the dashboard placeholder pages in dev. This setting is ignored in production builds.
 
 ## Checks
@@ -37,7 +39,7 @@ npm run build
 npm run e2e
 ```
 
-`npm run e2e` builds the web app, serves it on port 4173 and runs Playwright at desktop and 360 px widths. On first use, run `npx playwright install chromium` in `apps/web`.
+`npm run e2e` runs Playwright at desktop and 360 px widths: smoke tests against the production build (port 4173) and design-system tests against `/styleguide` on the dev server (port 5174), including keyboard, reduced-motion and axe (WCAG 2.1 AA) checks. On first use, run `npx playwright install chromium` in `apps/web`.
 
 ## Deploying
 
