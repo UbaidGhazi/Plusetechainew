@@ -1,0 +1,44 @@
+# Pulse BusinessOS
+
+The product workspace for Pulse Tech AI's subscriptions: a landing page with an inquiry form, a lead tracker, an admin view and, if confirmed, a chat widget and phone receptionist.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `apps/web` | React + Vite single-page app (JavaScript/JSX, React Router, TanStack Query, Tailwind v4) |
+| `apps/api` | Fastify REST API. All permission checks and secrets live here |
+| `apps/widget` | Chat widget loader and iframe page (Section 8) |
+| `apps/voice` | Phone receptionist webhooks (Section 9) |
+| `packages/shared` | Zod schemas and constants shared by web and API |
+| `packages/db` | Schema, migrations, seed (Section 3) |
+
+## Getting started
+
+Requires Node 20.19 or newer.
+
+```powershell
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
+
+- Web: http://localhost:5173 (calls to `/api` are proxied to the API, so cookies stay same-site)
+- API health: http://localhost:3001/api/health
+
+Until sign-in is built (Section 5), set `VITE_DEV_ROLE=staff` or `admin` in `.env` to view the dashboard placeholder pages in dev. This setting is ignored in production builds.
+
+## Checks
+
+```powershell
+npm run lint
+npm test
+npm run build
+npm run e2e
+```
+
+`npm run e2e` builds the web app, serves it on port 4173 and runs Playwright at desktop and 360 px widths. On first use, run `npx playwright install chromium` in `apps/web`.
+
+## Deploying
+
+The host must return `index.html` for app routes, so a page refresh does not give a 404. Staging stays hidden from search engines (`noindex`). Set `VITE_APP_ENV=staging` on staging to enable `/demo/client-site`.

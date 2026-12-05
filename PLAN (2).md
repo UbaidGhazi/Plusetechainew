@@ -1,0 +1,119 @@
+# Pulse BusinessOS build plan
+
+Source: docs/frontend-spec.pdf (v4) and docs/handoff.pdf. If they conflict, the handoff wins.
+Build one section at a time. Do not start the next until "Done when" is true. Tick boxes as you go.
+
+How to use with Claude Code (plan mode first, /clear between sections):
+
+    Read @PLAN.md section N and the spec sections it names. Plan only that section.
+    After I approve, build it, run the checks and show the output.
+
+## Section 0: Before coding
+- [ ] Stack, palette and package wording approved by Babatunde
+- [ ] Permission to use the handoff in Claude Code
+- [ ] Answered: landing page in GoHighLevel? Chat widget in December?
+- [ ] Logo and details of the two voice businesses requested
+- [ ] CLAUDE.md in the project root; handoff and .env ignored by Git
+
+**Done when:** questions are sent and stack approval is received.
+
+## Section 1: Project setup (spec 3)
+- [x] Monorepo: apps/web, apps/widget, apps/api, apps/voice, packages/shared, packages/db
+- [x] React + Vite + JavaScript (JSX, no TypeScript), React Router, TanStack Query, Tailwind v4
+- [x] Fastify API with health check and local dev proxy
+- [x] Lint, Vitest, Playwright, .env.example, README
+- [x] All routes with placeholder pages, layouts and Not found page
+- [ ] Staging deploy, only if hosting is approved (skipped: hosting not approved yet)
+
+**Done when:** install, lint, test and build pass.
+
+## Section 2: Design system (spec 4, 5, 17)
+- [ ] Import pulse-theme-v2.css; fonts
+- [ ] Button, Field, DataTable, StatusBadge, UsageMeter
+- [ ] ConfirmDialog, Toast, EmptyState, ErrorState, Skeleton
+- [ ] Dev-only /styleguide page
+
+**Done when:** every state works at 360 px, by keyboard and with reduced motion.
+
+## Section 3: Data and API base (spec 13, 14)
+- [ ] Zod schemas in packages/shared
+- [ ] Tables: tenants, businesses, users, plans, channels, leads, notes, usage events, activity log
+- [ ] Migrations and synthetic data for two businesses
+- [ ] Define missing endpoints: auth and current user; single lead, notes and history;
+      lead search and CSV export; manual lead; tenant read; profile, FAQ and routing edits; activity log
+- [ ] Mock API for building screens early
+
+**Done when:** schema and endpoint list are approved and seed data loads.
+
+## Section 4: Landing page and inquiry form (spec 6, 9)
+- [ ] Navbar, hero, 8 package cards, usage limits, how it works, form, footer
+- [ ] Prices from one versioned config file
+- [ ] POST /api/inquiries: validation, spam trap, rate limit, idempotency key
+- [ ] Sending, success, duplicate and error states
+- [ ] Hidden from search engines on staging
+
+**Done when:** one submit makes one lead, a repeat makes none, and the C$50 offer appears nowhere.
+
+## Section 5: Sign-in and roles (spec 2, 7, 11)
+- [ ] Login, MFA, reset link, sign-out, expired and suspended states
+- [ ] HTTP-only cookies and CSRF protection
+- [ ] Server permission checks for visitor, staff and admin
+- [ ] Dashboard shell: top bar, sidebar, mobile drawer, footer
+
+**Done when:** permission tests pass and one business cannot see another's data.
+
+## Section 6: Lead tracker (spec 8, 11)
+- [ ] Summary tiles, tabs, filters, search, pagination
+- [ ] Lead detail: owner, status, next action, due date, notes, history
+- [ ] Overdue first; owner notification; manual lead
+- [ ] CSV export; conflict message for stale edits
+
+**Done when:** spec acceptance tests 1, 3 and 7 pass.
+
+## Section 7: Admin and usage (spec 11, 12)
+- [ ] Tenant list and create tenant
+- [ ] Tabs: Profile, Routing, Channels, Usage, Account
+- [ ] Separate channel switches with confirmation
+- [ ] /app/usage: meters, 80% warning, cap, cycles, export
+- [ ] /admin/activity
+
+**Done when:** tests 8 and 9 pass; no rollover and cycle reset are tested.
+
+## Section 8: Chat widget (spec 7, 10), if confirmed
+- [ ] Loader script, iframe, domain check
+- [ ] Up to 25 approved FAQs; AI label; handoff
+- [ ] 10 replies per session and monthly cap, counted on the server
+- [ ] Contact form on limit or failure
+- [ ] /demo/client-site test page
+
+**Done when:** tests 4, 5 and 6 pass.
+
+## Section 9: Phone receptionist (handoff pages 4-6)
+- [ ] Menu: business A, business B, unclear selection
+- [ ] Separate FAQs, hours, callback inbox and usage
+- [ ] 100 minutes each, alert at 80, voicemail fallback at cap
+- [ ] Duplicate events, concurrent calls, provider outage, cycle reset
+- [ ] Simulated provider first; real number only after approval
+
+**Done when:** every test on handoff page 5 passes in simulation, then on approved staging.
+
+## Section 10: WhatsApp setup (handoff page 3), manual work
+- [ ] Profile, hours, welcome and away messages
+- [ ] 8 saved replies, labels, lead tracker steps
+- [ ] Click-to-chat link and QR code
+- [ ] 30-minute walkthrough and one revision
+
+**Done when:** the checks on handoff page 3 pass from a test phone.
+
+## Section 11: Testing and handoff (spec 15, handoff page 13)
+- [ ] All 10 acceptance tests; keyboard and mobile pass
+- [ ] Admin guide, incident runbook, rollback and data export steps
+- [ ] Service list, variable names without values, known issues, demo recording
+- [ ] Pre-render landing page before public launch
+
+**Done when:** Babatunde reviews the evidence and signs off.
+
+## Order notes
+- Sections 0-3 come first. Sections 9 and 10 can run alongside 4-8.
+- Handoff expects staging of voice and website intake in Dec 14-18.
+- If time runs short, tell Babatunde early. Never cut permissions, limits or tests.
