@@ -3,5 +3,23 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "main": "index.js"
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./seed-data": "./src/seed-data.js"
+  },
+  "scripts": {
+    "migrate": "node scripts/cli.js migrate",
+    "seed": "node scripts/cli.js seed",
+    "reset": "node scripts/cli.js reset",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@pulse/shared": "^0.0.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
 }

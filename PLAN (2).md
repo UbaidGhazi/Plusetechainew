@@ -36,12 +36,12 @@ How to use with Claude Code (plan mode first, /clear between sections):
 **Done when:** every state works at 360 px, by keyboard and with reduced motion.
 
 ## Section 3: Data and API base (spec 13, 14)
-- [ ] Zod schemas in packages/shared
-- [ ] Tables: tenants, businesses, users, plans, channels, leads, notes, usage events, activity log
-- [ ] Migrations and synthetic data for two businesses
-- [ ] Define missing endpoints: auth and current user; single lead, notes and history;
+- [x] Zod schemas in packages/shared
+- [x] Tables: tenants, businesses, users, plans, channels, leads, notes, usage events, activity log
+- [x] Migrations and synthetic data for two businesses
+- [x] Define missing endpoints: auth and current user; single lead, notes and history;
       lead search and CSV export; manual lead; tenant read; profile, FAQ and routing edits; activity log
-- [ ] Mock API for building screens early
+- [x] Mock API for building screens early
 
 **Done when:** schema and endpoint list are approved and seed data loads.
 

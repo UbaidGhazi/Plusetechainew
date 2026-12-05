@@ -16,3 +16,6 @@ apps/web/playwright/.cache/
 # Confidential source documents: never commit
 docs/handoff*.pdf
 *handoff*.pdf
+
+# Local PGlite database
+.data/

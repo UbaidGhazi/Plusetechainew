@@ -1,0 +1,76 @@
+# Pulse BusinessOS data model
+
+**Status: proposed, for Babatunde's approval** (plan Section 3). The source of truth is [`packages/db/migrations/001_init.sql`](../packages/db/migrations/001_init.sql).
+It's plain Postgres: PGlite in local dev and tests, Supabase Postgres on staging and live.
+
+## Shape
+
+```
+plans ──< tenants ──< businesses ──< leads ──< notes
+                          │  │  │          └── activity_log (history)
+                          │  │  └──< channels
+                          │  └──< faq_sets ──< faqs
+                          └──< memberships >── users
+                          └──< usage_events
+```
+
+- A **tenant** is a customer account: what Pulse bills, on one plan version.
+- A **business** is a brand or location inside a tenant. Leads, channels, FAQs, routing and usage all belong to a business.
+- **Memberships** link staff users to the businesses they can see. Every lead query is filtered by them. Admins have no memberships and see everything.
+
+## Decisions to confirm
+
+1. **Staff access is per business, not per tenant.** The spec says staff "view and edit own business leads". A staff user with memberships in both of a tenant's businesses sees both; one with a single membership sees only that one.
+2. **Landing page inquiries go to a Pulse-owned tenant** ("Pulse Tech AI", business "Pulse Tech AI Sales"), so they flow into the same lead tracker.
+3. **The two voice businesses are seeded as one tenant** ("Harbour Group") with Business A and Business B sharing one number with a menu, as in handoff pages 4-6. A separate tenant ("Maple Grove Realty") lets tests check that one tenant can't see another's data. Babatunde to confirm which industries they're in, and whether they belong to one customer.
+
+## Tables
+
+| Table | Purpose | Key rules |
+|---|---|---|
+| `plans` | The 8 packages from `packages/shared/plans.js` | Primary key `(code, version)`; a price change is a new version |
+| `tenants` | Customer account: status, plan and version, setup fee, monthly rate, allowances, private-exception flag, activation date, billing day | Status `active` / `suspended` / `cancelled`; billing day 1-28; no card data |
+| `businesses` | Name, time zone, hours, callback inbox, fallback destination | Time zone decides "today" for overdue checks |
+| `users` | Email, name, role (`staff` / `admin`), status, `auth_user_id` (Supabase) | No passwords stored; email unique and lowercase |
+| `memberships` | User ↔ business | Primary key `(user_id, business_id)` |
+| `channels` | One row per business and kind (`voice`, `web_chat`, `form`) | State `on` / `off` / `fallback`, switched independently; web chat `site_key` is public and unique, with `allowed_domains` |
+| `faq_sets`, `faqs` | Versioned approved answers, with approver name and date | Highest version is live; at most 25 per set (position 1-25) |
+| `leads` | Spec 13 lead, plus `ref` (`PL-001001`) and `idempotency_key` | Email or phone required; 5 statuses; next action ≤ 200; **due date required unless Booked or Closed**; `version` for 409 conflicts; unique `idempotency_key` = one lead per submission |
+| `notes` | Lead notes | Add-only (a trigger blocks edits); ≤ 2,000 characters |
+| `usage_events` | Voice minutes, chat sessions, AI replies | Unique `provider_event_id`, so duplicate webhooks count once |
+| `activity_log` | Lead history and admin activity: changes, warnings, fallbacks, failed deliveries, retries | Add-only; contact corrections store field names, not values |
+
+### Calculated, not stored
+
+- **Overdue:** `due_date < today in the business's time zone` and status not Booked or Closed. Never stored, so it can't go stale. Overdue leads sort first.
+- **Billing cycle:** from the tenant's `billing_day`, e.g. day 15 means the 15th to the 14th. Usage is summed per cycle; nothing rolls over. Helpers: `cycleFor` and `previousCycle` in `packages/shared/dates.js`.
+- **Usage warning:** used ≥ 80% of the allowance; capped at 100%.
+
+## Privacy (spec 14)
+
+- **What's collected:** only contact details (name, email, phone), the request, and follow-up notes. No payment data, documents or secrets.
+- **Personal data stays out of** URLs, logs and analytics, and out of `activity_log.details` for contact fields.
+- **Export:** customers can export their leads (`GET /api/leads/export`).
+- **Before live data:** retention and deletion periods must be agreed and documented. Until then, synthetic data only (`npm run db:seed`).
+
+## Seed data (`packages/db/src/seed-data.js`)
+
+Synthetic and deterministic, with dates relative to today:
+
+| Tenant | Businesses | Staff | Leads | Usage |
+|---|---|---|---|---|
+| Pulse Tech AI (sales) | Pulse Tech AI Sales | Sam Sales | 8 | none |
+| Harbour Group | Business A, Business B (shared voice number; B's web form is off) | Hana Lee (A), Omar Diaz (A + B), Priya Shah (B) | 30 + 25 | A: 84 of 100 min (warning); B: 41 of 100 |
+| Maple Grove Realty | Maple Grove Realty (web chat + form) | Mia Tran; Leo Gray (suspended) | 30 | 165 of 200 chats (warning); previous cycle capped at 200 |
+
+Plus one admin (Ava Admin). Sign-in emails use the reserved `.test` domain. Every non-done business always has overdue leads, and the activity log includes warnings, a fallback, a failed delivery with a retry, a channel turned off, and FAQ versions.
+
+## Commands
+
+```powershell
+npm run db:migrate
+npm run db:seed
+npm run db:reset
+```
+
+They use `DATABASE_URL` when it's set; otherwise a local PGlite database in `.data/pglite`, which Git ignores. `db:reset` refuses to run against `DATABASE_URL`.

@@ -13,6 +13,7 @@ export default defineConfig({
     { name: 'mobile-360', testMatch: 'smoke.spec.js', use: { ...mobile360, baseURL: `http://localhost:${PROD}` } },
     { name: 'styleguide-desktop', testMatch: 'styleguide.spec.js', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${DEV}` } },
     { name: 'styleguide-360', testMatch: 'styleguide.spec.js', use: { ...mobile360, baseURL: `http://localhost:${DEV}` } },
+    { name: 'mock-api', testMatch: 'mock-api.spec.js', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${DEV}` } },
   ],
   webServer: [
     {
@@ -21,7 +22,9 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
+      // Mock API on, so the browser test can exercise the service worker.
       command: `npm run dev -- --port ${DEV} --strictPort`,
+      env: { VITE_MOCK_API: 'true' },
       port: DEV,
       reuseExistingServer: !process.env.CI,
     },

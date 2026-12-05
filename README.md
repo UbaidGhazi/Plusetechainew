@@ -30,6 +30,16 @@ The dev-only component gallery is at http://localhost:5173/styleguide. Component
 
 Until sign-in is built (Section 5), set `VITE_DEV_ROLE=staff` or `admin` in `.env` to view the dashboard placeholder pages in dev. This setting is ignored in production builds.
 
+## Data
+
+```powershell
+npm run db:reset
+```
+
+Creates a local Postgres (PGlite, no install needed) in `.data/pglite`, applies `packages/db/migrations` and loads synthetic seed data. Set `DATABASE_URL` to use a real Postgres instead. The data model and endpoint list are in [docs/data-model.md](docs/data-model.md) and [docs/api.md](docs/api.md).
+
+To build screens before the API exists, set `VITE_MOCK_API=true` in `.env`. The browser then answers `/api` calls from an in-memory mock (`apps/web/src/mocks`) using the same seed data. Sign in as any seeded `*.test` user with the password `demo`, e.g. `a@harbour.test`.
+
 ## Checks
 
 ```powershell

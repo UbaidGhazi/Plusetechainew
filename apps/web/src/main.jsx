@@ -9,6 +9,12 @@ import { routes } from './router.jsx'
 import { ToastProvider } from './components/ui/Toast.jsx'
 import './styles/index.css'
 
+// Dev-only mock API (VITE_MOCK_API=true). The DEV check lets Vite drop it from production builds.
+if (import.meta.env.DEV && import.meta.env.VITE_MOCK_API === 'true') {
+  const { startMockApi } = await import('./mocks/browser.js')
+  await startMockApi()
+}
+
 const router = createBrowserRouter(routes)
 
 createRoot(document.getElementById('root')).render(
