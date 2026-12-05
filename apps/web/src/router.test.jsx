@@ -1,15 +1,18 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './lib/auth.jsx'
 import { routes } from './router.jsx'
 
 function renderAt(path, user = null) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(
-    <AuthProvider user={user}>
-      <RouterProvider router={router} />
-    </AuthProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <AuthProvider user={user}>
+        <RouterProvider router={router} />
+      </AuthProvider>
+    </QueryClientProvider>,
   )
   return router
 }
@@ -19,7 +22,7 @@ const heading = (name) => screen.findByRole('heading', { level: 1, name })
 describe('routes', () => {
   it('redirects / to /subscriptions', async () => {
     const router = renderAt('/')
-    expect(await heading('Subscriptions')).toBeInTheDocument()
+    expect(await heading(/Answer every inquiry/)).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/subscriptions')
   })
 

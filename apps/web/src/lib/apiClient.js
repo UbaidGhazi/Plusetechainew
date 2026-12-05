@@ -9,7 +9,8 @@ export class ApiError extends Error {
 }
 
 export async function api(path, { method = 'GET', body, headers, ...rest } = {}) {
-  const res = await fetch(`/api${path}`, {
+  // Absolute URL from the page origin: same-site in the browser, and resolvable in test runners.
+  const res = await fetch(new URL(`/api${path}`, window.location.origin), {
     method,
     credentials: 'same-origin',
     headers: {

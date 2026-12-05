@@ -1,6 +1,6 @@
 # Pulse BusinessOS API: endpoint list
 
-**Status: proposed, for Babatunde's approval** (plan Section 3). Builds on spec v4 section 13 and adds the endpoints the spec left out.
+**Status: approved by Babatunde on 2026-12-06** (plan Section 3). Builds on spec v4 section 13 and adds the endpoints the spec left out.
 Request and response shapes are the Zod schemas in [`packages/shared/schemas.js`](../packages/shared/schemas.js); each row names its schema.
 The mock API (`apps/web/src/mocks`) implements every endpoint here, so screens can be built before the real API exists.
 
@@ -32,12 +32,12 @@ Roles: **V** visitor (no session) · **S** staff (own businesses) · **A** Pulse
 
 | Method and path | Who | Request | Response | Errors |
 |---|---|---|---|---|
-| `POST /api/inquiries` | V | `inquiryRequestSchema`: form fields + `idempotencyKey` (UUID per submission) | **201** `inquiryResponseSchema` `{ leadId, reference }` for a new lead. **200** with the same body if the key, or the same email/phone and request within 24 h, was already received (no second lead). | 422, 429 |
+| `POST /api/inquiries` | V | `inquiryRequestSchema`: form fields + `idempotencyKey` (UUID per submission) | **201** `inquiryResponseSchema` `{ leadId, reference }` for a new lead. **200** with the same body if the key, or the same email/phone and request within 24 h, was already received (no second lead). | 413 body over 16 KB, 415 not JSON, 422, 429 |
 | `GET /api/widget/config?siteKey=` | V | `widgetConfigQuerySchema` | `widgetConfigSchema` `{ businessName, greeting, state }` | 404 unknown key or domain not allowed |
 | `POST /api/chat` | V | `chatRequestSchema` `{ siteKey, sessionId, message }` | `chatResponseSchema` `{ reply, repliesLeft, state: ok \| handoff \| fallback }` | 404, 429 |
 
 Notes:
-- **Inquiries:** the hidden spam-trap field `website` must be empty. If it's filled in, the server returns 201 with a dummy reference and creates nothing, so bots get no signal. Rate limit: 5 per IP per 10 minutes. The lead goes to the Pulse sales business with channel `web_form`, status `new`, due the next business day.
+- **Inquiries:** the hidden spam-trap field `website` must be empty. If it's filled in, the server returns 201 with a dummy reference and creates nothing, so bots get no signal. Rate limit: 5 per IP per 10 minutes. The lead goes to the Pulse sales business with channel `web_form`, status `new`, due the next business day (Monday to Friday, in the business time zone).
 - **Chat:** reply and session counts are kept on the server: 10 AI replies per session plus the monthly cap. The server checks the `Origin` header against the channel's `allowed_domains`. When state is `handoff` or `fallback`, `reply` is null and the widget shows the contact form, which posts to `/api/inquiries` with the site key. Details come in Section 8.
 
 ## Auth (Section 5; spec 11)

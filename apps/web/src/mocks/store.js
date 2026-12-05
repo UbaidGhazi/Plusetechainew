@@ -7,10 +7,10 @@ import {
   LEAD_CHANNEL_LABELS,
   LEAD_STATUS_LABELS,
   USAGE_WARN_RATIO,
-  addDays,
   cycleFor,
   dueDateProblem,
   isOverdue,
+  nextBusinessDay,
   previousCycle,
   toCsv,
   todayIn,
@@ -306,7 +306,7 @@ export function createStore({ now = () => new Date() } = {}) {
     const request = input.businessName ? `${input.request}\n\nBusiness: ${input.businessName}` : input.request
     const l = insertLead({
       businessId, channel: 'web_form', contactName: input.name, contactEmail: input.email ?? null,
-      contactPhone: input.phone ?? null, request: request.slice(0, 1000), dueDate: addDays(todayFor(businessId), 1),
+      contactPhone: input.phone ?? null, request: request.slice(0, 1000), dueDate: nextBusinessDay(todayFor(businessId)),
       idempotencyKey: input.idempotencyKey,
       nextAction: input.package ? `Discuss package: ${input.package}` : 'Reply to inquiry',
     })

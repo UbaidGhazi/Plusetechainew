@@ -1,0 +1,77 @@
+import { fieldErrors, inquiryRequestSchema, isSpamTrapFilled, nextBusinessDay, todayIn } from '@pulse/shared'
+import { sendError } from '../errors.js'
+
+const DUPLICATE_WINDOW_HOURS = 24
+
+/**
+ * POST /api/inquiries (spec 9, docs/api.md). Public. One submission makes one lead:
+ * - the same idempotency key returns the first result with 200
+ * - the same contact and request within 24 hours also returns the first lead with 200
+ * - a filled spam trap returns 201 with a dummy reference and stores nothing
+ */
+export default async function inquiryRoutes(app, { businessId, rateLimit }) {
+  app.post(
+    '/api/inquiries',
+    {
+      bodyLimit: 16 * 1024,
+      config: { rateLimit },
+    },
+    async (request, reply) => {
+      const body = request.body
+      if (isSpamTrapFilled(body)) {
+        return reply.code(201).send({ leadId: crypto.randomUUID(), reference: 'PL-000000' })
+      }
+
+      const parsed = inquiryRequestSchema.safeParse(body)
+      if (!parsed.success) return sendError(reply, 422, { fieldErrors: fieldErrors(parsed.error) })
+      const input = parsed.data
+      const requestText = (input.businessName ? `${input.request}\n\nBusiness: ${input.businessName}` : input.request).slice(0, 1000)
+
+      const result = await app.db.transaction(async (tx) => {
+        const byKey = await tx.query('select id, ref from leads where idempotency_key = $1', [input.idempotencyKey])
+        if (byKey.rows[0]) return { status: 200, lead: byKey.rows[0] }
+
+        const duplicate = await tx.query(
+          `select id, ref from leads
+           where business_id = $1 and channel = 'web_form' and request = $2
+             and ((contact_email is not null and contact_email = $3) or (contact_phone is not null and contact_phone = $4))
+             and created_at >= now() - make_interval(hours => $5)
+           order by created_at limit 1`,
+          [businessId, requestText, input.email ?? null, input.phone ?? null, DUPLICATE_WINDOW_HOURS],
+        )
+        if (duplicate.rows[0]) return { status: 200, lead: duplicate.rows[0] }
+
+        const business = await tx.query('select tenant_id, time_zone from businesses where id = $1', [businessId])
+        if (!business.rows[0]) throw new Error('INQUIRY_BUSINESS_ID does not match a business')
+        const { tenant_id: tenantId, time_zone: timeZone } = business.rows[0]
+
+        const inserted = await tx.query(
+          `insert into leads (business_id, channel, contact_name, contact_email, contact_phone, request,
+                              status, next_action, due_date, idempotency_key)
+           values ($1, 'web_form', $2, $3, $4, $5, 'new', $6, $7, $8)
+           on conflict (idempotency_key) do nothing
+           returning id, ref`,
+          [
+            businessId, input.name, input.email ?? null, input.phone ?? null, requestText,
+            input.package ? `Discuss package: ${input.package}` : 'Reply to inquiry',
+            nextBusinessDay(todayIn(timeZone)), input.idempotencyKey,
+          ],
+        )
+        if (!inserted.rows[0]) {
+          // Same key arrived at the same moment in another request.
+          const raced = await tx.query('select id, ref from leads where idempotency_key = $1', [input.idempotencyKey])
+          return { status: 200, lead: raced.rows[0] }
+        }
+        const lead = inserted.rows[0]
+        await tx.query(
+          `insert into activity_log (tenant_id, business_id, action, entity_type, entity_id, details)
+           values ($1, $2, 'lead.created', 'lead', $3, $4)`,
+          [tenantId, businessId, lead.id, JSON.stringify({ channel: 'web_form', package: input.package ?? null })],
+        )
+        return { status: 201, lead }
+      })
+
+      return reply.code(result.status).send({ leadId: result.lead.id, reference: result.lead.ref })
+    },
+  )
+}

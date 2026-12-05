@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 // The dev-only mock API runs in the browser through a service worker (VITE_MOCK_API=true).
 test('mock API answers in the browser and enforces sign-in', async ({ page }) => {
   await page.goto('/subscriptions')
-  await expect(page.getByRole('heading', { level: 1, name: 'Subscriptions' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /Answer every inquiry/ })).toBeVisible()
 
   const results = await page.evaluate(async () => {
     const call = async (path, init) => {

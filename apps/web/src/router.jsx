@@ -22,11 +22,12 @@ export const routes = [
   ...(import.meta.env.DEV
     ? [{ path: '/styleguide', ...page(() => import('./pages/Styleguide.jsx')) }]
     : []),
+  // Landing page brings its own navbar and footer (spec 6).
+  { path: '/subscriptions', element: <Subscriptions /> },
   {
     element: <PublicLayout />,
     children: [
       { path: '/', element: <Navigate to="/subscriptions" replace /> },
-      { path: '/subscriptions', element: <Subscriptions /> },
       ...(showDemo
         ? [{ path: '/demo/client-site', ...page(() => import('./pages/DemoClientSite.jsx')) }]
         : []),

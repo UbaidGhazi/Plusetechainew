@@ -11,8 +11,14 @@ const CONTROL =
  * as: 'input' | 'textarea' | 'select'. Pass `shakeKey` (e.g. a submit count) to shake again
  * on a repeated failed submit with the same error text.
  */
-export function Field({ id, label, help, error, as = 'input', shakeKey, className, children, ...props }) {
+export function Field({ id, label, help, error, as = 'input', shakeKey, className, children, ref, ...props }) {
   const controlRef = useRef(null)
+  // Keep our own ref (for the shake) and pass the element on to the caller, e.g. React Hook Form.
+  const setRef = (el) => {
+    controlRef.current = el
+    if (typeof ref === 'function') ref(el)
+    else if (ref) ref.current = el
+  }
   const helpId = help ? `${id}-help` : null
   const errorId = error ? `${id}-error` : null
 
@@ -28,7 +34,7 @@ export function Field({ id, label, help, error, as = 'input', shakeKey, classNam
   const Control = as
   const controlProps = {
     id,
-    ref: controlRef,
+    ref: setRef,
     ...props,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': cx(helpId, errorId) || undefined,

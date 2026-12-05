@@ -1,6 +1,6 @@
 # Pulse BusinessOS data model
 
-**Status: proposed, for Babatunde's approval** (plan Section 3). The source of truth is [`packages/db/migrations/001_init.sql`](../packages/db/migrations/001_init.sql).
+**Status: approved by Babatunde on 2026-12-06** (plan Section 3). The source of truth is [`packages/db/migrations/001_init.sql`](../packages/db/migrations/001_init.sql).
 It's plain Postgres: PGlite in local dev and tests, Supabase Postgres on staging and live.
 
 ## Shape

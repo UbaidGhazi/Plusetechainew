@@ -49,8 +49,10 @@ npm run build
 npm run e2e
 ```
 
-`npm run e2e` runs Playwright at desktop and 360 px widths: smoke tests against the production build (port 4173) and design-system tests against `/styleguide` on the dev server (port 5174), including keyboard, reduced-motion and axe (WCAG 2.1 AA) checks. On first use, run `npx playwright install chromium` in `apps/web`.
+`npm run e2e` runs Playwright at desktop and 360 px widths: smoke and landing-page tests against the production build (port 4173) with the real API on an in-memory database (port 3101) and design-system tests against `/styleguide` on the dev server (port 5174), including keyboard, reduced-motion and axe (WCAG 2.1 AA) checks. On first use, run `npx playwright install chromium` in `apps/web`.
 
 ## Deploying
 
-The host must return `index.html` for app routes, so a page refresh does not give a 404. Staging stays hidden from search engines (`noindex`). Set `VITE_APP_ENV=staging` on staging to enable `/demo/client-site`.
+The host must return `index.html` for app routes, so a page refresh does not give a 404. Every build except `VITE_APP_ENV=production` ships a `noindex` meta tag and a `robots.txt` with `Disallow: /`. On staging, also have the host send `X-Robots-Tag: noindex`. Set `VITE_APP_ENV=staging` on staging to enable `/demo/client-site`.
+
+The API needs `INQUIRY_BUSINESS_ID` (the business that receives landing-page inquiries) whenever `DATABASE_URL` is set. Behind a load balancer or proxy, set `TRUST_PROXY` so the inquiry rate limit sees the visitor's IP. The rate limiter keeps its counts in memory, so it holds for one API instance only.

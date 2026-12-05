@@ -382,6 +382,8 @@ export const ERROR_CODES = Object.freeze({
   403: 'not_allowed',
   404: 'not_found',
   409: 'conflict',
+  413: 'too_large',
+  415: 'unsupported_media_type',
   422: 'invalid',
   429: 'slow_down',
   500: 'server_error',

@@ -22,6 +22,13 @@ export function addDays(date, days) {
   return d.toISOString().slice(0, 10)
 }
 
+/** The next Monday-Friday date after `date` (public holidays are not considered). */
+export function nextBusinessDay(date) {
+  let d = addDays(date, 1)
+  while ([0, 6].includes(new Date(`${d}T00:00:00Z`).getUTCDay())) d = addDays(d, 1)
+  return d
+}
+
 function ymd(y, m, d) {
   return new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10)
 }

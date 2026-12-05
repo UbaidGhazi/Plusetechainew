@@ -76,3 +76,14 @@ export const PLANS = Object.freeze([
 export const PLAN_CODES = Object.freeze(PLANS.map((p) => p.code))
 
 export const planByCode = (code) => PLANS.find((p) => p.code === code) ?? null
+
+/** 2500 -> 'C$25', 2550 -> 'C$25.50'. CAD, before tax. */
+export function formatCad(cents) {
+  const dollars = cents / 100
+  return `C$${Number.isInteger(dollars) ? dollars.toLocaleString('en-CA') : dollars.toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+/** Setup line for a package card, e.g. 'C$0 setup', 'C$149 setup', or the plan's own note. */
+export function setupText(plan) {
+  return plan.setupNote ?? `${formatCad(plan.setupCents)} setup`
+}

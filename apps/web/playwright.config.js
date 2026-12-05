@@ -1,23 +1,31 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// Production build (smoke tests) and Vite dev server (dev-only /styleguide).
+// Production build + real API (smoke and landing tests) and Vite dev server (dev-only /styleguide).
 const PROD = 4173
 const DEV = 5174
+const API = 3101 // real API with an in-memory database, behind the preview server's /api proxy
 const mobile360 = { ...devices['Desktop Chrome'], viewport: { width: 360, height: 740 }, hasTouch: true }
 
 export default defineConfig({
   testDir: './e2e',
   reporter: 'list',
   projects: [
-    { name: 'desktop', testMatch: 'smoke.spec.js', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${PROD}` } },
-    { name: 'mobile-360', testMatch: 'smoke.spec.js', use: { ...mobile360, baseURL: `http://localhost:${PROD}` } },
+    { name: 'desktop', testMatch: /(smoke|landing).spec.js/, use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${PROD}` } },
+    { name: 'mobile-360', testMatch: /(smoke|landing).spec.js/, use: { ...mobile360, baseURL: `http://localhost:${PROD}` } },
     { name: 'styleguide-desktop', testMatch: 'styleguide.spec.js', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${DEV}` } },
     { name: 'styleguide-360', testMatch: 'styleguide.spec.js', use: { ...mobile360, baseURL: `http://localhost:${DEV}` } },
     { name: 'mock-api', testMatch: 'mock-api.spec.js', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${DEV}` } },
   ],
   webServer: [
     {
+      command: 'node ../api/src/server.js',
+      env: { API_PORT: String(API), DB_MEMORY: 'true', INQUIRY_RATE_LIMIT_MAX: '100' },
+      url: `http://127.0.0.1:${API}/api/health`,
+      reuseExistingServer: false,
+    },
+    {
       command: `npm run build && npm run preview -- --port ${PROD} --strictPort`,
+      env: { API_PORT: String(API) },
       port: PROD,
       reuseExistingServer: !process.env.CI,
     },

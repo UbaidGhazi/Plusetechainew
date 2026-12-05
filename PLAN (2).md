@@ -43,14 +43,14 @@ How to use with Claude Code (plan mode first, /clear between sections):
       lead search and CSV export; manual lead; tenant read; profile, FAQ and routing edits; activity log
 - [x] Mock API for building screens early
 
-**Done when:** schema and endpoint list are approved and seed data loads.
+**Done when:** schema and endpoint list are approved and seed data loads. (Approved by Babatunde 2026-12-06.)
 
 ## Section 4: Landing page and inquiry form (spec 6, 9)
-- [ ] Navbar, hero, 8 package cards, usage limits, how it works, form, footer
-- [ ] Prices from one versioned config file
-- [ ] POST /api/inquiries: validation, spam trap, rate limit, idempotency key
-- [ ] Sending, success, duplicate and error states
-- [ ] Hidden from search engines on staging
+- [x] Navbar, hero, 8 package cards, usage limits, how it works, form, footer
+- [x] Prices from one versioned config file
+- [x] POST /api/inquiries: validation, spam trap, rate limit, idempotency key
+- [x] Sending, success, duplicate and error states
+- [x] Hidden from search engines on staging
 
 **Done when:** one submit makes one lead, a repeat makes none, and the C$50 offer appears nowhere.
 
