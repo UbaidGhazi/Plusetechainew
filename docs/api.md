@@ -7,7 +7,9 @@ The mock API (`apps/web/src/mocks`) implements every endpoint here, so screens c
 ## Rules for every endpoint
 
 - Served by `apps/api` under `/api`, on the same site as the web app, so cookies work.
-- **Session:** a secure, HTTP-only, SameSite cookie. Every request that changes data (POST, PATCH, PUT) also sends the CSRF token header `X-CSRF-Token`. Added in Section 5.
+- **Session:** an HTTP-only, `SameSite=Lax`, `Path=/api` cookie (`pulse_session`; `Secure` everywhere but local http). It holds a random token; the database stores only its SHA-256 hash (`auth_sessions`). Sessions end after 30 minutes without a request and after 12 hours in any case; then the API answers 401 and the web app returns to `/login` with "Your session ended".
+- **CSRF:** every signed-in request that changes data (POST, PUT, PATCH, DELETE) sends the session's token from `GET /api/auth/csrf` in `X-CSRF-Token`, or gets 403 `csrf_failed`. Writes whose browser `Origin` is another site (or `Sec-Fetch-Site: cross-site`) are also refused with 403 `csrf_failed`, which protects the sign-in steps. Only `POST /api/inquiries` accepts posts from other sites (the client-site widget).
+- **Who may call it:** every route declares `visitor`, `staff` and/or `admin` in its config, and the API refuses to start if one doesn't. A suspended user, or staff of a suspended or cancelled tenant, gets 403 `account_suspended` on any request and their sessions end.
 - **Business scope:** the server works out which businesses a request may touch from the signed-in user's memberships, or from the widget's site key. It never trusts a business ID from the browser. Where a request names a `businessId` (manual lead, filters), the server checks it is one of the user's businesses and returns 404 if not.
 - **Not found, not forbidden:** asking for a lead, note or history entry from another business returns **404**, so the response doesn't reveal that the record exists (acceptance test 7).
 - **Errors** follow `errorResponseSchema`: `{ "error": { "code", "message", "fieldErrors?" } }`.
@@ -52,6 +54,12 @@ Notes:
 | `GET /api/auth/csrf` | S A | none | `{ token }` | 401 |
 
 Supabase Auth handles passwords, MFA and reset links behind these endpoints. The browser never talks to Supabase directly.
+
+- **Auth providers** (`apps/api/src/auth/providers.js`): Supabase when `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set. Otherwise a **dev provider** for local work and tests: every seeded user's password is `demo`, and `admin@pulse.test` and `both@harbour.test` must also enter a code from the shared demo secret in `packages/db/src/seed-data.js` (any authenticator app). The API refuses to start with the dev provider when `NODE_ENV=production` or `DATABASE_URL` is set. The Supabase provider is written but untested until Pulse creates the project.
+- **Login:** any wrong email or password gets the same 401 message. `account_suspended` is only revealed after a correct password. A new session token is issued on every sign-in.
+- **MFA:** the challenge cookie (`pulse_mfa`) lasts 5 minutes and allows 5 wrong codes; after that the user starts again from the password.
+- **Rate limits:** 10 per IP per 15 minutes on each of login, MFA and reset.
+- **Built early in Section 5** to prove the scope rules: `GET /api/tenant` and a read-only `GET /api/leads/:id` (rows below). Section 6 adds the rest of the lead endpoints.
 
 ## Leads (Section 6; spec 8, 11)
 

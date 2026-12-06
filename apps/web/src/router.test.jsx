@@ -2,16 +2,23 @@ import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { AuthProvider } from './lib/auth.jsx'
+import { ME_KEY } from './lib/auth.jsx'
 import { routes } from './router.jsx'
 
-function renderAt(path, user = null) {
+const meFor = (role) => ({
+  user: { id: crypto.randomUUID(), name: 'Test User', email: 'test@example.test', role },
+  tenant: role === 'admin' ? null : { id: crypto.randomUUID(), name: 'Harbour Group', status: 'active' },
+  businesses: [{ id: crypto.randomUUID(), name: 'Harbour Business A', timeZone: 'America/Toronto' }],
+})
+
+// The signed-in user comes from GET /api/me; here it is put straight into the query cache.
+function renderAt(path, role = null) {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
+  client.setQueryData(ME_KEY, role ? meFor(role) : null)
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <AuthProvider user={user}>
-        <RouterProvider router={router} />
-      </AuthProvider>
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   )
   return router
@@ -38,7 +45,7 @@ describe('routes', () => {
   })
 
   it('redirects signed-in staff away from /login', async () => {
-    renderAt('/login', { role: 'staff' })
+    renderAt('/login', 'staff')
     expect(await heading('Leads')).toBeInTheDocument()
   })
 
@@ -47,12 +54,12 @@ describe('routes', () => {
     ['/app/leads/abc', 'Lead detail'],
     ['/app/usage', 'Usage'],
   ])('lets staff open %s', async (path, title) => {
-    renderAt(path, { role: 'staff' })
+    renderAt(path, 'staff')
     expect(await heading(title)).toBeInTheDocument()
   })
 
   it('keeps staff out of admin routes', async () => {
-    const router = renderAt('/admin/tenants', { role: 'staff' })
+    const router = renderAt('/admin/tenants', 'staff')
     expect(await heading('Leads')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/app/leads')
   })
@@ -63,7 +70,7 @@ describe('routes', () => {
     ['/admin/activity', 'Activity log'],
     ['/app/leads', 'Leads'],
   ])('lets admins open %s', async (path, title) => {
-    renderAt(path, { role: 'admin' })
+    renderAt(path, 'admin')
     expect(await heading(title)).toBeInTheDocument()
   })
 })

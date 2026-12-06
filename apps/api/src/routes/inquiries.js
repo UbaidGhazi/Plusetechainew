@@ -14,7 +14,8 @@ export default async function inquiryRoutes(app, { businessId, rateLimit }) {
     '/api/inquiries',
     {
       bodyLimit: 16 * 1024,
-      config: { rateLimit },
+      // Public, and other sites (the client-site widget) may post here, so no Origin check.
+      config: { rateLimit, access: 'visitor', crossSite: true },
     },
     async (request, reply) => {
       const body = request.body

@@ -4,11 +4,9 @@ import { setupWorker } from 'msw/browser'
 import { createStore } from './store.js'
 import { createHandlers } from './handlers.js'
 
-const DEV_USERS = { admin: 'admin@pulse.test', staff: 'both@harbour.test' }
-
 export async function startMockApi() {
   const store = createStore()
-  const worker = setupWorker(...createHandlers(store, { defaultEmail: DEV_USERS[import.meta.env.VITE_DEV_ROLE] ?? null }))
+  const worker = setupWorker(...createHandlers(store))
   await worker.start({ onUnhandledRequest: 'bypass', quiet: true })
-  console.info('[mock api] on. Sign in as any seeded *.test user with password "demo".')
+  console.info('[mock api] on. Sign in as any seeded *.test user with password "demo"; admin@pulse.test and both@harbour.test then accept any 6-digit code.')
 }

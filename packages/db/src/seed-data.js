@@ -26,6 +26,18 @@ export const IDS = {
   },
 }
 
+/**
+ * Dev and test sign-in only (the API's dev auth provider and the browser mock API).
+ * Every seeded user signs in with this password; the listed users must also enter a
+ * 6-digit code made from totpSecret (any authenticator app, or apps/api/src/auth/totp.js).
+ * These are synthetic demo values, not secrets: the API refuses the dev provider in production.
+ */
+export const DEV_AUTH = Object.freeze({
+  password: 'demo',
+  totpSecret: 'JBSWY3DPEHPK3PXP',
+  mfaEmails: Object.freeze(['admin@pulse.test', 'both@harbour.test']),
+})
+
 // Small seeded PRNG (mulberry32) so "random" data is repeatable.
 function rng(seed) {
   let a = seed >>> 0

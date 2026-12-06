@@ -23,6 +23,7 @@ import {
   usageQuerySchema,
   widgetConfigQuerySchema,
 } from '@pulse/shared'
+import { DEV_AUTH } from '@pulse/db/seed-data'
 
 const API = '*/api'
 
@@ -57,12 +58,14 @@ async function readJson(request) {
 const query = (request) => Object.fromEntries(new URL(request.url).searchParams)
 
 /**
- * store: from createStore(). defaultEmail: who is "signed in" when no one has logged in through
- * the mock (dev convenience from VITE_DEV_ROLE). Tests can pick a user per request with the
- * `x-mock-user: <email>` header.
+ * store: from createStore(). defaultEmail: who is "signed in" before anyone logs in through the
+ * mock (tests). Tests can also pick a user per request with the `x-mock-user: <email>` header.
+ * Sign-in mirrors the dev provider in apps/api: password "demo", and the MFA users then enter a
+ * code (the mock accepts any 6 digits, since the browser cannot share the server's clock check).
  */
 export function createHandlers(store, { defaultEmail = null } = {}) {
   let sessionEmail = defaultEmail
+  let challengeEmail = null
 
   const currentUser = (request) => {
     const u = store.userByEmail(request.headers.get('x-mock-user') ?? sessionEmail)
@@ -115,16 +118,23 @@ export function createHandlers(store, { defaultEmail = null } = {}) {
       if (invalid) return invalid
       const u = store.userByEmail(data.email)
       // Mock only: any seeded .test user signs in with the password "demo". Same message for every failure.
-      if (!u || data.password !== 'demo') return problem(401, { message: 'That email and password do not match.' })
-      if (u.status !== 'active') return HttpResponse.json({ error: { code: ERROR_CODES[403], message: 'This account is suspended. Contact Pulse support.' } }, { status: 403 })
+      if (!u || data.password !== DEV_AUTH.password) return problem(401, { message: 'That email and password do not match. Check them and try again.' })
+      if (u.status !== 'active') return HttpResponse.json({ error: { code: 'account_suspended', message: 'This account is suspended. Contact Pulse support to restore access.' } }, { status: 403 })
+      if (DEV_AUTH.mfaEmails.includes(u.email)) {
+        challengeEmail = u.email
+        return HttpResponse.json({ mfaRequired: true })
+      }
       sessionEmail = u.email
       return HttpResponse.json(store.me(u))
     })),
     http.post(`${API}/auth/mfa`, route(null, async ({ request }) => {
       const { invalid } = parse(mfaSchema, await readJson(request))
       if (invalid) return invalid
-      const u = store.userByEmail(sessionEmail)
-      return u ? HttpResponse.json(store.me(u)) : problem(401)
+      const u = store.userByEmail(challengeEmail)
+      if (!u) return problem(401, { message: 'Your sign-in timed out. Enter your email and password again.' })
+      challengeEmail = null
+      sessionEmail = u.email
+      return HttpResponse.json(store.me(u))
     })),
     http.post(`${API}/auth/logout`, () => {
       sessionEmail = null

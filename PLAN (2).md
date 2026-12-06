@@ -55,10 +55,10 @@ How to use with Claude Code (plan mode first, /clear between sections):
 **Done when:** one submit makes one lead, a repeat makes none, and the C$50 offer appears nowhere.
 
 ## Section 5: Sign-in and roles (spec 2, 7, 11)
-- [ ] Login, MFA, reset link, sign-out, expired and suspended states
-- [ ] HTTP-only cookies and CSRF protection
-- [ ] Server permission checks for visitor, staff and admin
-- [ ] Dashboard shell: top bar, sidebar, mobile drawer, footer
+- [x] Login, MFA, reset link, sign-out, expired and suspended states
+- [x] HTTP-only cookies and CSRF protection
+- [x] Server permission checks for visitor, staff and admin
+- [x] Dashboard shell: top bar, sidebar, mobile drawer, footer
 
 **Done when:** permission tests pass and one business cannot see another's data.
 

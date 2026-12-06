@@ -28,7 +28,7 @@ npm run dev
 
 The dev-only component gallery is at http://localhost:5173/styleguide. Components live in `apps/web/src/components/ui`.
 
-Until sign-in is built (Section 5), set `VITE_DEV_ROLE=staff` or `admin` in `.env` to view the dashboard placeholder pages in dev. This setting is ignored in production builds.
+Sign in at http://localhost:5173/login with any seeded user (for example `a@harbour.test` for staff, `admin@pulse.test` for admin) and the password `demo`. `admin@pulse.test` and `both@harbour.test` also ask for a 6-digit code: add the demo secret `JBSWY3DPEHPK3PXP` to any authenticator app. This dev sign-in exists only while `SUPABASE_URL` is unset, and the API refuses it in production.
 
 ## Data
 
@@ -49,10 +49,12 @@ npm run build
 npm run e2e
 ```
 
-`npm run e2e` runs Playwright at desktop and 360 px widths: smoke and landing-page tests against the production build (port 4173) with the real API on an in-memory database (port 3101) and design-system tests against `/styleguide` on the dev server (port 5174), including keyboard, reduced-motion and axe (WCAG 2.1 AA) checks. On first use, run `npx playwright install chromium` in `apps/web`.
+`npm run e2e` runs Playwright at desktop and 360 px widths: smoke, landing-page and sign-in tests against the production build (port 4173) with the real API on an in-memory database (port 3101) and design-system tests against `/styleguide` on the dev server (port 5174), including keyboard, reduced-motion and axe (WCAG 2.1 AA) checks. On first use, run `npx playwright install chromium` in `apps/web`.
 
 ## Deploying
 
 The host must return `index.html` for app routes, so a page refresh does not give a 404. Every build except `VITE_APP_ENV=production` ships a `noindex` meta tag and a `robots.txt` with `Disallow: /`. On staging, also have the host send `X-Robots-Tag: noindex`. Set `VITE_APP_ENV=staging` on staging to enable `/demo/client-site`.
 
 The API needs `INQUIRY_BUSINESS_ID` (the business that receives landing-page inquiries) whenever `DATABASE_URL` is set. Behind a load balancer or proxy, set `TRUST_PROXY` so the inquiry rate limit sees the visitor's IP. The rate limiter keeps its counts in memory, so it holds for one API instance only.
+
+Sign-in needs `SUPABASE_URL` and `SUPABASE_ANON_KEY` on the API (server-side only). Serve the web app and API on the same site over HTTPS so the session cookie (`Secure`, `SameSite=Lax`) is sent.

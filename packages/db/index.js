@@ -2,4 +2,4 @@
 export { createDb } from './src/client.js'
 export { migrate } from './src/migrate.js'
 export { seed } from './src/seed.js'
-export { buildSeed, IDS } from './src/seed-data.js'
+export { buildSeed, IDS, DEV_AUTH } from './src/seed-data.js'

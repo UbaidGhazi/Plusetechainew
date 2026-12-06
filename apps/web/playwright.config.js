@@ -10,8 +10,8 @@ export default defineConfig({
   testDir: './e2e',
   reporter: 'list',
   projects: [
-    { name: 'desktop', testMatch: /(smoke|landing).spec.js/, use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${PROD}` } },
-    { name: 'mobile-360', testMatch: /(smoke|landing).spec.js/, use: { ...mobile360, baseURL: `http://localhost:${PROD}` } },
+    { name: 'desktop', testMatch: /(smoke|landing|auth)\.spec\.js/, use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${PROD}` } },
+    { name: 'mobile-360', testMatch: /(smoke|landing|auth)\.spec\.js/, use: { ...mobile360, baseURL: `http://localhost:${PROD}` } },
     { name: 'styleguide-desktop', testMatch: 'styleguide.spec.js', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${DEV}` } },
     { name: 'styleguide-360', testMatch: 'styleguide.spec.js', use: { ...mobile360, baseURL: `http://localhost:${DEV}` } },
     { name: 'mock-api', testMatch: 'mock-api.spec.js', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${DEV}` } },
@@ -19,7 +19,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'node ../api/src/server.js',
-      env: { API_PORT: String(API), DB_MEMORY: 'true', INQUIRY_RATE_LIMIT_MAX: '100' },
+      env: { API_PORT: String(API), DB_MEMORY: 'true', INQUIRY_RATE_LIMIT_MAX: '100', AUTH_RATE_LIMIT_MAX: '1000' },
       url: `http://127.0.0.1:${API}/api/health`,
       reuseExistingServer: false,
     },

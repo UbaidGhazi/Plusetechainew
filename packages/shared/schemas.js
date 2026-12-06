@@ -389,9 +389,15 @@ export const ERROR_CODES = Object.freeze({
   500: 'server_error',
 })
 
+/** More specific codes some endpoints use in place of the generic one for that status. */
+export const SPECIFIC_ERROR_CODES = Object.freeze({
+  accountSuspended: 'account_suspended', // 403 at sign-in or on any request
+  csrfFailed: 'csrf_failed', // 403 when the CSRF token or Origin check fails
+})
+
 export const errorResponseSchema = z.object({
   error: z.object({
-    code: z.enum(Object.values(ERROR_CODES)),
+    code: z.enum([...Object.values(ERROR_CODES), ...Object.values(SPECIFIC_ERROR_CODES)]),
     message: z.string(),
     fieldErrors: z.record(z.string(), z.array(z.string())).optional(),
     current: z.unknown().optional(), // 409: the record as it is now

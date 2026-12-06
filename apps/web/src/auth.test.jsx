@@ -1,0 +1,241 @@
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, RouterProvider } from 'react-router'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { setupServer } from 'msw/node'
+import { http, HttpResponse } from 'msw'
+import { routes } from './router.jsx'
+import { queryClient } from './lib/queryClient.js'
+import { api, resetCsrfToken } from './lib/apiClient.js'
+import { createStore } from './mocks/store.js'
+import { createHandlers } from './mocks/handlers.js'
+
+// Sign-in, the route guards and the dashboard shell, against the mock API (same rules and
+// messages as the real one; the API's own tests cover the server side).
+
+const server = setupServer()
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+beforeEach(() => {
+  server.use(...createHandlers(createStore()))
+  queryClient.clear()
+  resetCsrfToken()
+})
+afterEach(() => server.resetHandlers())
+afterAll(() => server.close())
+
+function renderApp(path) {
+  const router = createMemoryRouter(routes, { initialEntries: [path] })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  )
+  return router
+}
+
+const h1 = (name) => screen.findByRole('heading', { level: 1, name })
+
+async function signIn(user, email, { code } = {}) {
+  await user.type(await screen.findByLabelText('Email'), email)
+  await user.type(screen.getByLabelText('Password'), 'demo')
+  await user.click(screen.getByRole('button', { name: 'Sign in' }))
+  if (code) {
+    await user.type(await screen.findByLabelText('6-digit code'), code)
+    await user.click(screen.getByRole('button', { name: 'Verify and sign in' }))
+  }
+}
+
+describe('/login', () => {
+  it('shows one generic message for wrong details, clears the password and shakes the card', async () => {
+    const user = userEvent.setup()
+    renderApp('/login')
+    await user.type(await screen.findByLabelText('Email'), 'a@harbour.test')
+    await user.type(screen.getByLabelText('Password'), 'wrong')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('That email and password do not match')
+    expect(screen.getByLabelText('Password')).toHaveValue('')
+    expect(screen.getByRole('region', { name: 'Sign in' }).parentElement).toHaveClass('a-error')
+  })
+
+  it('checks the fields before sending', async () => {
+    const user = userEvent.setup()
+    renderApp('/login')
+    await user.click(await screen.findByRole('button', { name: 'Sign in' }))
+    expect(await screen.findByText('Enter your email address.')).toBeInTheDocument()
+    expect(screen.getByText('Enter your password.')).toBeInTheDocument()
+  })
+
+  it('signs staff in without MFA and opens their leads', async () => {
+    const user = userEvent.setup()
+    const router = renderApp('/login')
+    await signIn(user, 'a@harbour.test')
+    expect(await h1('Leads')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/app/leads')
+    expect(screen.getByTestId('workspace-name')).toHaveTextContent('Harbour Business A')
+  })
+
+  it('asks MFA users for a code, with focus on the code field', async () => {
+    const user = userEvent.setup()
+    const router = renderApp('/login')
+    await signIn(user, 'admin@pulse.test')
+    expect(await h1('Enter your code')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('6-digit code')).toHaveFocus())
+
+    await user.type(screen.getByLabelText('6-digit code'), '12')
+    await user.click(screen.getByRole('button', { name: 'Verify and sign in' }))
+    expect(await screen.findByText('Enter the 6-digit code.')).toBeInTheDocument()
+
+    await user.clear(screen.getByLabelText('6-digit code'))
+    await user.type(screen.getByLabelText('6-digit code'), '123456')
+    await user.click(screen.getByRole('button', { name: 'Verify and sign in' }))
+    expect(await h1('Tenants')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/tenants')
+    expect(screen.getByTestId('workspace-name')).toHaveTextContent('Pulse admin')
+  })
+
+  it('shows suspended accounts the support message', async () => {
+    const user = userEvent.setup()
+    renderApp('/login')
+    await signIn(user, 'leo@maplegrove.test')
+    expect(await screen.findByRole('alert')).toHaveTextContent('This account is suspended. Contact Pulse support')
+  })
+
+  it('sends a reset link and says the same thing for any email', async () => {
+    const user = userEvent.setup()
+    renderApp('/login')
+    await user.click(await screen.findByRole('button', { name: 'Forgot your password?' }))
+    expect(await h1('Reset your password')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Email')).toHaveFocus())
+    await user.type(screen.getByLabelText('Email'), 'nobody@example.test')
+    await user.click(screen.getByRole('button', { name: 'Send reset link' }))
+    await waitFor(async () => expect(await h1('Check your email')).toHaveFocus())
+    expect(screen.getByRole('status')).toHaveTextContent('If an account uses that email')
+  })
+
+  it('returns to the page the user asked for after signing in', async () => {
+    const user = userEvent.setup()
+    const router = renderApp('/app/usage')
+    expect(await h1('Sign in')).toBeInTheDocument()
+    await signIn(user, 'a@harbour.test')
+    expect(await h1('Usage')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/app/usage')
+  })
+
+  it('sends staff who ask for an admin page to their own home after signing in', async () => {
+    const user = userEvent.setup()
+    const router = renderApp('/admin/tenants')
+    await signIn(user, 'a@harbour.test')
+    expect(await h1('Leads')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/app/leads')
+  })
+})
+
+describe('expired sessions', () => {
+  it('returns to /login with a message when a request finds the session gone', async () => {
+    const user = userEvent.setup()
+    const router = renderApp('/login')
+    await signIn(user, 'a@harbour.test')
+    await h1('Leads')
+
+    server.use(http.get('*/api/leads', () => HttpResponse.json({ error: { code: 'sign_in_required', message: 'Please sign in.' } }, { status: 401 })))
+    await expect(api('/leads')).rejects.toMatchObject({ status: 401 })
+
+    expect(await h1('Sign in')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Your session ended')
+    expect(router.state.location.pathname).toBe('/login')
+  })
+})
+
+describe('dashboard shell', () => {
+  it('shows staff Leads and Usage only', async () => {
+    const user = userEvent.setup()
+    renderApp('/login')
+    await signIn(user, 'a@harbour.test')
+    await h1('Leads')
+    const nav = screen.getByRole('navigation', { name: 'Dashboard' })
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Leads', 'Usage'])
+    expect(within(nav).getByRole('link', { name: 'Leads' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('shows admins Tenants and Activity too', async () => {
+    const user = userEvent.setup()
+    renderApp('/login')
+    await signIn(user, 'admin@pulse.test', { code: '123456' })
+    await h1('Tenants')
+    const nav = screen.getByRole('navigation', { name: 'Dashboard' })
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Leads', 'Usage', 'Tenants', 'Activity'])
+  })
+
+  it('signs out from the account menu, sending the CSRF token', async () => {
+    const seen = []
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.endsWith('/api/auth/logout')) seen.push(request.headers.get('x-csrf-token'))
+    })
+    const user = userEvent.setup()
+    const router = renderApp('/login')
+    await signIn(user, 'a@harbour.test')
+    await h1('Leads')
+    await user.click(screen.getByRole('button', { name: /^Hana Lee\s*, account menu$/ }))
+    expect(await screen.findByText('a@harbour.test')).toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+    expect(await h1('Sign in')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(seen).toEqual(['mock-csrf-token'])
+    server.events.removeAllListeners()
+  })
+
+  it('opens the mobile drawer, closes it on Escape and returns focus', async () => {
+    const user = userEvent.setup()
+    renderApp('/login')
+    await signIn(user, 'a@harbour.test')
+    await h1('Leads')
+    const open = screen.getByRole('button', { name: 'Open navigation' })
+    await user.click(open)
+    const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+    expect(within(drawer).getByRole('link', { name: 'Usage' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(open).toHaveFocus()
+  })
+
+  it('searches leads from the top bar', async () => {
+    const user = userEvent.setup()
+    const router = renderApp('/login')
+    await signIn(user, 'a@harbour.test')
+    await h1('Leads')
+    await user.type(screen.getAllByRole('searchbox', { name: 'Search leads' })[0], 'roof{Enter}')
+    await waitFor(() => expect(router.state.location.search).toBe('?q=roof'))
+  })
+})
+
+describe('api client CSRF', () => {
+  it('sends the token on writes and fetches a fresh one once if the server refuses it', async () => {
+    let issued = 0
+    const sent = []
+    server.use(
+      http.get('*/api/auth/csrf', () => HttpResponse.json({ token: `t${++issued}` })),
+      http.post('*/api/notes-test', ({ request }) => {
+        const token = request.headers.get('x-csrf-token')
+        sent.push(token)
+        return token === 't2'
+          ? HttpResponse.json({ ok: true })
+          : HttpResponse.json({ error: { code: 'csrf_failed', message: 'Refresh.' } }, { status: 403 })
+      }),
+    )
+    await expect(api('/notes-test', { method: 'POST', body: {} })).resolves.toEqual({ ok: true })
+    expect(sent).toEqual(['t1', 't2'])
+  })
+
+  it('sends no token on sign-in steps or GET requests', async () => {
+    const headers = []
+    server.use(
+      http.post('*/api/auth/reset', ({ request }) => {
+        headers.push(request.headers.get('x-csrf-token'))
+        return new HttpResponse(null, { status: 202 })
+      }),
+    )
+    await api('/auth/reset', { method: 'POST', body: { email: 'a@harbour.test' } })
+    expect(headers).toEqual([null])
+  })
+})

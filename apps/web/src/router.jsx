@@ -1,13 +1,12 @@
 import { Navigate } from 'react-router'
 import { PublicLayout } from './layouts/PublicLayout.jsx'
-import { DashboardLayout } from './layouts/DashboardLayout.jsx'
 import { RequireRole, RedirectIfSignedIn } from './lib/guards.jsx'
 import Subscriptions from './pages/Subscriptions.jsx'
-import Login from './pages/Login.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { PageLoading } from './components/ui/PageLoading.jsx'
 
-// Dashboard and admin pages are lazy-loaded so the landing page bundle stays small.
+// Sign-in, the dashboard shell and every dashboard page are lazy-loaded so the landing page
+// bundle stays small (spec 3).
 // hydrateFallbackElement shows while a lazy page loads on first visit.
 const page = (load) => ({
   lazy: async () => ({ Component: (await load()).default }),
@@ -33,7 +32,7 @@ export const routes = [
         : []),
       {
         element: <RedirectIfSignedIn />,
-        children: [{ path: '/login', element: <Login /> }],
+        children: [{ path: '/login', ...page(() => import('./pages/Login.jsx')) }],
       },
       { path: '*', element: <NotFound /> },
     ],
@@ -42,7 +41,8 @@ export const routes = [
     element: <RequireRole roles={['staff', 'admin']} />,
     children: [
       {
-        element: <DashboardLayout />,
+        lazy: async () => ({ Component: (await import('./layouts/DashboardLayout.jsx')).DashboardLayout }),
+        hydrateFallbackElement: <PageLoading />,
         children: [
           { path: '/app', element: <Navigate to="/app/leads" replace /> },
           { path: '/app/leads', ...page(() => import('./pages/Leads.jsx')) },

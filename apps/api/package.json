@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
     "@fastify/rate-limit": "^11.3.0",
     "@pulse/db": "^0.0.0",
     "@pulse/shared": "^0.0.0",
