@@ -71,11 +71,11 @@ How to use with Claude Code (plan mode first, /clear between sections):
 **Done when:** spec acceptance tests 1, 3 and 7 pass.
 
 ## Section 7: Admin and usage (spec 11, 12)
-- [ ] Tenant list and create tenant
-- [ ] Tabs: Profile, Routing, Channels, Usage, Account
-- [ ] Separate channel switches with confirmation
-- [ ] /app/usage: meters, 80% warning, cap, cycles, export
-- [ ] /admin/activity
+- [x] Tenant list and create tenant
+- [x] Tabs: Profile, Routing, Channels, Usage, Account
+- [x] Separate channel switches with confirmation
+- [x] /app/usage: meters, 80% warning, cap, cycles, export
+- [x] /admin/activity
 
 **Done when:** tests 8 and 9 pass; no rollover and cycle reset are tested.
 

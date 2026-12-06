@@ -5,6 +5,8 @@ import inquiryRoutes from './routes/inquiries.js'
 import authRoutes from './routes/auth.js'
 import scopedRoutes from './routes/scoped.js'
 import leadRoutes from './routes/leads.js'
+import usageRoutes from './routes/usage.js'
+import adminRoutes from './routes/admin.js'
 import { createNotifier, createDevSender } from './notifications.js'
 import { registerAuth } from './auth/plugin.js'
 import { createDevAuthProvider } from './auth/providers.js'
@@ -65,6 +67,8 @@ export function buildApp({
     await scope.register(authRoutes, { provider: authProvider, rateLimit: authRateLimit })
     await scope.register(scopedRoutes)
     await scope.register(leadRoutes, { notifier: app.notifier })
+    await scope.register(usageRoutes, { now })
+    await scope.register(adminRoutes, { now })
   })
 
   return app

@@ -344,6 +344,22 @@ export const usageResponseSchema = z.object({
   rows: z.array(usageRowSchema),
 })
 
+// ---------- activity log (spec 12) ----------
+
+/** GET /api/admin/activity query string. Newest first, 50 per page. */
+export const activityQuerySchema = z.object({
+  level: blankToUndefined(z.enum(ACTIVITY_LEVELS)),
+  tenantId: blankToUndefined(id),
+  page: z.coerce.number().int().min(1).default(1),
+})
+
+export const activityListResponseSchema = z.object({
+  items: z.array(activityEntrySchema),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+})
+
 // ---------- chat widget (spec 10) ----------
 
 export const widgetConfigQuerySchema = z.object({ siteKey: z.string().min(8).max(64) })

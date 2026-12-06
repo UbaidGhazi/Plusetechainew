@@ -94,22 +94,22 @@ Rules:
 | `GET /api/tenant` | S | none | `tenantSummarySchema`: the user's tenant with its businesses and channels; no billing fields | 401, 404 (admin has no tenant) |
 | `GET /api/usage` | S A | `usageQuerySchema` `{ cycle: current \| previous \| YYYY-MM-DD, businessId?, format: json \| csv }` | `usageResponseSchema` `{ cycle, rows }`, or `text/csv` when `format=csv`. Staff see their own businesses; admins see all, or one with `businessId`. | 400, 404 |
 
-Usage rows show used against each business's allowance for that billing cycle. Nothing rolls over between cycles. A date picks the cycle that contains it.
+Usage rows show used against each business's allowance for that billing cycle. Nothing rolls over between cycles. A date picks the cycle that contains it. The cycle follows the tenant's billing day, and an event counts on the date it happened in the business's own time zone, so a cycle resets at local midnight. The limit is the tenant's allowance (`null` when the package doesn't include it). The CSV is named `usage-<cycle start>.csv`.
 
 ## Admin (Section 7; spec 12). Admin role only: staff get 403
 
 | Method and path | Request | Response | Errors |
 |---|---|---|---|
 | `GET /api/admin/tenants?q=` | Search by name | `tenantListItemSchema[]`: name, plan, status, channels, usage warning | none |
-| `POST /api/admin/tenants` | `tenantCreateSchema`: account name, plan code and version, setup fee, monthly rate, allowances, private-exception flag, activation date, billing day, businesses | **201** `tenantSchema` | 422 |
+| `POST /api/admin/tenants` | `tenantCreateSchema`: account name, plan code and version, setup fee, monthly rate, allowances, private-exception flag, activation date, billing day, businesses | **201** `tenantSchema`. Each business starts with a web form channel that is on. Logs `tenant.created`. | 422 (also when the plan code and version aren't in `plans`) |
 | `GET /api/admin/tenants/:id` | none | `tenantSchema` with businesses and channels | 404 |
-| `POST /api/admin/tenants/:id/status` | `tenantStatusChangeSchema` `{ action: activate \| suspend \| cancel, reason? }` | **200** `tenantSchema`. Lead history is kept. Suspending stops sign-in for that tenant's staff and turns its channels to fallback. | 404, 409 (already in that state) |
+| `POST /api/admin/tenants/:id/status` | `tenantStatusChangeSchema` `{ action: activate \| suspend \| cancel, reason? }` | **200** `tenantSchema`. Lead history is kept. Suspending stops sign-in for that tenant's staff and turns channels that are on to fallback. Cancelling also stops sign-in and turns every channel off. Activating leaves channels as they are. Logs `tenant.suspended`/`tenant.cancelled` (warning) or `tenant.activated`. | 404, 409 (already in that state), 422 |
 | `PATCH /api/admin/businesses/:id` | `businessProfileSchema` `{ name?, timeZone?, hours? }` | **200** `businessSchema` | 404, 422 |
 | `PUT /api/admin/businesses/:id/faqs` | `faqSetSchema` `{ approverName, items[≤25] }` | **201** `{ version, approverName, approvedAt, items }`: a new version, the old one kept | 404, 422 |
 | `GET /api/admin/businesses/:id/faqs` | none | Live FAQ set plus a list of earlier versions | 404 |
 | `PATCH /api/admin/businesses/:id/routing` | `routingSchema` `{ callbackInbox, fallbackDestination }` | **200** `businessSchema`; logs `routing.changed` | 404, 422 |
 | `PATCH /api/admin/channels/:id` | `channelUpdateSchema` `{ state?, monthlyLimit? }` | **200** `channelSchema`; logs `channel.state_changed` (a warning when turned off) | 404, 422 |
-| `GET /api/admin/activity?level=&tenantId=&page=` | Filters | `{ items: activityEntrySchema[], total, page, pageSize }`, newest first | none |
+| `GET /api/admin/activity?level=&tenantId=&page=` | Filters | `activityListResponseSchema` `{ items: activityEntrySchema[], total, page, pageSize: 50 }`, newest first | 400 |
 
 - The UI confirms routing changes, channel switches and suspensions before sending them (ConfirmDialog). The server logs each one.
 - A new location, routing rule or integration that isn't simply an edit is recorded as a change request (`change_request.created` in the activity log), not switched on silently.

@@ -45,7 +45,7 @@ plans ──< tenants ──< businesses ──< leads ──< notes
 ### Calculated, not stored
 
 - **Overdue:** `due_date < today in the business's time zone` and status not Booked or Closed. Never stored, so it can't go stale. Overdue leads sort first.
-- **Billing cycle:** from the tenant's `billing_day`, e.g. day 15 means the 15th to the 14th. Usage is summed per cycle; nothing rolls over. Helpers: `cycleFor` and `previousCycle` in `packages/shared/dates.js`.
+- **Billing cycle:** from the tenant's `billing_day`, e.g. day 15 means the 15th to the 14th. Usage is summed per cycle, counting each event on its date in the business's time zone; nothing rolls over. Helpers: `cycleFor` and `previousCycle` in `packages/shared/dates.js`.
 - **Usage warning:** used ≥ 80% of the allowance; capped at 100%.
 
 ## Privacy (spec 14)

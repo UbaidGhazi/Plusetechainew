@@ -17,6 +17,8 @@ async function signIn(page, email) {
     await page.getByLabel('6-digit code').fill(totp(DEV_AUTH.totpSecret))
     await page.getByRole('button', { name: 'Verify and sign in' }).click()
   }
+  // The sign-in page has its own h1, so wait until it has been left before navigating anywhere.
+  await expect(page).not.toHaveURL(/\/login/)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 }
 

@@ -1,8 +1,84 @@
+import { useSearchParams } from 'react-router'
+import { EmptyState, ErrorState, Skeleton } from '../components/ui/index.js'
+import { buttonClasses } from '../components/ui/buttonStyles.js'
+import { useAuth } from '../lib/auth.jsx'
+import { usageQueryString, useUsage } from '../features/admin/api.js'
+import { UsageCards } from '../features/admin/UsageCards.jsx'
+
+// /app/usage (spec 11): minutes and chats against the package allowance for one billing cycle.
+// Amber from 80%, red at the limit. Allowances reset each cycle; nothing carries over.
+
+const selectClass =
+  'a-colors h-10 rounded-pill border border-line-2 bg-page px-3 text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue'
+
 export default function Usage() {
+  const [params, setParams] = useSearchParams()
+  const { me, user } = useAuth()
+  const filters = { cycle: params.get('cycle') ?? 'current', businessId: params.get('businessId') ?? '' }
+  const usage = useUsage(filters)
+  const businesses = me?.businesses ?? []
+  const showBusinessFilter = user?.role === 'admin' || businesses.length > 1
+
+  const update = (key, value) => {
+    const next = new URLSearchParams(params)
+    if (value && !(key === 'cycle' && value === 'current')) next.set(key, value)
+    else next.delete(key)
+    setParams(next, { replace: true })
+  }
+
   return (
-    <section>
-      <h1 className="text-2xl font-semibold">Usage</h1>
-      <p className="mt-2 text-gray-600">Usage meters arrive in Section 7.</p>
+    <section aria-labelledby="usage-title" className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 id="usage-title" className="font-display text-2xl font-semibold text-text-strong">
+          Usage
+        </h1>
+        <a href={`/api/usage?${usageQueryString(filters, { format: 'csv' })}`} download className={buttonClasses({ variant: 'secondary' })}>
+          Export CSV
+        </a>
+      </div>
+      <p className="max-w-prose text-sm text-text-2">
+        Allowances reset at the start of each billing cycle. Unused minutes and chats do not carry over.
+      </p>
+
+      <div className="flex flex-wrap gap-2">
+        <div>
+          <label htmlFor="usage-cycle" className="sr-only">
+            Billing cycle
+          </label>
+          <select id="usage-cycle" value={filters.cycle} onChange={(e) => update('cycle', e.target.value)} className={selectClass}>
+            <option value="current">Current cycle</option>
+            <option value="previous">Previous cycle</option>
+          </select>
+        </div>
+        {showBusinessFilter && (
+          <div>
+            <label htmlFor="usage-business" className="sr-only">
+              Business
+            </label>
+            <select id="usage-business" value={filters.businessId} onChange={(e) => update('businessId', e.target.value)} className={selectClass}>
+              <option value="">All businesses</option>
+              {businesses.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+
+      {usage.isPending ? (
+        <div className="grid gap-4 lg:grid-cols-2" role="status" aria-busy="true" aria-label="Loading usage">
+          <Skeleton className="h-64" />
+          <Skeleton className="h-64" />
+        </div>
+      ) : usage.isError ? (
+        <ErrorState title="We could not load usage" message="Check your connection and try again." action={{ label: 'Try again', onClick: () => usage.refetch() }} />
+      ) : usage.data.rows.length === 0 ? (
+        <EmptyState title="No usage to show" message="No business matches this filter." />
+      ) : (
+        <UsageCards rows={usage.data.rows} />
+      )}
     </section>
   )
 }

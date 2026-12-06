@@ -1,8 +1,77 @@
+import { Link, useParams, useSearchParams } from 'react-router'
+import { EmptyState, ErrorState, Skeleton } from '../components/ui/index.js'
+import { cx } from '../lib/cx.js'
+import { useTenant } from '../features/admin/api.js'
+import { TENANT_STATUS_CLASSES, TENANT_STATUS_LABELS, planName } from '../features/admin/labels.js'
+import { TenantTabs } from '../features/admin/TenantTabs.jsx'
+import { AccountPanel, ChannelsPanel, ProfilePanel, RoutingPanel, UsagePanel } from '../features/admin/TenantPanels.jsx'
+
+// /admin/tenants/:id (spec 12): Profile, Routing, Channels, Usage and Account tabs.
+// The chosen tab is in the URL (?tab=channels) so a link can open it directly.
+
+const TABS = [
+  { key: 'profile', label: 'Profile', Panel: ProfilePanel },
+  { key: 'routing', label: 'Routing', Panel: RoutingPanel },
+  { key: 'channels', label: 'Channels', Panel: ChannelsPanel },
+  { key: 'usage', label: 'Usage', Panel: UsagePanel },
+  { key: 'account', label: 'Account', Panel: AccountPanel },
+]
+
 export default function Tenant() {
+  const { id } = useParams()
+  const [params, setParams] = useSearchParams()
+  const tenant = useTenant(id)
+  const tab = TABS.find((t) => t.key === params.get('tab')) ?? TABS[0]
+
+  const back = (
+    <Link to="/admin/tenants" className="text-sm font-medium text-blue-ink underline-offset-4 hover:underline">
+      ← All tenants
+    </Link>
+  )
+
+  if (tenant.isPending) {
+    return (
+      <section className="space-y-4" role="status" aria-busy="true" aria-label="Loading tenant">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-64" />
+      </section>
+    )
+  }
+  if (tenant.isError) {
+    return (
+      <section aria-labelledby="tenant-title" className="space-y-4">
+        {back}
+        <h1 id="tenant-title" className="font-display text-2xl font-semibold text-text-strong">
+          Tenant
+        </h1>
+        {tenant.error?.status === 404 ? (
+          <EmptyState title="Tenant not found" message="It may have been removed, or the link is wrong." />
+        ) : (
+          <ErrorState title="We could not load this tenant" action={{ label: 'Try again', onClick: () => tenant.refetch() }} />
+        )}
+      </section>
+    )
+  }
+
+  const t = tenant.data
   return (
-    <section>
-      <h1 className="text-2xl font-semibold">Tenant</h1>
-      <p className="mt-2 text-gray-600">Profile, Routing, Channels, Usage and Account tabs arrive in Section 7.</p>
+    <section aria-labelledby="tenant-title" className="space-y-6">
+      {back}
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 id="tenant-title" className="font-display text-2xl font-semibold text-text-strong">
+          {t.name}
+        </h1>
+        <span className={cx('rounded-pill px-2.5 py-1 text-xs font-medium', TENANT_STATUS_CLASSES[t.status])}>{TENANT_STATUS_LABELS[t.status]}</span>
+        <span className="text-sm text-text-2">{planName(t.planCode)}</span>
+      </div>
+      <TenantTabs
+        tabs={TABS}
+        value={tab.key}
+        idPrefix="tenant"
+        onChange={(key) => setParams(key === 'profile' ? {} : { tab: key }, { replace: true })}
+      >
+        <tab.Panel tenant={t} />
+      </TenantTabs>
     </section>
   )
 }

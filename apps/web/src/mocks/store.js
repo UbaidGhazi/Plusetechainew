@@ -428,7 +428,11 @@ export function createStore({ now = () => new Date() } = {}) {
     t.status = to
     if (to !== 'active') {
       for (const b of db.businesses.filter((x) => x.tenantId === id)) {
-        for (const c of db.channels.filter((x) => x.businessId === b.id && x.state === 'on')) c.state = 'fallback'
+        for (const c of db.channels.filter((x) => x.businessId === b.id)) {
+          // Suspend: live channels go to the fallback destination. Cancel: everything off.
+          if (to === 'suspended' && c.state === 'on') c.state = 'fallback'
+          if (to === 'cancelled') c.state = 'off'
+        }
       }
     }
     log({ tenantId: id, actorId: u.id, action: `tenant.${action === 'activate' ? 'activated' : action === 'suspend' ? 'suspended' : 'cancelled'}`, entityType: 'tenant', entityId: id, level: to === 'active' ? 'info' : 'warning', details: { from, to, reason: reason ?? null } })

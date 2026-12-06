@@ -12,8 +12,8 @@ export default defineConfig({
   // The dev server compiles pages on first request, which can take several seconds on a cold start.
   expect: { timeout: 10_000 },
   projects: [
-    { name: 'desktop', testMatch: /(smoke|landing|auth|leads)\.spec\.js/, use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${PROD}` } },
-    { name: 'mobile-360', testMatch: /(smoke|landing|auth|leads)\.spec\.js/, use: { ...mobile360, baseURL: `http://localhost:${PROD}` } },
+    { name: 'desktop', testMatch: /(smoke|landing|auth|leads|admin)\.spec\.js/, use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${PROD}` } },
+    { name: 'mobile-360', testMatch: /(smoke|landing|auth|leads|admin)\.spec\.js/, use: { ...mobile360, baseURL: `http://localhost:${PROD}` } },
     { name: 'styleguide-desktop', testMatch: 'styleguide.spec.js', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${DEV}` } },
     { name: 'styleguide-360', testMatch: 'styleguide.spec.js', use: { ...mobile360, baseURL: `http://localhost:${DEV}` } },
     { name: 'mock-api', testMatch: 'mock-api.spec.js', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${DEV}` } },
