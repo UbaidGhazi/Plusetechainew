@@ -1,5 +1,6 @@
 import { fieldErrors, inquiryRequestSchema, isSpamTrapFilled, nextBusinessDay, todayIn } from '@pulse/shared'
 import { sendError } from '../errors.js'
+import { enqueueNotifications, staffOf } from '../notifications.js'
 
 const DUPLICATE_WINDOW_HOURS = 24
 
@@ -9,7 +10,7 @@ const DUPLICATE_WINDOW_HOURS = 24
  * - the same contact and request within 24 hours also returns the first lead with 200
  * - a filled spam trap returns 201 with a dummy reference and stores nothing
  */
-export default async function inquiryRoutes(app, { businessId, rateLimit }) {
+export default async function inquiryRoutes(app, { businessId, rateLimit, notifier }) {
   app.post(
     '/api/inquiries',
     {
@@ -69,9 +70,12 @@ export default async function inquiryRoutes(app, { businessId, rateLimit }) {
            values ($1, $2, 'lead.created', 'lead', $3, $4)`,
           [tenantId, businessId, lead.id, JSON.stringify({ channel: 'web_form', package: input.package ?? null })],
         )
+        // Alert the business's staff (acceptance test 1), in the same transaction as the lead.
+        await enqueueNotifications(tx, { userIds: await staffOf(tx, businessId), kind: 'lead.new', leadId: lead.id, businessId })
         return { status: 201, lead }
       })
 
+      if (result.status === 201) notifier?.kick()
       return reply.code(result.status).send({ leadId: result.lead.id, reference: result.lead.ref })
     },
   )

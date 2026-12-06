@@ -51,11 +51,15 @@ describe('routes', () => {
 
   it.each([
     ['/app/leads', 'Leads'],
-    ['/app/leads/abc', 'Lead detail'],
     ['/app/usage', 'Usage'],
   ])('lets staff open %s', async (path, title) => {
     renderAt(path, 'staff')
     expect(await heading(title)).toBeInTheDocument()
+  })
+
+  it('opens a lead as a dialog over the list', async () => {
+    renderAt('/app/leads/abc', 'staff')
+    expect(await screen.findByRole('dialog', { name: 'Lead' })).toBeInTheDocument()
   })
 
   it('keeps staff out of admin routes', async () => {

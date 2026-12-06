@@ -63,10 +63,10 @@ How to use with Claude Code (plan mode first, /clear between sections):
 **Done when:** permission tests pass and one business cannot see another's data.
 
 ## Section 6: Lead tracker (spec 8, 11)
-- [ ] Summary tiles, tabs, filters, search, pagination
-- [ ] Lead detail: owner, status, next action, due date, notes, history
-- [ ] Overdue first; owner notification; manual lead
-- [ ] CSV export; conflict message for stale edits
+- [x] Summary tiles, tabs, filters, search, pagination
+- [x] Lead detail: owner, status, next action, due date, notes, history
+- [x] Overdue first; owner notification (sent by a dev sender until an email provider is approved); manual lead
+- [x] CSV export; conflict message for stale edits
 
 **Done when:** spec acceptance tests 1, 3 and 7 pass.
 

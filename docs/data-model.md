@@ -33,6 +33,7 @@ plans ──< tenants ──< businesses ──< leads ──< notes
 | `businesses` | Name, time zone, hours, callback inbox, fallback destination | Time zone decides "today" for overdue checks |
 | `users` | Email, name, role (`staff` / `admin`), status, `auth_user_id` (Supabase) | No passwords stored; email unique and lowercase |
 | `memberships` | User ↔ business | Primary key `(user_id, business_id)` |
+| `notifications` | Alerts to staff (migration `003`, Section 6): recipient, kind (`lead.assigned`, `lead.new`), lead, business, status (`pending` / `sent` / `failed`), attempts, next attempt, short error code | No message text or addresses stored; built from the lead when sent |
 | `auth_sessions` | Sign-in sessions and MFA challenges (migration `002`, Section 5): SHA-256 of the cookie token, user, CSRF token, provider state, wrong-code count, last seen, expiry | Never the token itself; no passwords or MFA secrets |
 | `channels` | One row per business and kind (`voice`, `web_chat`, `form`) | State `on` / `off` / `fallback`, switched independently; web chat `site_key` is public and unique, with `allowed_domains` |
 | `faq_sets`, `faqs` | Versioned approved answers, with approver name and date | Highest version is live; at most 25 per set (position 1-25) |

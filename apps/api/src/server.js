@@ -40,6 +40,10 @@ const app = buildApp({
 })
 if (authProvider.name === 'dev') app.log.warn('Using the dev sign-in (password "demo"). Never use this outside local development and tests.')
 
+// Alerts are also sent right after each change; this picks up retries and anything missed.
+const delivery = setInterval(() => app.notifier.deliverPending().catch((err) => app.log.error({ err }, 'notification delivery failed')), 30_000)
+delivery.unref()
+
 // Expired sessions are refused when used; this just keeps the table small.
 const sweep = setInterval(() => app.sessions.removeExpired().catch((err) => app.log.error({ err }, 'session sweep failed')), 15 * 60_000)
 sweep.unref()

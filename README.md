@@ -49,7 +49,7 @@ npm run build
 npm run e2e
 ```
 
-`npm run e2e` runs Playwright at desktop and 360 px widths: smoke, landing-page and sign-in tests against the production build (port 4173) with the real API on an in-memory database (port 3101) and design-system tests against `/styleguide` on the dev server (port 5174), including keyboard, reduced-motion and axe (WCAG 2.1 AA) checks. On first use, run `npx playwright install chromium` in `apps/web`.
+`npm run e2e` runs Playwright at desktop and 360 px widths: smoke, landing-page, sign-in and lead-tracker tests against the production build (port 4173) with the real API on an in-memory database (port 3101) and design-system tests against `/styleguide` on the dev server (port 5174), including keyboard, reduced-motion and axe (WCAG 2.1 AA) checks. On first use, run `npx playwright install chromium` in `apps/web`.
 
 ## Deploying
 

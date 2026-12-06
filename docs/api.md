@@ -59,7 +59,6 @@ Supabase Auth handles passwords, MFA and reset links behind these endpoints. The
 - **Login:** any wrong email or password gets the same 401 message. `account_suspended` is only revealed after a correct password. A new session token is issued on every sign-in.
 - **MFA:** the challenge cookie (`pulse_mfa`) lasts 5 minutes and allows 5 wrong codes; after that the user starts again from the password.
 - **Rate limits:** 10 per IP per 15 minutes on each of login, MFA and reset.
-- **Built early in Section 5** to prove the scope rules: `GET /api/tenant` and a read-only `GET /api/leads/:id` (rows below). Section 6 adds the rest of the lead endpoints.
 
 ## Leads (Section 6; spec 8, 11)
 
@@ -75,7 +74,15 @@ Supabase Auth handles passwords, MFA and reset links behind these endpoints. The
 | `GET /api/leads/:id/history` | S A | none | `activityEntrySchema[]` for this lead, oldest first | 404 |
 
 Rules:
-- **Owner:** the new `ownerId` must be a member of the lead's business. Assigning an owner logs `lead.assigned` and sends that person a notification.
+- **Owner:** the new `ownerId` must be an active member of the lead's business. Assigning an owner logs `lead.assigned` and sends that person a notification (not when people assign themselves).
+- **Overdue** is worked out on every read: the due date is before today in the business's time zone and the status is not Booked or Closed.
+- **People to assign** (added in Section 6, approved with the Section 6 plan):
+
+  | Method and path | Who | Request | Response | Errors |
+  |---|---|---|---|---|
+  | `GET /api/members` | S A | none | `[{ id, name, businessIds }]`: active people in the user's businesses, sorted by name. `businessIds` lists only businesses the caller can see. | 401 |
+
+- **Notifications** (Section 6): assigning an owner, and every new landing-page inquiry (to the receiving business's staff), writes a row to `notifications` in the same transaction as the change. The API sends pending rows right after the change and every 30 seconds, retries a failed send after 1 and then 5 minutes, and gives up after 3 attempts. Each failure is logged as `notification.failed` (`warning` while it will retry, `error` when it gives up) and a later success as `notification.retried`, for the admin Activity page. **No email provider is chosen yet:** the dev sender marks alerts sent without sending anything.
 - **Contact and request corrections** log `lead.corrected` with the changed field names only.
 - **Status changes** log `lead.status_changed` with from and to. Booked is set only by a person; nothing books automatically.
 - **Admins** see every business's leads.

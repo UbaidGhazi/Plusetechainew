@@ -195,6 +195,16 @@ export function createStore({ now = () => new Date() } = {}) {
     return l ? leadView(l) : null
   }
 
+  /** GET /api/members: active people in the user's businesses, with only those business ids. */
+  function members(u) {
+    const ids = scope(u)
+    return db.users
+      .filter((x) => x.status === 'active')
+      .map((x) => ({ id: x.id, name: x.name, businessIds: db.memberships.filter((m) => m.userId === x.id && ids.includes(m.businessId)).map((m) => m.businessId).sort() }))
+      .filter((x) => x.businessIds.length)
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
+
   const isMember = (userId, businessId) => db.memberships.some((m) => m.userId === userId && m.businessId === businessId)
 
   /** Returns { lead } or { error: 'not_found' | 'conflict' | 'invalid', ... }. */
@@ -498,7 +508,7 @@ export function createStore({ now = () => new Date() } = {}) {
   }
 
   return {
-    db, userByEmail, scope, me,
+    db, userByEmail, scope, me, members,
     listLeads, exportLeads, getLead, findLead, patchLead, createManualLead, listNotes, addNote, history,
     createInquiry, usage, usageCsv,
     staffTenant, listTenants, getTenant, createTenant, changeTenantStatus, updateBusiness, liveFaqs, publishFaqs, updateChannel, listActivity,

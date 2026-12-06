@@ -45,8 +45,12 @@ export const routes = [
         hydrateFallbackElement: <PageLoading />,
         children: [
           { path: '/app', element: <Navigate to="/app/leads" replace /> },
-          { path: '/app/leads', ...page(() => import('./pages/Leads.jsx')) },
-          { path: '/app/leads/:id', ...page(() => import('./pages/LeadDetail.jsx')) },
+          {
+            // The lead detail opens over the list (a drawer on desktop, a full page on phones).
+            path: '/app/leads',
+            ...page(() => import('./pages/Leads.jsx')),
+            children: [{ path: ':id', ...page(() => import('./pages/LeadDetail.jsx')) }],
+          },
           { path: '/app/usage', ...page(() => import('./pages/Usage.jsx')) },
           {
             element: <RequireRole roles={['admin']} />,

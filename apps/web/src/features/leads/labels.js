@@ -1,0 +1,44 @@
+import { LEAD_CHANNEL_LABELS, LEAD_STATUS_LABELS } from '@pulse/shared'
+
+export { LEAD_CHANNEL_LABELS, LEAD_STATUS_LABELS }
+
+/** "2026-12-07" -> "Mon, Dec 7" (dates are calendar dates: no time zone shift). */
+export function formatDate(date) {
+  if (!date) return '—'
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
+}
+
+export function formatDateTime(iso) {
+  return new Date(iso).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
+const FIELD_LABELS = { nextAction: 'next action', dueDate: 'due date', name: 'contact name', email: 'email', phone: 'phone', request: 'request' }
+
+/** One readable line per history entry. Corrections name the fields, never the values. */
+export function describeActivity(entry) {
+  const d = entry.details ?? {}
+  switch (entry.action) {
+    case 'lead.created':
+      return `Lead created from ${LEAD_CHANNEL_LABELS[d.channel]?.toLowerCase() ?? 'an unknown channel'}`
+    case 'lead.assigned':
+      return d.ownerName ? `Assigned to ${d.ownerName}` : 'Owner removed'
+    case 'lead.status_changed':
+      return `Status changed from ${LEAD_STATUS_LABELS[d.from] ?? d.from} to ${LEAD_STATUS_LABELS[d.to] ?? d.to}`
+    case 'lead.corrected':
+      return `Corrected ${(d.fields ?? []).map((f) => FIELD_LABELS[f] ?? f).join(', ')}`
+    case 'lead.updated': {
+      const field = FIELD_LABELS[d.field] ?? d.field
+      const show = (v) => (d.field === 'dueDate' ? formatDate(v) : v || 'none')
+      return `Changed ${field} from ${show(d.from)} to ${show(d.to)}`
+    }
+    case 'notification.sent':
+      return 'Owner notified'
+    case 'notification.failed':
+      return d.willRetry ? 'Owner alert failed; it will be retried' : 'Owner alert could not be delivered'
+    case 'notification.retried':
+      return 'Owner alert delivered on retry'
+    default:
+      return entry.action
+  }
+}

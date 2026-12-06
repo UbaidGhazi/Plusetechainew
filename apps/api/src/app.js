@@ -4,6 +4,8 @@ import { errorBody, registerErrorHandlers } from './errors.js'
 import inquiryRoutes from './routes/inquiries.js'
 import authRoutes from './routes/auth.js'
 import scopedRoutes from './routes/scoped.js'
+import leadRoutes from './routes/leads.js'
+import { createNotifier, createDevSender } from './notifications.js'
 import { registerAuth } from './auth/plugin.js'
 import { createDevAuthProvider } from './auth/providers.js'
 
@@ -19,6 +21,9 @@ import { createDevAuthProvider } from './auth/providers.js'
  *   secureCookies      Secure flag on cookies; on everywhere except plain-http local dev
  *   allowedOrigins     extra origins allowed to send writes (same host is always allowed)
  *   now                clock, for session-expiry tests
+ *   notificationSender sends staff alerts (notifications.js); defaults to the dev sender
+ *   autoDeliver        send alerts right after each change; tests turn it off and call
+ *                      app.notifier.deliverPending() themselves
  */
 export function buildApp({
   db,
@@ -31,6 +36,8 @@ export function buildApp({
   secureCookies = false,
   allowedOrigins = [],
   now,
+  notificationSender = createDevSender(),
+  autoDeliver = true,
 } = {}) {
   const app = Fastify({
     trustProxy,
@@ -48,13 +55,16 @@ export function buildApp({
   })
 
   registerAuth(app, { db, secureCookies, allowedOrigins, now })
+  const notifier = createNotifier({ db, sender: notificationSender, onError: (err) => app.log.error({ err }, 'notification delivery failed') })
+  app.decorate('notifier', autoDeliver ? notifier : { ...notifier, kick: () => {} })
 
   app.get('/api/health', { config: { access: 'visitor' } }, async () => ({ status: 'ok' }))
 
   app.register(async (scope) => {
-    await scope.register(inquiryRoutes, { businessId: inquiryBusinessId, rateLimit: inquiryRateLimit })
+    await scope.register(inquiryRoutes, { businessId: inquiryBusinessId, rateLimit: inquiryRateLimit, notifier: app.notifier })
     await scope.register(authRoutes, { provider: authProvider, rateLimit: authRateLimit })
     await scope.register(scopedRoutes)
+    await scope.register(leadRoutes, { notifier: app.notifier })
   })
 
   return app

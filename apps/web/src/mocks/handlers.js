@@ -146,6 +146,7 @@ export function createHandlers(store, { defaultEmail = null } = {}) {
     })),
     http.get(`${API}/auth/csrf`, route(staffOrAdmin, () => HttpResponse.json({ token: 'mock-csrf-token' }))),
     http.get(`${API}/me`, route(staffOrAdmin, ({ user }) => HttpResponse.json(store.me(user)))),
+    http.get(`${API}/members`, route(staffOrAdmin, ({ user }) => HttpResponse.json(store.members(user)))),
 
     // ---------- leads ----------
     http.get(`${API}/leads/export`, route(staffOrAdmin, ({ request, user }) => {

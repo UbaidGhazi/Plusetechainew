@@ -9,6 +9,7 @@ import { EmptyState, ErrorState } from './States.jsx'
  *
  * columns: [{ key, header, render?(row), sortable?, sortValue?(row), className? }]
  * filter:  { label, placeholder?, match(row, query) }  (omit for no filter box)
+ * getRowClassName(row): extra classes for a row or card, e.g. a tint for new rows.
  *
  * Client-side by default. To let the server do the work, pass the controlled props:
  * sort + onSortChange, page + onPageChange + totalRows, filterValue + onFilterChange.
@@ -18,6 +19,7 @@ export function DataTable({
   columns,
   rows = [],
   getRowKey = (row) => row.id,
+  getRowClassName = () => '',
   filter,
   pageSize = 10,
   loading = false,
@@ -138,7 +140,7 @@ export function DataTable({
             </thead>
             <tbody>
               {pageRows.map((row) => (
-                <tr key={getRowKey(row)} className="a-colors border-t border-line-3 hover:bg-soft">
+                <tr key={getRowKey(row)} className={cx('a-colors border-t border-line-3 hover:bg-soft', getRowClassName(row))}>
                   {columns.map((col) => (
                     <td key={col.key} className={cx('px-4 py-3 text-text', col.className)}>
                       {col.render ? col.render(row) : row[col.key]}
@@ -153,7 +155,7 @@ export function DataTable({
         {/* Cards: below 768 px */}
         <ul aria-label={caption} className="space-y-3 md:hidden">
           {pageRows.map((row) => (
-            <li key={getRowKey(row)} className="rounded-card border border-line-2 bg-page p-4">
+            <li key={getRowKey(row)} className={cx('rounded-card border border-line-2 bg-page p-4', getRowClassName(row))}>
               <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-2 text-sm">
                 {columns.map((col) => (
                   <div key={col.key} className="contents">
