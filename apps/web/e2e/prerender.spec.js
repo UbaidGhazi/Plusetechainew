@@ -1,0 +1,35 @@
+import { test, expect } from '@playwright/test'
+import { cp, mkdtemp, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { prerenderLanding } from '../scripts/prerender.js'
+
+// The landing-page prerender (plan Section 11), run on a copy of the build the other tests use.
+
+const DIST = fileURLToPath(new URL('../dist/', import.meta.url))
+const PRIVATE_OFFER = /C\$50(?![0-9])/
+
+test('writes the landing page as ready-made HTML and leaves the app shell alone', async ({ browser }) => {
+  const copy = await mkdtemp(path.join(tmpdir(), 'pulse-prerender-'))
+  await cp(DIST, copy, { recursive: true })
+  const { file, folderFile, html } = await prerenderLanding({ distDir: copy })
+
+  expect(path.relative(copy, file)).toBe('subscriptions.html')
+  expect(await readFile(folderFile, 'utf8')).toBe(html) // same page for hosts that serve folder indexes
+  expect(html).toContain('<div id="root" data-prerendered="">')
+  expect(html).toMatch(/<h1[^>]*>[^<]*Answer every inquiry/)
+  expect(html).not.toMatch(PRIVATE_OFFER)
+  expect(html).toMatch(/<script type="module"[^>]*src="\/assets\/index-/) // the app still loads and takes over
+  // Every other route keeps the empty shell, so app pages never flash landing content.
+  expect(await readFile(path.join(copy, 'index.html'), 'utf8')).toContain('<div id="root"></div>')
+
+  // Without JavaScript, the content is already there: the eight package cards included.
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  await page.setContent(html.replace(/<script[^>]*>[\s\S]*?<\/script>/g, ''))
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Answer every inquiry')
+  await expect(page.locator('#packages li')).toHaveCount(8)
+  await expect(page.locator('#packages li.opacity-0')).toHaveCount(0) // nothing left hidden for a scroll animation
+  await context.close()
+})

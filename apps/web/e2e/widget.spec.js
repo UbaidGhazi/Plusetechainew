@@ -2,8 +2,8 @@ import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 // Section 8: the chat widget on /demo/client-site (staging build), loaded from the real API with
-// the seeded Maple Grove site key. Acceptance tests 4 and 6 end to end; 5 is covered by the API
-// and widget unit tests (the cap and a broken service cannot be set up from the browser).
+// the seeded Maple Grove site key. Acceptance tests 4 and 6 end to end; 5 (cap and a broken
+// service) is in acceptance.spec.js, against its own API.
 
 async function expectAccessible(page, label) {
   const { scrollWidth, innerWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }))

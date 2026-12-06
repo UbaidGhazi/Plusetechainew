@@ -12,6 +12,7 @@ coverage/
 apps/web/test-results/
 apps/web/playwright-report/
 apps/web/blob-report/
+apps/web/demo-output/
 apps/web/playwright/.cache/
 
 # Confidential source documents: never commit

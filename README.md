@@ -67,11 +67,22 @@ npm run build
 npm run e2e
 ```
 
-`npm run e2e` runs Playwright at desktop and 360 px widths: smoke, landing-page, sign-in, lead-tracker and admin tests against the production build (port 4173) with the real API on an in-memory database (port 3101), chat widget tests against a staging build's `/demo/client-site` (port 4174), and design-system tests against `/styleguide` on the dev server (port 5174), including keyboard, reduced-motion and axe (WCAG 2.1 AA) checks. On first use, run `npx playwright install chromium` in `apps/web`.
+`npm run e2e` runs Playwright at desktop and 360 px widths against the production build (port 4173, pre-rendered like a launch build) with the real API on an in-memory database (port 3101): smoke, landing-page, sign-in, lead-tracker and admin tests, plus a sweep of every page for axe (WCAG 2.1 AA), sideways scrolling and keyboard reach (acceptance test 10) and the landing-page speed check. Chat widget tests run against a staging build's `/demo/client-site` (port 4174); acceptance test 5 (chat cap and a broken AI service) runs against a second API with a broken chat provider (ports 3102 and 4175). Smoke, landing, sign-in and widget tests also run in Firefox and WebKit (iPhone). Design-system tests run against `/styleguide` on the dev server (port 5174). On first use, run `npx playwright install chromium firefox webkit` in `apps/web`. Test results and the acceptance matrix: [docs/handoff/test-results.md](docs/handoff/test-results.md).
 
 ## Deploying
 
 The host must return `index.html` for app routes, so a page refresh does not give a 404. Every build except `VITE_APP_ENV=production` ships a `noindex` meta tag and a `robots.txt` with `Disallow: /`. On staging, also have the host send `X-Robots-Tag: noindex`. Set `VITE_APP_ENV=staging` on staging to enable `/demo/client-site`.
+
+Before the public launch, pre-render the landing page so it shows before any JavaScript runs:
+
+```powershell
+$env:VITE_APP_ENV = "production"; npm run build -w @pulse/web
+npm run prerender -w @pulse/web
+```
+
+This writes `dist/subscriptions.html` (and `dist/subscriptions/index.html`). Serve `/subscriptions` from that file, every other route from `index.html`, and redirect `/` to `/subscriptions`.
+
+The handoff package (admin guide, runbook, service list, launch gate, retention, known issues, test results) is in [docs/handoff](docs/handoff/README.md). A demo video of the main flows: `npm run demo:record -w @pulse/web` (saved to `apps/web/demo-output/`).
 
 The API needs `INQUIRY_BUSINESS_ID` (the business that receives landing-page inquiries) whenever `DATABASE_URL` is set. Behind a load balancer or proxy, set `TRUST_PROXY` so the inquiry rate limit sees the visitor's IP. The rate limiter keeps its counts in memory, so it holds for one API instance only.
 

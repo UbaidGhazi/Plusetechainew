@@ -7,11 +7,14 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../dist-staging/', import.meta.url))
-const port = Number(process.env.PORT) || 4174
-const apiPort = Number(process.env.API_PORT) || 3101
+// SERVE="4174:3101,4175:3102" starts one server per pair (web port : API port). The second pair
+// is the acceptance tests' API, which runs a broken chat provider (acceptance test 5).
+const pairs = (process.env.SERVE || `${Number(process.env.PORT) || 4174}:${Number(process.env.API_PORT) || 3101}`)
+  .split(',')
+  .map((p) => p.split(':').map(Number))
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain', '.json': 'application/json', '.png': 'image/png' }
 
-createServer(async (req, res) => {
+for (const [port, apiPort] of pairs) createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost')
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/widget')) {
     const upstream = request({ host: '127.0.0.1', port: apiPort, path: req.url, method: req.method, headers: req.headers }, (up) => {

@@ -106,10 +106,10 @@ How to use with Claude Code (plan mode first, /clear between sections):
 **Done when:** the checks on handoff page 3 pass from a test phone. (Prepared: setup pack in docs/whatsapp, link and QR script, WhatsApp lead source. The work on the client's phone is still to do.)
 
 ## Section 11: Testing and handoff (spec 15, handoff page 13)
-- [ ] All 10 acceptance tests; keyboard and mobile pass
-- [ ] Admin guide, incident runbook, rollback and data export steps
-- [ ] Service list, variable names without values, known issues, demo recording
-- [ ] Pre-render landing page before public launch
+- [x] All 10 acceptance tests; keyboard and mobile pass (automated locally; staging pending)
+- [x] Admin guide, incident runbook, rollback and data export steps
+- [x] Service list, variable names without values, known issues, demo recording (video needs narration)
+- [x] Pre-render landing page before public launch (npm run prerender; run on the launch build)
 
 **Done when:** Babatunde reviews the evidence and signs off.
 

@@ -3,7 +3,9 @@ import { cx } from '../../lib/cx.js'
 
 const CONTROL =
   'a-colors w-full rounded-control border border-input-line bg-page px-3 text-base text-text ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue ' +
+  // :focus, not :focus-visible: Chromium does not match :focus-visible on date and time inputs, so
+  // they showed no ring. Text fields show focus on click either way.
+  'focus:outline-2 focus:outline-offset-1 focus:outline-blue ' +
   'disabled:cursor-not-allowed disabled:bg-soft-2 aria-invalid:border-danger'
 
 /**

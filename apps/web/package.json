@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "prerender": "node scripts/prerender.js",
+    "demo:record": "playwright test --config demo/playwright.demo.config.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

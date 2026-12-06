@@ -88,7 +88,7 @@ function ProfileForm({ business, tenantId }) {
           {DAYS.map(([d, label]) => (
             <li key={d} className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <label className="flex min-h-11 w-32 items-center gap-2 text-sm">
-                <input type="checkbox" className="size-4 accent-blue" {...form.register(`hours.${d}.open`)} />
+                <input type="checkbox" className="size-4 accent-blue focus:outline-2 focus:outline-offset-2 focus:outline-blue" {...form.register(`hours.${d}.open`)} />
                 {label}
               </label>
               {hours?.[d]?.open ? (
@@ -96,12 +96,12 @@ function ProfileForm({ business, tenantId }) {
                   <label className="sr-only" htmlFor={`${business.id}-${d}-from`}>
                     {label} opens
                   </label>
-                  <input id={`${business.id}-${d}-from`} type="time" className="h-10 rounded-control border border-input-line px-2 text-sm" {...form.register(`hours.${d}.from`)} />
+                  <input id={`${business.id}-${d}-from`} type="time" className="h-10 rounded-control border border-input-line px-2 text-sm focus:outline-2 focus:outline-offset-1 focus:outline-blue" {...form.register(`hours.${d}.from`)} />
                   <span aria-hidden="true">–</span>
                   <label className="sr-only" htmlFor={`${business.id}-${d}-to`}>
                     {label} closes
                   </label>
-                  <input id={`${business.id}-${d}-to`} type="time" className="h-10 rounded-control border border-input-line px-2 text-sm" {...form.register(`hours.${d}.to`)} />
+                  <input id={`${business.id}-${d}-to`} type="time" className="h-10 rounded-control border border-input-line px-2 text-sm focus:outline-2 focus:outline-offset-1 focus:outline-blue" {...form.register(`hours.${d}.to`)} />
                 </span>
               ) : (
                 <span className="text-sm text-text-2">Closed</span>

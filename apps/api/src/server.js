@@ -2,6 +2,7 @@ import { IDS } from '@pulse/db'
 import { buildApp } from './app.js'
 import { openDatabase } from './db.js'
 import { authProviderFromEnv } from './auth/providers.js'
+import { createBrokenChatProvider } from './chat.js'
 
 const env = process.env
 const port = Number(env.API_PORT) || 3001
@@ -23,6 +24,20 @@ try {
   process.exit(1)
 }
 
+// End-to-end tests only: CHAT_PROVIDER=broken makes every chat answer fail, to test the fallback
+// (acceptance test 5). Refused in production.
+let chatProvider
+if (env.CHAT_PROVIDER === 'broken') {
+  if (env.NODE_ENV === 'production' || env.DATABASE_URL) {
+    console.error('CHAT_PROVIDER=broken is for tests only and is refused in production or with DATABASE_URL.')
+    process.exit(1)
+  }
+  chatProvider = createBrokenChatProvider()
+} else if (env.CHAT_PROVIDER) {
+  console.error(`Unknown CHAT_PROVIDER "${env.CHAT_PROVIDER}".`)
+  process.exit(1)
+}
+
 const db = await openDatabase(env)
 const app = buildApp({
   db,
@@ -38,6 +53,7 @@ const app = buildApp({
   secureCookies: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : env.NODE_ENV === 'production',
   // Tests may raise the chat limit; the default is 30 messages per IP per minute.
   chatRateLimit: { max: Number(env.CHAT_RATE_LIMIT_MAX) || 30, timeWindow: '1 minute' },
+  ...(chatProvider ? { chatProvider } : {}),
   // Signs phone receptionist events from the voice provider (or the simulator). Unset: voice is off.
   voiceSecret: env.VOICE_WEBHOOK_SECRET || undefined,
   allowedOrigins: (env.APP_ORIGIN ?? '').split(',').map((s) => s.trim()).filter(Boolean),
