@@ -37,7 +37,7 @@ plans ──< tenants ──< businesses ──< leads ──< notes
 | `auth_sessions` | Sign-in sessions and MFA challenges (migration `002`, Section 5): SHA-256 of the cookie token, user, CSRF token, provider state, wrong-code count, last seen, expiry | Never the token itself; no passwords or MFA secrets |
 | `channels` | One row per business and kind (`voice`, `web_chat`, `form`) | State `on` / `off` / `fallback`, switched independently; web chat `site_key` is public and unique, with `allowed_domains` |
 | `faq_sets`, `faqs` | Versioned approved answers, with approver name and date | Highest version is live; at most 25 per set (position 1-25) |
-| `leads` | Spec 13 lead, plus `ref` (`PL-001001`) and `idempotency_key` | Email or phone required; 5 statuses; next action ≤ 200; **due date required unless Booked or Closed**; `version` for 409 conflicts; unique `idempotency_key` = one lead per submission |
+| `leads` | Spec 13 lead, plus `ref` (`PL-001001`) and `idempotency_key`; channel `phone`, `web_form`, `chat`, `manual` or `whatsapp` (migration `006`) | Email or phone required; 5 statuses; next action ≤ 200; **due date required unless Booked or Closed**; `version` for 409 conflicts; unique `idempotency_key` = one lead per submission |
 | `notes` | Lead notes | Add-only (a trigger blocks edits); ≤ 2,000 characters |
 | `usage_events` | Voice minutes, chat sessions, AI replies | Unique `provider_event_id`, so duplicate webhooks count once |
 | `chat_sessions` | Chat widget sessions (migration `004`, Section 8): session id from the widget, channel, business, AI replies used, start time | At most 10 replies (raised only with a conditional update, so parallel messages can't pass it); no message text stored |

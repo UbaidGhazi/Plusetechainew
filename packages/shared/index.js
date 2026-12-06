@@ -9,5 +9,6 @@ export * from './schemas.js'
 export * from './csv.js'
 export * from './chat.js'
 export * from './voice.js'
+export * from './whatsapp.js'
 
 export const roleSchema = z.enum(ROLES)

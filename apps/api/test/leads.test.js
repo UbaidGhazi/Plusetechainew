@@ -185,6 +185,23 @@ describe('POST /api/leads (manual lead)', () => {
     expect(await count(`select count(*)::int as n from notifications where lead_id = $1 and user_id = $2 and kind = 'lead.assigned'`, [lead.id, U.harbourBoth])).toBe(1)
   })
 
+  it('logs a WhatsApp chat as a lead with the WhatsApp source (Section 10)', async () => {
+    // Synthetic viewing request from the WhatsApp walkthrough: the agent sets the next action;
+    // nothing is booked until the agent books it.
+    const lead = leadSchema.parse(
+      await manualLead(HANA, { source: 'whatsapp', request: 'Viewing request for a listing, weekday evening.', nextAction: 'Agent to confirm viewing time' }),
+    )
+    expect(lead).toMatchObject({ channel: 'whatsapp', status: 'new', nextAction: 'Agent to confirm viewing time' })
+    const history = (await get(HANA, `/api/leads/${lead.id}/history`)).json()
+    expect(history[0]).toMatchObject({ action: 'lead.created', details: { channel: 'whatsapp' } })
+    const list = (await get(HANA, '/api/leads?channel=whatsapp')).json()
+    expect(list.items.map((l) => l.id)).toContain(lead.id)
+    expect(list.items.every((l) => l.channel === 'whatsapp')).toBe(true)
+
+    const other = await call(HANA, 'POST', '/api/leads', { businessId: B.harbourA, source: 'phone', name: 'Rory Vale', email: 'r@example.test', request: 'x', dueDate: today })
+    expect(other.statusCode).toBe(422) // staff may only log manual or WhatsApp leads
+  })
+
   it('checks the fields and the owner', async () => {
     const bad = await call(HANA, 'POST', '/api/leads', { businessId: B.harbourA, name: 'R', request: '', status: 'new' })
     expect(bad.statusCode).toBe(422)

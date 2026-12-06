@@ -15,13 +15,19 @@ export const LEAD_STATUS_LABELS = Object.freeze({
 /** Statuses that need no due date and are never overdue. */
 export const DONE_STATUSES = Object.freeze(['booked', 'closed'])
 
-export const LEAD_CHANNELS = Object.freeze(['phone', 'web_form', 'chat', 'manual'])
+export const LEAD_CHANNELS = Object.freeze(['phone', 'web_form', 'chat', 'manual', 'whatsapp'])
 export const LEAD_CHANNEL_LABELS = Object.freeze({
   phone: 'Phone',
   web_form: 'Web form',
   chat: 'Chat',
   manual: 'Manual',
+  whatsapp: 'WhatsApp',
 })
+/**
+ * Where a lead entered by staff came from. WhatsApp leads are logged by hand from the client's
+ * WhatsApp Business app (handoff page 3: assisted correspondence, no WhatsApp integration).
+ */
+export const MANUAL_LEAD_SOURCES = Object.freeze(['manual', 'whatsapp'])
 
 export const CHANNEL_KINDS = Object.freeze(['voice', 'web_chat', 'form'])
 export const CHANNEL_STATES = Object.freeze(['on', 'off', 'fallback'])

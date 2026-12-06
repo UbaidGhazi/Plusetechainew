@@ -50,6 +50,14 @@ npm run simulate -w apps/voice -- 1 "What are your hours?"
 
 The simulated call creates a real phone lead and uses minutes in the local database. Audio is never recorded.
 
+## WhatsApp setup
+
+WhatsApp runs in the client's own WhatsApp Business app; Pulse doesn't connect to it. The setup pack (profile, messages, saved replies, labels, acceptance checks and walkthrough) is in [docs/whatsapp](docs/whatsapp/README.md). Agents log WhatsApp chats as leads with **New lead → Came in by: WhatsApp**. The click-to-chat link and QR code are made locally:
+
+```powershell
+npm run whatsapp:link -- --number "+1 555 010 0200" --voice "+1 555 010 0100"
+```
+
 ## Checks
 
 ```powershell

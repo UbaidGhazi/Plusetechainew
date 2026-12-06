@@ -2,14 +2,15 @@ import { useNavigate } from 'react-router'
 import * as Dialog from '@radix-ui/react-dialog'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { LEAD_STATUSES, manualLeadSchema, todayIn } from '@pulse/shared'
+import { LEAD_STATUSES, MANUAL_LEAD_SOURCES, manualLeadSchema, todayIn } from '@pulse/shared'
 import { Button, Field, useToast } from '../../components/ui/index.js'
 import { ApiError } from '../../lib/apiClient.js'
 import { useAuth } from '../../lib/auth.jsx'
 import { useCreateLead, useMembers } from './api.js'
-import { LEAD_STATUS_LABELS } from './labels.js'
+import { LEAD_CHANNEL_LABELS, LEAD_STATUS_LABELS } from './labels.js'
 
-// Manual lead (spec 11: channel "manual"), e.g. from a walk-in or a call to a personal phone.
+// Manual lead (spec 11: channel "manual"), e.g. from a walk-in or a call to a personal phone, or a
+// WhatsApp chat logged by hand (Section 10: channel "whatsapp").
 
 export function NewLeadDialog({ open, onOpenChange }) {
   return (
@@ -19,7 +20,7 @@ export function NewLeadDialog({ open, onOpenChange }) {
         <Dialog.Content className="a-dialog fixed inset-x-4 top-[5vh] z-50 mx-auto max-h-[90vh] max-w-lg overflow-y-auto rounded-card bg-page p-6 shadow-xl">
           <Dialog.Title className="font-display text-xl font-semibold text-text-strong">New lead</Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-text-2">
-            Add a lead that came in some other way. It is saved with the channel “Manual”.
+            Add a lead that came in some other way, such as a walk-in or a WhatsApp chat.
           </Dialog.Description>
           {open && <NewLeadForm onDone={() => onOpenChange(false)} />}
         </Dialog.Content>
@@ -41,6 +42,7 @@ function NewLeadForm({ onDone }) {
     resolver: zodResolver(manualLeadSchema),
     defaultValues: {
       businessId: first?.id ?? '',
+      source: 'manual',
       name: '',
       email: '',
       phone: '',
@@ -87,6 +89,13 @@ function NewLeadForm({ onDone }) {
           ))}
         </Field>
       )}
+      <Field id="new-source" as="select" label="Came in by" {...form.register('source')}>
+        {MANUAL_LEAD_SOURCES.map((s) => (
+          <option key={s} value={s}>
+            {s === 'manual' ? 'Other (walk-in, personal phone…)' : LEAD_CHANNEL_LABELS[s]}
+          </option>
+        ))}
+      </Field>
       <Field id="new-name" label="Contact name" required error={errors.name?.message} shakeKey={submitCount} {...form.register('name')} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="new-email" label="Email" type="email" error={errors.email?.message} shakeKey={submitCount} {...form.register('email')} />

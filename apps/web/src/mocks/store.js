@@ -269,7 +269,7 @@ export function createStore({ now = () => new Date() } = {}) {
       return { error: 'invalid', fieldErrors: { ownerId: ['Choose someone from this business.'] } }
     }
     const l = insertLead({
-      businessId: input.businessId, channel: 'manual', contactName: input.name,
+      businessId: input.businessId, channel: input.source ?? 'manual', contactName: input.name,
       contactEmail: input.email ?? null, contactPhone: input.phone ?? null, request: input.request,
       ownerId: input.ownerId ?? null, status: input.status, nextAction: input.nextAction ?? null,
       dueDate: input.dueDate ?? null, createdBy: u.id,

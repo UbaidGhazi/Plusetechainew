@@ -6,6 +6,7 @@ import {
   DONE_STATUSES,
   LEAD_CHANNELS,
   LEAD_STATUSES,
+  MANUAL_LEAD_SOURCES,
   MAX_FAQS,
   MAX_PAGE_SIZE,
   PAGE_SIZE,
@@ -169,6 +170,7 @@ export function dueDateProblem({ status, dueDate }) {
 export const manualLeadSchema = z
   .object({
     businessId: id,
+    source: z.enum(MANUAL_LEAD_SOURCES).default('manual'),
     name: contactName,
     email: contactEmail,
     phone: contactPhone,

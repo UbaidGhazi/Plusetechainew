@@ -103,7 +103,7 @@ How to use with Claude Code (plan mode first, /clear between sections):
 - [ ] Click-to-chat link and QR code
 - [ ] 30-minute walkthrough and one revision
 
-**Done when:** the checks on handoff page 3 pass from a test phone.
+**Done when:** the checks on handoff page 3 pass from a test phone. (Prepared: setup pack in docs/whatsapp, link and QR script, WhatsApp lead source. The work on the client's phone is still to do.)
 
 ## Section 11: Testing and handoff (spec 15, handoff page 13)
 - [ ] All 10 acceptance tests; keyboard and mobile pass

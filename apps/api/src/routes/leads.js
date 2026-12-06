@@ -215,14 +215,14 @@ export default async function leadRoutes(app, { notifier }) {
       const { rows } = await tx.query(
         `insert into leads (business_id, channel, contact_name, contact_email, contact_phone, request,
                             owner_id, status, next_action, due_date)
-         values ($1, 'manual', $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
+         values ($1, $10, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
         [
           input.businessId, input.name, input.email ?? null, input.phone ?? null, input.request,
-          input.ownerId ?? null, input.status, input.nextAction ?? null, input.dueDate ?? null,
+          input.ownerId ?? null, input.status, input.nextAction ?? null, input.dueDate ?? null, input.source,
         ],
       )
       const lead = await findLead(tx, request, rows[0].id)
-      await log(tx, request, lead, 'lead.created', { channel: 'manual' })
+      await log(tx, request, lead, 'lead.created', { channel: input.source })
       if (lead.owner_id) {
         await log(tx, request, lead, 'lead.assigned', { ownerId: lead.owner_id, ownerName: lead.owner_name })
         if (lead.owner_id !== request.user.id) {

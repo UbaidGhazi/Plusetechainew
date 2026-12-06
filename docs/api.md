@@ -71,7 +71,7 @@ Supabase Auth handles passwords, MFA and reset links behind these endpoints. The
 | Method and path | Who | Request | Response | Errors |
 |---|---|---|---|---|
 | `GET /api/leads` | S A | `leadListQuerySchema`: `tab` (all \| overdue \| mine), `status`, `owner` (me \| none \| id), `channel`, `overdue`, `businessId`, `q` (search over ref, contact name, email, phone, request), `page`, `pageSize` (default 25, max 100) | `leadListResponseSchema` `{ items, total, page, pageSize, counts }`. Overdue first, then by due date, then newest. `counts` feeds the summary tiles (New, Follow-up due, Overdue, Booked). | 400, 401 |
-| `POST /api/leads` | S A | `manualLeadSchema` (channel is set to `manual`) | **201** `leadSchema` | 404 business not in scope, 422 |
+| `POST /api/leads` | S A | `manualLeadSchema`; `source` is `manual` (default) or `whatsapp` (a WhatsApp chat logged by hand, Section 10) and becomes the channel | **201** `leadSchema` | 404 business not in scope, 422 |
 | `GET /api/leads/export` | S A | Same filters as the list, without paging | **200** `text/csv` file `leads-YYYY-MM-DD.csv`, only the leads the user may see. Columns: ref, business, channel, created, contact name, email, phone, request, owner, status, next action, due date, overdue. | 401 |
 | `GET /api/leads/:id` | S A | none | `leadSchema` | 404 |
 | `PATCH /api/leads/:id` | S A | `leadPatchSchema`: `version` plus any of ownerId, status, nextAction, dueDate, contact, request | **200** updated `leadSchema` with `version + 1` | 404; 409 with the current lead in `error.current`; 422 (includes "due date required unless Booked or Closed", checked on the merged values) |
