@@ -3,5 +3,12 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "main": "index.js"
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run",
+    "simulate": "node --env-file-if-exists=../../.env scripts/simulate.js"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
 }

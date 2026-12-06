@@ -38,6 +38,8 @@ const app = buildApp({
   secureCookies: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : env.NODE_ENV === 'production',
   // Tests may raise the chat limit; the default is 30 messages per IP per minute.
   chatRateLimit: { max: Number(env.CHAT_RATE_LIMIT_MAX) || 30, timeWindow: '1 minute' },
+  // Signs phone receptionist events from the voice provider (or the simulator). Unset: voice is off.
+  voiceSecret: env.VOICE_WEBHOOK_SECRET || undefined,
   allowedOrigins: (env.APP_ORIGIN ?? '').split(',').map((s) => s.trim()).filter(Boolean),
 })
 if (authProvider.name === 'dev') app.log.warn('Using the dev sign-in (password "demo"). Never use this outside local development and tests.')

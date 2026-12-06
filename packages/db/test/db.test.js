@@ -33,7 +33,7 @@ const insertLead = (row) => {
 describe('migrations', () => {
   it('records each migration and changes nothing on a second run', async () => {
     const { rows } = await db.query('select name from schema_migrations order by name')
-    expect(rows.map((r) => r.name)).toEqual(['001_init.sql', '002_sessions.sql', '003_notifications.sql', '004_chat_sessions.sql'])
+    expect(rows.map((r) => r.name)).toEqual(['001_init.sql', '002_sessions.sql', '003_notifications.sql', '004_chat_sessions.sql', '005_voice.sql'])
     expect(await migrate(db)).toEqual([])
   })
 })

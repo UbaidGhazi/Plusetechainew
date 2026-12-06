@@ -89,13 +89,13 @@ How to use with Claude Code (plan mode first, /clear between sections):
 **Done when:** tests 4, 5 and 6 pass.
 
 ## Section 9: Phone receptionist (handoff pages 4-6)
-- [ ] Menu: business A, business B, unclear selection
-- [ ] Separate FAQs, hours, callback inbox and usage
-- [ ] 100 minutes each, alert at 80, voicemail fallback at cap
-- [ ] Duplicate events, concurrent calls, provider outage, cycle reset
-- [ ] Simulated provider first; real number only after approval
+- [x] Menu: business A, business B, unclear selection
+- [x] Separate FAQs, hours, callback inbox and usage
+- [x] 100 minutes each, alert at 80, voicemail fallback at cap
+- [x] Duplicate events, concurrent calls, provider outage, cycle reset
+- [x] Simulated provider first; real number only after approval (simulated built; no real number yet)
 
-**Done when:** every test on handoff page 5 passes in simulation, then on approved staging.
+**Done when:** every test on handoff page 5 passes in simulation, then on approved staging. (Simulation passes; staging waits for hosting and provider approval.)
 
 ## Section 10: WhatsApp setup (handoff page 3), manual work
 - [ ] Profile, hours, welcome and away messages

@@ -125,8 +125,7 @@ Usage rows show used against each business's allowance for that billing cycle. N
 
 | Path | Caller | Purpose |
 |---|---|---|
-| `POST /api/internal/usage-events` | `apps/voice`, chat service | Records `usageEventSchema`. A repeated `providerEventId` is ignored (returns 200), so duplicate provider events count once. Authenticated with a service token, never a cookie. |
-| `POST /api/voice/webhook` | Phone provider | Section 9; signature-checked. |
+| `POST /api/voice/events` | Phone provider adapter (simulated in `apps/voice` until a provider is approved) | Section 9. Body `voiceEventSchema` (`call.started`, `call.input`, `call.ended`, `session.failed`, `usage.reported`), signed with `x-pulse-voice-signature: t=…,v1=HMAC-SHA256(VOICE_WEBHOOK_SECRET, "t.body")`; older than 5 minutes is refused (401). Answers `voiceResponseSchema`: what the caller hears next (`say`, `gather`, `voicemail`, `hangup`) and `aiSecondsLeft`. A repeated event id gets the first answer with `duplicate: true` and changes nothing; unknown call 404; 503 when no secret is set. Metering happens here (one `voice_minutes` event per call), so the planned `POST /api/internal/usage-events` was not needed. |
 
 ## What changed from spec section 13
 

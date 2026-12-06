@@ -41,6 +41,8 @@ plans ──< tenants ──< businesses ──< leads ──< notes
 | `notes` | Lead notes | Add-only (a trigger blocks edits); ≤ 2,000 characters |
 | `usage_events` | Voice minutes, chat sessions, AI replies | Unique `provider_event_id`, so duplicate webhooks count once |
 | `chat_sessions` | Chat widget sessions (migration `004`, Section 8): session id from the widget, channel, business, AI replies used, start time | At most 10 replies (raised only with a conditional update, so parallel messages can't pass it); no message text stored |
+| `voice_calls` | Phone receptionist calls (migration `005`, Section 9): provider call id, number called, chosen business and channel (null until the caller picks one), state, menu and number attempts, AI session start/end, reserved seconds, metered and provider-reported seconds, outcome, lead | Caller details sit in `capture` only while being collected and are cleared when the lead is saved or the caller hangs up; no audio or transcripts |
+| `voice_events` | Every signed voice provider event by its stable id, with the answer given | Primary key on the id, so a repeated event changes nothing |
 | `activity_log` | Lead history and admin activity: changes, warnings, fallbacks, failed deliveries, retries | Add-only; contact corrections store field names, not values |
 
 ### Calculated, not stored

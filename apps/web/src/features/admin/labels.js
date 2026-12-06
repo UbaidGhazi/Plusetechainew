@@ -42,6 +42,12 @@ export const TIME_ZONES = [
 export const zoneLabel = (tz) => tz.replace('America/', '').replace('_', ' ')
 
 const USAGE_KIND = { voice_minutes: 'voice minutes', chat_session: 'chat sessions' }
+const FALLBACK_REASONS = {
+  provider_timeout: 'provider timed out',
+  provider_failure: 'provider failed',
+  ai_service_failure: 'AI service failed',
+  time_reserved_used: 'call reached its time limit',
+}
 
 /** One readable line for any activity log entry (lead history lines come from the lead labels). */
 export function describeAdminActivity(entry) {
@@ -65,6 +71,16 @@ export function describeAdminActivity(entry) {
       return `${CHANNEL_KIND_LABELS[d.kind] ?? d.kind} turned ${CHANNEL_STATE_LABELS[d.to]?.toLowerCase() ?? d.to}`
     case 'usage.warning':
       return `${d.used} of ${d.limit} ${USAGE_KIND[d.kind] ?? d.kind} used`
+    case 'usage.cap_reached':
+      return `Monthly cap reached: ${d.limit} ${USAGE_KIND[d.kind] ?? d.kind}; callers and visitors get the fallback`
+    case 'voice.fallback':
+      return `${d.incident ? 'Incident: ' : ''}call sent to voicemail (${FALLBACK_REASONS[d.reason] ?? d.reason})`
+    case 'chat.fallback':
+      return 'Chat service failed; visitor shown the contact form'
+    case 'voice.usage_mismatch':
+      return `Call length differs: Pulse ${d.pulseSeconds} s, provider ${d.providerSeconds} s`
+    case 'voice.event_retried':
+      return `Phone event delivered on attempt ${d.attempt}`
     default:
       return describeActivity(entry)
   }

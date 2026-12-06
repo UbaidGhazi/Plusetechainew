@@ -11,6 +11,7 @@ import {
 } from '@pulse/shared'
 import { sendError } from '../errors.js'
 import { usageRows } from '../usage.js'
+import { logOncePerCycle as logOnce } from '../activity.js'
 
 // Chat widget (plan Section 8, spec 10).
 //
@@ -125,19 +126,8 @@ export default async function widgetRoutes(app, { provider, rateLimit, widgetDir
     }
   })
 
-  /** Writes an activity entry once per business, action and billing cycle. */
-  async function logOncePerCycle(q, channel, action, level, details) {
-    const seen = await q.query(
-      `select 1 from activity_log where business_id = $1 and action = $2 and details->>'cycleStart' = $3 limit 1`,
-      [channel.business_id, action, details.cycleStart],
-    )
-    if (seen.rows.length) return
-    await q.query(
-      `insert into activity_log (tenant_id, business_id, action, entity_type, entity_id, level, details)
-       values ($1, $2, $3, 'channel', $4, $5, $6)`,
-      [channel.tenant_id, channel.business_id, action, channel.id, level, JSON.stringify(details)],
-    )
-  }
+  const logOncePerCycle = (q, channel, action, level, details) =>
+    logOnce(q, { tenantId: channel.tenant_id, businessId: channel.business_id, action, entityType: 'channel', entityId: channel.id, level, details })
 
   const logFailure = (channel) =>
     db.query(

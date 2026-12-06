@@ -9,7 +9,7 @@ The product workspace for Pulse Tech AI's subscriptions: a landing page with an 
 | `apps/web` | React + Vite single-page app (JavaScript/JSX, React Router, TanStack Query, Tailwind v4) |
 | `apps/api` | Fastify REST API. All permission checks and secrets live here |
 | `apps/widget` | Chat widget loader and iframe page (Section 8) |
-| `apps/voice` | Phone receptionist webhooks (Section 9) |
+| `apps/voice` | Phone receptionist: signed events and the simulated provider (Section 9) |
 | `packages/shared` | Zod schemas and constants shared by web and API |
 | `packages/db` | Schema, migrations, seed (Section 3) |
 
@@ -39,6 +39,16 @@ npm run db:reset
 Creates a local Postgres (PGlite, no install needed) in `.data/pglite`, applies `packages/db/migrations` and loads synthetic seed data. Set `DATABASE_URL` to use a real Postgres instead. The data model and endpoint list are in [docs/data-model.md](docs/data-model.md) and [docs/api.md](docs/api.md).
 
 To build screens before the API exists, set `VITE_MOCK_API=true` in `.env`. The browser then answers `/api` calls from an in-memory mock (`apps/web/src/mocks`) using the same seed data. Sign in as any seeded `*.test` user with the password `demo`, e.g. `a@harbour.test`.
+
+## Phone receptionist (simulated)
+
+Only a simulated voice provider exists for now (`apps/voice`). There is no real phone number or paid service until the stack is approved. The API takes signed provider events at `POST /api/voice/events`; the call flow, minute caps and fallbacks are in `apps/api/src/routes/voice.js`. To hear a call against the dev API, set the same `VOICE_WEBHOOK_SECRET` for both, then run:
+
+```powershell
+npm run simulate -w apps/voice -- 1 "What are your hours?"
+```
+
+The simulated call creates a real phone lead and uses minutes in the local database. Audio is never recorded.
 
 ## Checks
 
