@@ -1,0 +1,19 @@
+@import "tailwindcss";
+/* Same tokens and animations as the web app (spec 4, 17). No web fonts: the panel loads fast
+   on any client site and uses the visitor's system font. */
+@import "../../web/src/styles/pulse-theme-v2.css";
+
+@theme {
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    color: var(--color-text);
+    background: var(--color-page);
+    font-family: var(--font-sans);
+  }
+}

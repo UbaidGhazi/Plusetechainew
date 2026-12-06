@@ -80,11 +80,11 @@ How to use with Claude Code (plan mode first, /clear between sections):
 **Done when:** tests 8 and 9 pass; no rollover and cycle reset are tested.
 
 ## Section 8: Chat widget (spec 7, 10), if confirmed
-- [ ] Loader script, iframe, domain check
-- [ ] Up to 25 approved FAQs; AI label; handoff
-- [ ] 10 replies per session and monthly cap, counted on the server
-- [ ] Contact form on limit or failure
-- [ ] /demo/client-site test page
+- [x] Loader script, iframe, domain check
+- [x] Up to 25 approved FAQs; AI label; handoff
+- [x] 10 replies per session and monthly cap, counted on the server
+- [x] Contact form on limit or failure
+- [x] /demo/client-site test page
 
 **Done when:** tests 4, 5 and 6 pass.
 

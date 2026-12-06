@@ -36,6 +36,8 @@ const app = buildApp({
   authRateLimit: { max: Number(env.AUTH_RATE_LIMIT_MAX) || 10, timeWindow: '15 minutes' },
   // Local dev runs on plain http; every other environment must be HTTPS.
   secureCookies: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : env.NODE_ENV === 'production',
+  // Tests may raise the chat limit; the default is 30 messages per IP per minute.
+  chatRateLimit: { max: Number(env.CHAT_RATE_LIMIT_MAX) || 30, timeWindow: '1 minute' },
   allowedOrigins: (env.APP_ORIGIN ?? '').split(',').map((s) => s.trim()).filter(Boolean),
 })
 if (authProvider.name === 'dev') app.log.warn('Using the dev sign-in (password "demo"). Never use this outside local development and tests.')

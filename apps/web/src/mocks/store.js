@@ -7,9 +7,11 @@ import {
   LEAD_CHANNEL_LABELS,
   LEAD_STATUS_LABELS,
   USAGE_WARN_RATIO,
+  chatGreeting,
   cycleFor,
   dueDateProblem,
   isOverdue,
+  matchFaq,
   nextBusinessDay,
   previousCycle,
   toCsv,
@@ -17,9 +19,6 @@ import {
 } from '@pulse/shared'
 
 const DAY = 86_400_000
-// Spec 10: the assistant never answers prices or availability; those go to a person.
-const NEVER_ANSWER = /\b(price|prices|cost|costs|how much|fee|fees|availab\w*|free on|open slot)\b/i
-const STOP_WORDS = new Set(['what', 'your', 'have', 'does', 'with', 'about', 'there', 'when', 'where', 'which', 'that', 'this', 'from', 'they', 'will', 'would', 'could', 'should', 'anything'])
 
 export function createStore({ now = () => new Date() } = {}) {
   const db = structuredClone(buildSeed({ now: now() }))
@@ -494,7 +493,7 @@ export function createStore({ now = () => new Date() } = {}) {
     const c = chatChannel(siteKey)
     if (!c) return null
     const b = business(c.businessId)
-    return { businessName: b.name, greeting: `Hi! I'm the AI assistant for ${b.name}. I can answer common questions.`, state: c.state }
+    return { businessName: b.name, greeting: chatGreeting(b.name), state: c.state }
   }
 
   function chat({ siteKey, sessionId, message }) {
@@ -503,12 +502,10 @@ export function createStore({ now = () => new Date() } = {}) {
     const used = chatSessions.get(sessionId) ?? 0
     if (c.state !== 'on') return { reply: null, repliesLeft: 0, state: 'fallback' }
     if (used >= CHAT_REPLIES_PER_SESSION) return { reply: null, repliesLeft: 0, state: 'handoff' }
-    if (NEVER_ANSWER.test(message)) return { reply: null, repliesLeft: CHAT_REPLIES_PER_SESSION - used, state: 'handoff' }
-    const words = message.toLowerCase().split(/\W+/).filter((w) => w.length > 3 && !STOP_WORDS.has(w))
-    const faq = liveFaqs(c.businessId).live?.items.find((f) => words.some((w) => f.question.toLowerCase().includes(w)))
-    if (!faq) return { reply: null, repliesLeft: CHAT_REPLIES_PER_SESSION - used, state: 'handoff' }
+    const answer = matchFaq(message, liveFaqs(c.businessId).live?.items)
+    if (!answer) return { reply: null, repliesLeft: CHAT_REPLIES_PER_SESSION - used, state: 'handoff' }
     chatSessions.set(sessionId, used + 1)
-    return { reply: faq.answer, repliesLeft: CHAT_REPLIES_PER_SESSION - used - 1, state: 'ok' }
+    return { reply: answer, repliesLeft: CHAT_REPLIES_PER_SESSION - used - 1, state: 'ok' }
   }
 
   return {

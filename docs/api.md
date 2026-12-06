@@ -40,7 +40,13 @@ Roles: **V** visitor (no session) · **S** staff (own businesses) · **A** Pulse
 
 Notes:
 - **Inquiries:** the hidden spam-trap field `website` must be empty. If it's filled in, the server returns 201 with a dummy reference and creates nothing, so bots get no signal. Rate limit: 5 per IP per 10 minutes. The lead goes to the Pulse sales business with channel `web_form`, status `new`, due the next business day (Monday to Friday, in the business time zone).
-- **Chat:** reply and session counts are kept on the server: 10 AI replies per session plus the monthly cap. The server checks the `Origin` header against the channel's `allowed_domains`. When state is `handoff` or `fallback`, `reply` is null and the widget shows the contact form, which posts to `/api/inquiries` with the site key. Details come in Section 8.
+- **Chat (Section 8):**
+  - **Domain check:** client sites load `/widget.js` (any site may load it). It opens the chat panel in an iframe at `/widget/frame?siteKey=`. That page sends `Content-Security-Policy: frame-ancestors` with the channel's `allowed_domains` (including subdomains, and any port for `localhost`), so browsers refuse to show it elsewhere. A `Referer` from another site gets 404. The panel then calls `/api/widget/config` and `/api/chat` from Pulse's own origin, so the normal Origin check applies.
+  - **Counting:** both counts are kept on the server. The first message of a new `sessionId` counts one chat session (`usage_events`, `chat_session`). The monthly cap is the channel's `monthly_limit`, or else the tenant's `chatSessions` allowance. Each AI reply counts against 10 per session (`chat_sessions.replies`, plus an `ai_reply` usage event). The widget keeps `sessionId` in `sessionStorage`, so a refresh continues the same count.
+  - **States:** `ok` is an approved FAQ answer. `handoff` (reply null) is used for an unknown question, prices, availability or advice; when `repliesLeft` is 0 it means the 10 replies are used up. `fallback` (reply null) is used when the channel is not on, the tenant is not active, the cap is reached or the answer service failed. For handoff and fallback the widget shows the contact form.
+  - **Logs:** `usage.warning` at 80% and `usage.cap_reached`, each once per business per cycle. `chat.fallback` (warning) on a service failure. No message text is stored or logged.
+  - **Rate limit:** 30 messages per IP per minute.
+- **Inquiries with `siteKey`:** the chat widget's contact form adds the channel's site key. The lead then goes to that channel's business with channel `chat`, and its staff are alerted. An unknown key gets 404.
 
 ## Auth (Section 5; spec 11)
 

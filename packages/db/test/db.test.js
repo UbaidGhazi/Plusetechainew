@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+﻿import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { createDb, migrate, seed, IDS } from '@pulse/db'
 
 // Fresh in-memory PGlite per file: real Postgres, no install needed.
@@ -33,7 +33,7 @@ const insertLead = (row) => {
 describe('migrations', () => {
   it('records each migration and changes nothing on a second run', async () => {
     const { rows } = await db.query('select name from schema_migrations order by name')
-    expect(rows.map((r) => r.name)).toEqual(['001_init.sql', '002_sessions.sql', '003_notifications.sql'])
+    expect(rows.map((r) => r.name)).toEqual(['001_init.sql', '002_sessions.sql', '003_notifications.sql', '004_chat_sessions.sql'])
     expect(await migrate(db)).toEqual([])
   })
 })

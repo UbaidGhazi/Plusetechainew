@@ -7,6 +7,8 @@ import scopedRoutes from './routes/scoped.js'
 import leadRoutes from './routes/leads.js'
 import usageRoutes from './routes/usage.js'
 import adminRoutes from './routes/admin.js'
+import widgetRoutes from './routes/widget.js'
+import { createFaqChatProvider } from './chat.js'
 import { createNotifier, createDevSender } from './notifications.js'
 import { registerAuth } from './auth/plugin.js'
 import { createDevAuthProvider } from './auth/providers.js'
@@ -26,6 +28,9 @@ import { createDevAuthProvider } from './auth/providers.js'
  *   notificationSender sends staff alerts (notifications.js); defaults to the dev sender
  *   autoDeliver        send alerts right after each change; tests turn it off and call
  *                      app.notifier.deliverPending() themselves
+ *   chatProvider       answers chat widget messages from approved FAQs (chat.js)
+ *   chatRateLimit      { max, timeWindow } per IP for POST /api/chat
+ *   widgetDir          built widget files (apps/widget/dist)
  */
 export function buildApp({
   db,
@@ -40,6 +45,9 @@ export function buildApp({
   now,
   notificationSender = createDevSender(),
   autoDeliver = true,
+  chatProvider = createFaqChatProvider(),
+  chatRateLimit = { max: 30, timeWindow: '1 minute' },
+  widgetDir,
 } = {}) {
   const app = Fastify({
     trustProxy,
@@ -69,6 +77,7 @@ export function buildApp({
     await scope.register(leadRoutes, { notifier: app.notifier })
     await scope.register(usageRoutes, { now })
     await scope.register(adminRoutes, { now })
+    await scope.register(widgetRoutes, { provider: chatProvider, rateLimit: chatRateLimit, now, ...(widgetDir ? { widgetDir } : {}) })
   })
 
   return app

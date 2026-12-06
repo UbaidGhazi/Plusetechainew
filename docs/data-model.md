@@ -40,6 +40,7 @@ plans ──< tenants ──< businesses ──< leads ──< notes
 | `leads` | Spec 13 lead, plus `ref` (`PL-001001`) and `idempotency_key` | Email or phone required; 5 statuses; next action ≤ 200; **due date required unless Booked or Closed**; `version` for 409 conflicts; unique `idempotency_key` = one lead per submission |
 | `notes` | Lead notes | Add-only (a trigger blocks edits); ≤ 2,000 characters |
 | `usage_events` | Voice minutes, chat sessions, AI replies | Unique `provider_event_id`, so duplicate webhooks count once |
+| `chat_sessions` | Chat widget sessions (migration `004`, Section 8): session id from the widget, channel, business, AI replies used, start time | At most 10 replies (raised only with a conditional update, so parallel messages can't pass it); no message text stored |
 | `activity_log` | Lead history and admin activity: changes, warnings, fallbacks, failed deliveries, retries | Add-only; contact corrections store field names, not values |
 
 ### Calculated, not stored

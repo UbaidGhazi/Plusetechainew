@@ -69,7 +69,24 @@ export const inquiryFormSchema = z
   .refine(...requireEmailOrPhone)
 
 /** What the browser sends to POST /api/inquiries: the form plus one idempotency key per submission. */
-export const inquiryRequestSchema = inquiryFormSchema.and(z.object({ idempotencyKey: id }))
+export const inquiryRequestSchema = inquiryFormSchema.and(
+  z.object({
+    idempotencyKey: id,
+    // Set by the chat widget's contact form: the lead goes to that channel's business as a chat lead.
+    siteKey: z.string().min(8).max(64).optional(),
+  }),
+)
+
+/** The chat widget's contact form (spec 10): name, email or phone, request, consent. */
+export const chatContactSchema = z
+  .object({
+    name: contactName,
+    email: contactEmail,
+    phone: contactPhone,
+    request: z.string().trim().min(1, 'Tell us what you need.').max(1000, 'Keep it under 1,000 characters.'),
+    consent: z.literal(true, 'Tick the box so we can contact you.'),
+  })
+  .refine(...requireEmailOrPhone)
 
 export const isSpamTrapFilled = (body) => typeof body?.website === 'string' && body.website.trim() !== ''
 

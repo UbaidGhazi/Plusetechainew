@@ -7,5 +7,6 @@ export * from './plans.js'
 export * from './dates.js'
 export * from './schemas.js'
 export * from './csv.js'
+export * from './chat.js'
 
 export const roleSchema = z.enum(ROLES)
