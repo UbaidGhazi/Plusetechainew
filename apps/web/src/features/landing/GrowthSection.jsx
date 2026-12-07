@@ -14,14 +14,31 @@ export function GrowthSection() {
   const ref = useScrollVars((el, vh) => {
     const r = el.getBoundingClientRect()
     // Starts as the section's top enters the lower fifth of the screen; complete once the
-    // section has scrolled about two thirds of its height past the top of the screen.
-    return { '--g': clamp01((vh * 0.8 - r.top) / (r.height * 0.9)) }
+    // section has scrolled about half its height past the top of the screen.
+    return { '--g': clamp01((vh * 0.8 - r.top) / (r.height * 0.75)) }
   })
 
   return (
     <section ref={ref} aria-labelledby="growth-title" className="growth relative overflow-hidden bg-page">
       <div className="relative mx-auto max-w-7xl border-x-[0.5px] border-line-2">
-        <svg aria-hidden="true" viewBox="0 0 1000 600" preserveAspectRatio="none" className="growth-chart pointer-events-none absolute inset-x-0 bottom-0 h-[55%] w-full md:h-full">
+        <div className="relative z-10 px-6 pt-16 pb-6 md:px-16 md:pt-28 md:pb-10 lg:py-44">
+          <Reveal as="p">
+            <span className="inline-block rounded-control bg-blue-tint px-2.5 py-1 text-sm font-medium text-blue-ink">{GROWTH.tag}</span>
+          </Reveal>
+          <Reveal as="h2" index={1} id="growth-title" className="mt-6 max-w-xl text-[1.75rem] leading-[1.15] sm:text-4xl md:mt-8 md:leading-[1.1] font-semibold tracking-[-0.03em] text-balance md:text-5xl">
+            {GROWTH.headline} <span className="text-text-2">{GROWTH.sub}</span>
+          </Reveal>
+          <dl className="mt-10 grid max-w-xl grid-cols-2 gap-x-5 gap-y-7 md:mt-16 md:gap-x-10">
+            {GROWTH.stats.map((s, i) => (
+              <Reveal key={s.label} index={i + 2} className="flex flex-col-reverse border-l-2 border-blue pl-3.5 md:pl-6">
+                <dt className="mt-1 text-[0.8125rem] leading-snug text-text-2 sm:text-sm md:text-base">{s.label}</dt>
+                <dd className="text-[1.625rem] font-medium sm:text-3xl tracking-[-0.02em] text-text-strong md:text-4xl">{s.value}</dd>
+              </Reveal>
+            ))}
+          </dl>
+        </div>
+
+        <svg aria-hidden="true" viewBox="0 0 1000 600" preserveAspectRatio="none" className="growth-chart pointer-events-none block h-64 w-full sm:h-80 md:h-96 lg:absolute lg:inset-0 lg:h-full">
           <defs>
             <pattern id="growth-rules" width="9" height="600" patternUnits="userSpaceOnUse">
               <rect width="0.6" height="600" className="growth-rule" />
@@ -37,23 +54,6 @@ export function GrowthSection() {
           </g>
           <path d={CURVE} pathLength="1" className="growth-line" fill="none" vectorEffect="non-scaling-stroke" />
         </svg>
-
-        <div className="relative px-6 pt-20 pb-[clamp(16rem,52vw,22rem)] md:px-16 md:py-36 lg:py-44">
-          <Reveal as="p">
-            <span className="inline-block rounded-control bg-blue-tint px-2.5 py-1 text-sm font-medium text-blue-ink">{GROWTH.tag}</span>
-          </Reveal>
-          <Reveal as="h2" index={1} id="growth-title" className="mt-8 max-w-xl text-4xl leading-[1.1] font-semibold tracking-[-0.03em] text-balance md:text-5xl">
-            {GROWTH.headline} <span className="text-text-2">{GROWTH.sub}</span>
-          </Reveal>
-          <dl className="mt-12 grid max-w-xl grid-cols-2 gap-x-6 gap-y-8 md:mt-16 md:gap-x-10">
-            {GROWTH.stats.map((s, i) => (
-              <Reveal key={s.label} index={i + 2} className="flex flex-col-reverse border-l-2 border-blue pl-4 md:pl-6">
-                <dt className="mt-1 text-sm text-text-2 md:text-base">{s.label}</dt>
-                <dd className="text-3xl font-medium tracking-[-0.02em] text-text-strong md:text-4xl">{s.value}</dd>
-              </Reveal>
-            ))}
-          </dl>
-        </div>
       </div>
     </section>
   )
