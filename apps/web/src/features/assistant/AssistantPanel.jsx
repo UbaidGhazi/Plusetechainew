@@ -1,0 +1,332 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import mark from '../../assets/deskavo-mark.png'
+import { cx } from '../../lib/cx.js'
+import { canListen, listenOnce } from '../demos/receptionist/speech.js'
+import { ASSISTANT_COPY, assistantReply } from './assistantEngine.js'
+
+// The Deskavo assistant's chat panel (loaded on first open). Minimal, like a support messenger:
+// header with the logo and two drawn avatars, the conversation, and a question box with attach,
+// emoji and microphone. Files picked with the clip stay in this browser: they are shown in the chat
+// and never uploaded. Messages are plain text. Escape closes the emoji list first, then the panel.
+
+const EMOJI = ['😀', '🙂', '😊', '😅', '🤔', '👍', '👋', '🙏', '🎉', '❤️', '📞', '💬', '📅', '✅', '⭐', '🚀']
+const MAX_FILE_BYTES = 5 * 1024 * 1024
+const ACCEPT = 'image/*,.pdf,.doc,.docx,.txt'
+
+const fresh = () => ({ sessionId: crypto.randomUUID(), messages: [{ id: 0, from: 'assistant', text: ASSISTANT_COPY.greeting }] })
+
+function Icon({ d, className = 'size-5' }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {d}
+    </svg>
+  )
+}
+
+/** A simple drawn person: head and shoulders on a soft colour. Decorative. */
+function Face({ tone }) {
+  return (
+    <span aria-hidden="true" className={cx('assistant-face grid size-9 place-items-center overflow-hidden rounded-pill ring-2 ring-page', tone)}>
+      <svg viewBox="0 0 40 40" className="size-9">
+        <circle cx="20" cy="16" r="7" className="assistant-face-skin" />
+        <path d="M7 40c1-8 6.5-12 13-12s12 4 13 12z" className="assistant-face-body" />
+      </svg>
+    </span>
+  )
+}
+
+const iconButton = 'a-colors grid size-11 place-items-center rounded-pill text-text-2 hover:bg-soft hover:text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-40'
+
+export default function AssistantPanel({ id, onClose, getReply = assistantReply, replyDelay = 600 }) {
+  const [chat, setChat] = useState(fresh)
+  const [text, setText] = useState('')
+  const [typing, setTyping] = useState(false)
+  const [emojiOpen, setEmojiOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [notice, setNotice] = useState(true)
+  const [listening, setListening] = useState(false)
+  const [micError, setMicError] = useState('')
+  const nextId = useRef(1)
+  const input = useRef(null)
+  const fileInput = useRef(null)
+  const log = useRef(null)
+  const stopListening = useRef(null)
+  const urls = useRef([])
+  const live = useRef(chat.sessionId) // the chat a pending reply belongs to
+  const titleId = useId()
+  const emojiId = useId()
+  const menuId = useId()
+  const micNoteId = useId()
+
+  const add = (message) => setChat((c) => ({ ...c, messages: [...c.messages, { id: nextId.current++, ...message }] }))
+
+  useEffect(() => {
+    input.current?.focus()
+    const held = urls.current
+    return () => {
+      stopListening.current?.()
+      held.forEach((u) => URL.revokeObjectURL(u))
+    }
+  }, [])
+
+  // Keep the newest message in view.
+  useEffect(() => {
+    const el = log.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [chat.messages.length, typing])
+
+  // Escape: the emoji list or menu first, then the panel.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      if (emojiOpen || menuOpen) {
+        setEmojiOpen(false)
+        setMenuOpen(false)
+        input.current?.focus()
+      } else onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [emojiOpen, menuOpen, onClose])
+
+  async function send(e) {
+    e?.preventDefault()
+    const message = text.trim()
+    if (!message || typing) return
+    setText('')
+    setEmojiOpen(false)
+    add({ from: 'visitor', text: message })
+    setTyping(true)
+    let reply
+    try {
+      reply = await getReply(message, { sessionId: chat.sessionId, delay: replyDelay })
+    } catch {
+      reply = { kind: 'handoff', text: ASSISTANT_COPY.handoff }
+    }
+    if (live.current !== chat.sessionId) return // the visitor started a new chat meanwhile
+    setTyping(false)
+    add({ from: 'assistant', text: reply.text, action: reply.action })
+    input.current?.focus()
+  }
+
+  function attach(e) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (file.size > MAX_FILE_BYTES) {
+      add({ from: 'assistant', text: 'That file is over 5 MB. Please pick a smaller one.' })
+      return
+    }
+    let preview = null
+    if (file.type.startsWith('image/')) {
+      preview = URL.createObjectURL(file)
+      urls.current.push(preview)
+    }
+    add({ from: 'visitor', file: { name: file.name, preview } })
+    add({ from: 'assistant', text: ASSISTANT_COPY.file })
+  }
+
+  function addEmoji(emoji) {
+    const el = input.current
+    const start = el?.selectionStart ?? text.length
+    const end = el?.selectionEnd ?? text.length
+    setText(text.slice(0, start) + emoji + text.slice(end))
+    setEmojiOpen(false)
+    requestAnimationFrame(() => {
+      el?.focus()
+      el?.setSelectionRange(start + emoji.length, start + emoji.length)
+    })
+  }
+
+  function toggleMic() {
+    if (listening) {
+      stopListening.current?.()
+      return
+    }
+    setMicError('')
+    setListening(true)
+    stopListening.current = listenOnce({
+      onText: (words) => setText((t) => (t ? `${t} ${words}` : words)),
+      onError: (why) => setMicError(why === 'denied' ? 'Microphone access was blocked. You can type instead.' : why === 'no-speech' ? 'I didn’t catch that. Try again or type.' : 'The microphone isn’t working here. You can type instead.'),
+      onEnd: () => {
+        setListening(false)
+        stopListening.current = null
+        input.current?.focus()
+      },
+    })
+  }
+
+  function restart() {
+    setMenuOpen(false)
+    stopListening.current?.()
+    setTyping(false)
+    setText('')
+    const next = fresh()
+    live.current = next.sessionId
+    setChat(next)
+    input.current?.focus()
+  }
+
+  const mic = canListen()
+
+  return (
+    <div id={id} role="dialog" aria-labelledby={titleId} className="assistant-panel a-dialog fixed inset-0 z-40 flex flex-col overflow-hidden bg-page sm:inset-auto sm:right-6 sm:bottom-24 sm:h-[min(40rem,calc(100dvh-8rem))] sm:w-[25rem] sm:rounded-[28px]">
+      {/* Header */}
+      <div className="relative flex items-center gap-1 border-b border-line-1 px-2 py-2.5">
+        <button type="button" onClick={onClose} aria-label="Back to the page" className={iconButton}>
+          <Icon d={<path d="M15 5l-7 7 7 7" />} />
+        </button>
+        <span className="flex shrink-0 -space-x-3" aria-hidden="true">
+          <span className="grid size-9 place-items-center rounded-pill bg-soft-2 ring-2 ring-page">
+            <img src={mark} alt="" width="142" height="128" className="h-5 w-auto" />
+          </span>
+          <Face tone="assistant-face-a" />
+          <Face tone="assistant-face-b" />
+        </span>
+        <div className="ml-1.5 min-w-0 flex-1">
+          <h2 id={titleId} className="text-[0.9375rem] leading-tight font-semibold text-text-strong">
+            {ASSISTANT_COPY.name}
+          </h2>
+          <p className="mt-0.5 flex items-center gap-1 truncate text-[0.8125rem] text-text-2">
+            <Icon className="size-3.5 shrink-0" d={<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>} />
+            {ASSISTANT_COPY.status}
+          </p>
+        </div>
+        <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-label="More options" aria-expanded={menuOpen} aria-controls={menuOpen ? menuId : undefined} className={iconButton}>
+          <Icon d={<><circle cx="5" cy="12" r="1" fill="currentColor" /><circle cx="12" cy="12" r="1" fill="currentColor" /><circle cx="19" cy="12" r="1" fill="currentColor" /></>} />
+        </button>
+        <button type="button" onClick={onClose} aria-label="Close chat" className={iconButton}>
+          <Icon d={<path d="M6 6l12 12M18 6L6 18" />} />
+        </button>
+        {menuOpen && (
+          <div id={menuId} className="absolute top-14 right-14 z-10 rounded-[14px] border-[0.5px] border-line-2 bg-page p-1 shadow-[0_12px_30px_-12px_rgb(16_17_18/0.35)]">
+            <button type="button" onClick={restart} className="a-colors min-h-11 w-full rounded-control px-3 text-left text-sm text-text-strong hover:bg-soft focus-visible:outline-2 focus-visible:outline-blue">
+              Start a new chat
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Conversation */}
+      <div ref={log} role="log" aria-live="polite" aria-label="Conversation" className="flex-1 space-y-4 overflow-y-auto px-5 py-5">
+        <p className="text-center text-sm text-text-2">{ASSISTANT_COPY.intro}</p>
+        {chat.messages.map((m) =>
+          m.from === 'visitor' ? (
+            <div key={m.id} className="flex justify-end">
+              {m.file ? (
+                <div className="max-w-[80%] overflow-hidden rounded-[20px] border-[0.5px] border-line-2 bg-page">
+                  {m.file.preview && <img src={m.file.preview} alt={`Attached picture: ${m.file.name}`} className="max-h-48 w-full object-cover" />}
+                  <p className="flex items-center gap-2 px-3.5 py-2.5 text-sm text-text-strong">
+                    <Icon className="size-4 shrink-0 text-text-2" d={<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5" />} />
+                    <span className="truncate">{m.file.name}</span>
+                    <span className="sr-only">(attached, stays on this device)</span>
+                  </p>
+                </div>
+              ) : (
+                <p className="max-w-[80%] rounded-[20px] bg-dark-1 px-4 py-2.5 text-[0.9375rem] leading-relaxed whitespace-pre-wrap text-white">{m.text}</p>
+              )}
+            </div>
+          ) : (
+            <div key={m.id} className="max-w-[88%]">
+              <div className="rounded-[20px] bg-soft-2 px-4 py-3 text-[0.9375rem] leading-relaxed text-text-strong">
+                <p>{m.text}</p>
+                {m.action && (
+                  <a href={m.action.href} onClick={onClose} className="a-colors mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-dark-1 px-4 text-sm font-medium text-white hover:bg-dark-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue">
+                    {m.action.label}
+                    <Icon className="size-4" d={<path d="M5 12h14M13 6l6 6-6 6" />} />
+                  </a>
+                )}
+              </div>
+              <p className="mt-1.5 px-1 text-xs text-text-2">
+                {ASSISTANT_COPY.author} · Just now
+              </p>
+            </div>
+          ),
+        )}
+        {typing && (
+          <p className="inline-flex gap-1 rounded-[20px] bg-soft-2 px-4 py-3.5" role="status" aria-label="The assistant is typing">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="a-dot size-1.5 rounded-pill bg-text-2" style={{ animationDelay: `${i * 0.15}s` }} />
+            ))}
+          </p>
+        )}
+      </div>
+
+      {/* Question box */}
+      <div className="space-y-3 px-4 pb-4">
+        <form onSubmit={send} className="relative rounded-[20px] border-[0.5px] border-line-3 bg-page focus-within:border-blue focus-within:shadow-[0_0_0_3px_rgb(38_109_240/0.12)]">
+          <label htmlFor={`${titleId}-q`} className="sr-only">
+            Your question
+          </label>
+          <textarea
+            id={`${titleId}-q`}
+            ref={input}
+            rows={1}
+            value={text}
+            maxLength={500}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                send()
+              }
+            }}
+            placeholder="Ask a question…"
+            aria-describedby={listening ? micNoteId : undefined}
+            className="block max-h-32 min-h-14 w-full resize-none bg-transparent px-4 pt-4 pb-1 text-base text-text-strong placeholder:text-text-2 focus:outline-none"
+          />
+          <div className="flex items-center gap-0.5 px-2 pb-2">
+            <button type="button" onClick={() => fileInput.current?.click()} aria-label="Attach a document or picture" className={iconButton}>
+              <Icon d={<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7-7L13 4.5a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.7 1.7 0 0 1-2.4-2.4l7.2-7.2" />} />
+            </button>
+            <input ref={fileInput} type="file" accept={ACCEPT} onChange={attach} className="sr-only" tabIndex={-1} aria-hidden="true" />
+            <button type="button" onClick={() => setEmojiOpen((o) => !o)} aria-label="Add an emoji" aria-expanded={emojiOpen} aria-controls={emojiOpen ? emojiId : undefined} className={iconButton}>
+              <Icon d={<><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" /><circle cx="9" cy="10" r=".8" fill="currentColor" /><circle cx="15" cy="10" r=".8" fill="currentColor" /></>} />
+            </button>
+            {mic && (
+              <button type="button" onClick={toggleMic} aria-label={listening ? 'Stop listening' : 'Speak your question'} aria-pressed={listening} className={cx(iconButton, listening && 'bg-blue-tint text-blue-ink')}>
+                <Icon d={<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></>} />
+              </button>
+            )}
+            <button type="submit" disabled={!text.trim() || typing} aria-label="Send" className="a-colors ml-auto grid size-11 place-items-center rounded-pill bg-dark-1 text-white hover:bg-dark-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:bg-line-2 disabled:text-text-2">
+              <Icon className="size-4" d={<path d="M12 19V5M6 11l6-6 6 6" />} />
+            </button>
+          </div>
+          {emojiOpen && (
+            <div id={emojiId} role="group" aria-label="Emoji" className="absolute bottom-full left-2 mb-2 grid grid-cols-6 gap-0.5 rounded-[16px] sm:grid-cols-8 border-[0.5px] border-line-2 bg-page p-1.5 shadow-[0_12px_30px_-12px_rgb(16_17_18/0.35)]">
+              {EMOJI.map((em) => (
+                <button key={em} type="button" onClick={() => addEmoji(em)} aria-label={`Add ${em}`} className="a-colors grid size-11 place-items-center rounded-control text-lg hover:bg-soft focus-visible:outline-2 focus-visible:outline-blue">
+                  {em}
+                </button>
+              ))}
+            </div>
+          )}
+        </form>
+        {listening && (
+          <p id={micNoteId} className="px-1 text-xs text-text-2">
+            Listening… {ASSISTANT_COPY.mic}
+          </p>
+        )}
+        {micError && (
+          <p role="status" className="px-1 text-xs text-text-2">
+            {micError}
+          </p>
+        )}
+        {notice && (
+          <div className="flex items-start gap-3 rounded-[16px] bg-soft-2 px-4 py-3 text-sm leading-relaxed text-text-2">
+            <p className="flex-1">
+              {ASSISTANT_COPY.privacy}{' '}
+              <a href="/subscriptions#privacy" onClick={onClose} className="text-text-strong underline underline-offset-2">
+                Privacy
+              </a>
+              .
+            </p>
+            <button type="button" onClick={() => setNotice(false)} aria-label="Dismiss the privacy note" className="-m-3 grid size-11 shrink-0 place-items-center rounded-pill hover:bg-line-1 focus-visible:outline-2 focus-visible:outline-blue">
+              <Icon className="size-4" d={<path d="M6 6l12 12M18 6L6 18" />} />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

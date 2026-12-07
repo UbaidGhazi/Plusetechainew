@@ -5,6 +5,7 @@ import { AgentsSection } from '../features/landing/AgentsSection.jsx'
 import { BusinessesSection } from '../features/landing/BusinessesSection.jsx'
 import { HowItWorks } from '../features/landing/HowItWorks.jsx'
 import { Footer } from '../features/landing/Footer.jsx'
+import { SiteAssistant } from '../features/assistant/SiteAssistant.jsx'
 import { DemoCta } from '../features/landing/DemoCta.jsx'
 import { WhySection } from '../features/landing/WhySection.jsx'
 import { PromiseSection } from '../features/landing/PromiseSection.jsx'
@@ -44,6 +45,7 @@ export default function Subscriptions() {
       <div className="cta-dark relative z-10">
         <Footer />
       </div>
+      <SiteAssistant />
     </div>
   )
 }

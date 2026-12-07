@@ -4,6 +4,7 @@ import { buttonClasses } from '../components/ui/buttonStyles.js'
 import { cx } from '../lib/cx.js'
 import { Navbar } from '../features/landing/Navbar.jsx'
 import { Footer } from '../features/landing/Footer.jsx'
+import { SiteAssistant } from '../features/assistant/SiteAssistant.jsx'
 import { Reveal } from '../features/landing/Reveal.jsx'
 import { UsageLimits } from '../features/landing/UsageLimits.jsx'
 import { ALLOWANCE_LABELS, BRAND, COMPARE, LIMITS_INTRO, PRICING, PRICING_CTA, PRICING_INTRO } from '../features/landing/content.js'
@@ -92,6 +93,7 @@ export default function Pricing() {
         </section>
       </main>
       <Footer />
+      <SiteAssistant />
     </div>
   )
 }

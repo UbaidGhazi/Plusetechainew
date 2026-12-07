@@ -1,12 +1,15 @@
 import { useEffect } from 'react'
-import { Outlet, useLocation } from 'react-router'
+import { Outlet, useLocation, useMatch } from 'react-router'
 import { Navbar } from '../features/landing/Navbar.jsx'
 import { Footer } from '../features/landing/Footer.jsx'
+import { SiteAssistant } from '../features/assistant/SiteAssistant.jsx'
 
 // Public website pages after the landing page (/solutions and the product pages): the landing
 // navbar and footer around the page, like /pricing. Sign-in and Not found keep PublicLayout.
 export function SiteLayout() {
   const { pathname, hash } = useLocation()
+  // The demo pages have their own chat, so the Deskavo assistant stays off them.
+  const onDemo = useMatch('/solutions/:slug/demo')
 
   // A new page starts at the top, unless the link points at a section on it.
   useEffect(() => {
@@ -23,6 +26,7 @@ export function SiteLayout() {
         <Outlet />
       </main>
       <Footer />
+      {!onDemo && <SiteAssistant />}
     </div>
   )
 }

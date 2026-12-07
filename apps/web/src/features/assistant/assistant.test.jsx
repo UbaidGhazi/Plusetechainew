@@ -1,0 +1,169 @@
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, within, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { SITE_ASSISTANT } from '@pulse/shared'
+import { SiteAssistant } from './SiteAssistant.jsx'
+import AssistantPanel from './AssistantPanel.jsx'
+import { ASSISTANT_COPY, assistantReply, scriptedSiteReply } from './assistantEngine.js'
+
+afterEach(() => {
+  delete window.webkitSpeechRecognition
+  vi.restoreAllMocks()
+})
+
+const renderPanel = (props = {}) => {
+  const onClose = vi.fn()
+  const getReply = props.getReply ?? vi.fn(async (message) => scriptedSiteReply(message))
+  render(<AssistantPanel id="p" onClose={onClose} getReply={getReply} replyDelay={0} {...props} />)
+  return { onClose, getReply }
+}
+
+describe('Deskavo assistant answers', () => {
+  it('answers from Deskavo’s approved answers through the API (mode site), with the scripted answers as fallback', async () => {
+    const ask = vi.fn(async (message, opts) => ({ ...opts.fallback(message), source: 'scripted' }))
+    const reply = await assistantReply('Which channels do you work with?', { sessionId: 's1', ask })
+    expect(ask).toHaveBeenCalledWith('Which channels do you work with?', expect.objectContaining({ sessionId: 's1', request: { mode: 'site' } }))
+    expect(reply).toEqual({ kind: 'answer', text: SITE_ASSISTANT.faqs[1].answer })
+  })
+
+  it('points pricing questions to the pricing page without asking the server or quoting a price', async () => {
+    const ask = vi.fn()
+    const reply = await assistantReply('How much does it cost?', { ask })
+    expect(ask).not.toHaveBeenCalled()
+    expect(reply).toEqual({ kind: 'pricing', text: ASSISTANT_COPY.pricing, action: { label: 'View pricing', href: '/pricing' } })
+    expect(reply.text).not.toMatch(/C\$|\d/)
+  })
+
+  it('hands anything else to a person with a demo request link', async () => {
+    const ask = vi.fn(async () => ({ kind: 'handoff', source: 'model' }))
+    expect(await assistantReply('Can you fix my roof?', { ask })).toEqual({ kind: 'handoff', text: ASSISTANT_COPY.handoff, action: { label: 'Request a demo', href: '/subscriptions#demo' } })
+  })
+})
+
+describe('Deskavo assistant chat', () => {
+  it('opens from the round button, loads the panel, and Escape closes it with focus back on the button', async () => {
+    const user = userEvent.setup()
+    render(<SiteAssistant />)
+    const button = screen.getByRole('button', { name: 'Chat with the Deskavo assistant' })
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    await user.click(button)
+    const panel = await screen.findByRole('dialog', { name: 'Deskavo' })
+    expect(within(panel).getByText(ASSISTANT_COPY.greeting)).toBeInTheDocument()
+    expect(within(panel).getByText(ASSISTANT_COPY.status)).toBeInTheDocument()
+    await waitFor(() => expect(within(panel).getByLabelText('Your question')).toHaveFocus())
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Chat with the Deskavo assistant' })).toHaveFocus()
+  })
+
+  it('sends with Enter, shows the answer and keeps the question box ready', async () => {
+    const user = userEvent.setup()
+    const { getReply } = renderPanel()
+    const box = screen.getByLabelText('Your question')
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled()
+    await user.type(box, 'Does the assistant book appointments automatically?{Enter}')
+    expect(getReply).toHaveBeenCalledWith('Does the assistant book appointments automatically?', expect.objectContaining({ sessionId: expect.any(String) }))
+    const log = screen.getByRole('log', { name: 'Conversation' })
+    expect(await within(log).findByText(SITE_ASSISTANT.faqs[2].answer)).toBeInTheDocument()
+    expect(within(log).getByText('Does the assistant book appointments automatically?')).toBeInTheDocument()
+    expect(box).toHaveValue('')
+  })
+
+  it('shows the action link on a handoff, and following it closes the panel', async () => {
+    const user = userEvent.setup()
+    const { onClose } = renderPanel({ getReply: async () => ({ kind: 'handoff', text: ASSISTANT_COPY.handoff, action: { label: 'Request a demo', href: '/subscriptions#demo' } }) })
+    await user.type(screen.getByLabelText('Your question'), 'Can you fix my roof?{Enter}')
+    const link = await screen.findByRole('link', { name: 'Request a demo' })
+    expect(link).toHaveAttribute('href', '/subscriptions#demo')
+    link.addEventListener('click', (e) => e.preventDefault())
+    await user.click(link)
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('shows an attached picture in the chat only, and the assistant says it cannot open files', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    URL.createObjectURL = vi.fn(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const { getReply } = renderPanel()
+    const file = new File(['img'], 'kitchen.png', { type: 'image/png' })
+    await user.upload(document.querySelector('input[type="file"]'), file)
+    expect(screen.getByRole('img', { name: 'Attached picture: kitchen.png' })).toHaveAttribute('src', 'blob:preview')
+    expect(screen.getByText(ASSISTANT_COPY.file)).toBeInTheDocument()
+    expect(getReply).not.toHaveBeenCalled()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('refuses a file over 5 MB', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    renderPanel()
+    const big = new File(['x'], 'scan.pdf', { type: 'application/pdf' })
+    Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 })
+    await user.upload(document.querySelector('input[type="file"]'), big)
+    expect(screen.getByText('That file is over 5 MB. Please pick a smaller one.')).toBeInTheDocument()
+    expect(screen.queryByText('scan.pdf')).toBeNull()
+  })
+
+  it('adds an emoji to the question, and Escape closes the emoji list before the panel', async () => {
+    const user = userEvent.setup()
+    const { onClose } = renderPanel()
+    await user.type(screen.getByLabelText('Your question'), 'Thanks ')
+    await user.click(screen.getByRole('button', { name: 'Add an emoji' }))
+    await user.click(within(screen.getByRole('group', { name: 'Emoji' })).getByRole('button', { name: 'Add 👍' }))
+    expect(screen.getByLabelText('Your question')).toHaveValue('Thanks 👍')
+    await user.click(screen.getByRole('button', { name: 'Add an emoji' }))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('group', { name: 'Emoji' })).toBeNull()
+    expect(onClose).not.toHaveBeenCalled()
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalled()
+  })
+
+  it('fills the question from the microphone, with a note about the browser’s speech service', async () => {
+    let rec
+    window.webkitSpeechRecognition = class {
+      constructor() {
+        rec = this
+      }
+      start() {}
+      abort() {}
+    }
+    const user = userEvent.setup()
+    renderPanel()
+    const mic = screen.getByRole('button', { name: 'Speak your question' })
+    await user.click(mic)
+    expect(screen.getByRole('button', { name: 'Stop listening' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(/may send your voice to its own speech service/)).toBeInTheDocument()
+    rec.onresult({ results: [[{ transcript: 'Do you work with dental clinics' }]] })
+    rec.onend()
+    await waitFor(() => expect(screen.getByLabelText('Your question')).toHaveValue('Do you work with dental clinics'))
+    expect(screen.getByRole('button', { name: 'Speak your question' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('hides the microphone when the browser cannot listen', () => {
+    renderPanel()
+    expect(screen.queryByRole('button', { name: 'Speak your question' })).toBeNull()
+  })
+
+  it('starts a new chat from the menu and drops a reply that was still on its way', async () => {
+    const user = userEvent.setup()
+    let answer
+    renderPanel({ getReply: () => new Promise((r) => (answer = r)) })
+    await user.type(screen.getByLabelText('Your question'), 'What is Deskavo?{Enter}')
+    await user.click(screen.getByRole('button', { name: 'More options' }))
+    await user.click(screen.getByRole('button', { name: 'Start a new chat' }))
+    answer({ kind: 'answer', text: 'Late answer' })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(screen.queryByText('Late answer')).toBeNull()
+    expect(screen.queryByText('What is Deskavo?')).toBeNull()
+    expect(screen.getByText(ASSISTANT_COPY.greeting)).toBeInTheDocument()
+  })
+
+  it('shows the privacy note with a link, and it can be dismissed', async () => {
+    const user = userEvent.setup()
+    renderPanel()
+    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/subscriptions#privacy')
+    await user.click(screen.getByRole('button', { name: 'Dismiss the privacy note' }))
+    expect(screen.queryByText(ASSISTANT_COPY.privacy, { exact: false })).toBeNull()
+  })
+})

@@ -1,8 +1,9 @@
-import { DEMO_REPLY_LIMIT, DEMO_SITE, NEVER_ANSWER, demoBusinessById, demoChatRequestSchema, fieldErrors } from '@pulse/shared'
+import { DEMO_REPLY_LIMIT, DEMO_SITE, NEVER_ANSWER, SITE_ASSISTANT, demoBusinessById, demoChatRequestSchema, fieldErrors } from '@pulse/shared'
 import { sendError } from '../errors.js'
 import { createScriptedDemoProvider } from '../demo/providers.js'
 
-// POST /api/demo/chat: answers for the public website chat and receptionist demos (sample data).
+// POST /api/demo/chat: answers for the public website chat and receptionist demos (sample data),
+// and for the Deskavo assistant on Deskavo's own pages (mode 'site', Deskavo's approved answers).
 //
 // - Answers come only from the approved sample FAQs: the website's 25, or the chosen receptionist
 //   business's own (mode 'receptionist' + businessId). The provider picks one, the reply is its approved
@@ -51,7 +52,7 @@ export default async function demoRoutes(app, { provider, rateLimit, dailyBudget
     const parsed = demoChatRequestSchema.safeParse(request.body)
     if (!parsed.success) return sendError(reply, 422, { fieldErrors: fieldErrors(parsed.error) })
     const { mode, sessionId, message } = parsed.data
-    const faqs = mode === 'receptionist' ? demoBusinessById(parsed.data.businessId).faqs : DEMO_SITE.faqs
+    const faqs = mode === 'receptionist' ? demoBusinessById(parsed.data.businessId).faqs : mode === 'site' ? SITE_ASSISTANT.faqs : DEMO_SITE.faqs
 
     const session = sessionFor(sessionId)
     if (session.replies >= DEMO_REPLY_LIMIT) return { state: 'limit', reply: null, repliesLeft: 0, source: 'server' }

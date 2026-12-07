@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { DEMO_REPLY_LIMIT, DEMO_SITE, demoBusinessById } from '@pulse/shared'
+import { DEMO_REPLY_LIMIT, DEMO_SITE, SITE_ASSISTANT, demoBusinessById } from '@pulse/shared'
 import { buildApp } from '../src/app.js'
 import { createAnthropicDemoProvider, createScriptedDemoProvider, demoProviderFromEnv } from '../src/demo/providers.js'
 
@@ -48,6 +48,16 @@ describe('POST /api/demo/chat (scripted)', () => {
     expect((await ask('Where is your office located?', id)).json()).toEqual({ state: 'limit', reply: null, repliesLeft: 0, source: 'server' })
     // Another session is unaffected.
     expect((await ask('Where is your office located?')).json().state).toBe('ok')
+  })
+
+  it('answers the Deskavo assistant (mode site) from Deskavo’s own approved answers only', async () => {
+    await start()
+    const site = { mode: 'site' }
+    const channels = (await ask('Which channels do you work with?', sessionId(), site)).json()
+    expect(channels).toMatchObject({ state: 'ok', reply: SITE_ASSISTANT.faqs[1].answer })
+    // A sample business's FAQ is not one of Deskavo's answers.
+    expect((await ask('Is there parking at the office?', sessionId(), site)).json()).toMatchObject({ state: 'handoff', reply: null })
+    expect((await ask('How much does Deskavo cost?', sessionId(), site)).json()).toMatchObject({ state: 'handoff', reply: null })
   })
 
   it('refuses bad input: long messages, missing session, unknown mode', async () => {
