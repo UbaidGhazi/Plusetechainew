@@ -34,6 +34,10 @@ No secret values here, ever. Values live in the host's secret settings.
 | `INQUIRY_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX`, `CHAT_RATE_LIMIT_MAX` | No | Raise limits (tests) |
 | `VOICE_WEBHOOK_SECRET` | To enable voice | Signs voice provider events |
 | `CHAT_PROVIDER` | Tests only | `broken` for fallback tests; refused in production |
+| `ANTHROPIC_API_KEY` | No | Public demos: Claude picks the approved sample FAQ. Unset: scripted answers |
+| `DEMO_MODEL` | No | Demo model (default `claude-haiku-5-5`) |
+| `DEMO_DAILY_BUDGET_USD` | No | Daily model spend for the demos before scripted answers take over (default 1) |
+| `DEMO_RATE_LIMIT_MAX` | No | Demo chat messages per IP per minute (default 20) |
 
 ### Web (`apps/web`), public: bundled into the browser, never secrets
 

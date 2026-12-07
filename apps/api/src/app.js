@@ -9,6 +9,8 @@ import usageRoutes from './routes/usage.js'
 import adminRoutes from './routes/admin.js'
 import widgetRoutes from './routes/widget.js'
 import voiceRoutes from './routes/voice.js'
+import demoRoutes from './routes/demo.js'
+import { createScriptedDemoProvider } from './demo/providers.js'
 import { createFaqChatProvider } from './chat.js'
 import { createNotifier, createDevSender } from './notifications.js'
 import { registerAuth } from './auth/plugin.js'
@@ -35,6 +37,9 @@ import { createDevAuthProvider } from './auth/providers.js'
  *   voiceSecret        VOICE_WEBHOOK_SECRET: signs voice provider events; voice events get 503 without it
  *   voiceAiProvider    answers callers from approved FAQs (same interface as chatProvider)
  *   voiceRateLimit     { max, timeWindow } per IP for POST /api/voice/events
+ *   demoProvider       picks approved FAQs for the public demos (demo/providers.js); scripted by default
+ *   demoRateLimit      { max, timeWindow } per IP for POST /api/demo/chat
+ *   demoDailyBudgetUsd model spend per day for the demos; past it, scripted answers
  */
 export function buildApp({
   db,
@@ -55,6 +60,9 @@ export function buildApp({
   voiceSecret,
   voiceAiProvider = chatProvider,
   voiceRateLimit = { max: 600, timeWindow: '1 minute' },
+  demoProvider = createScriptedDemoProvider(),
+  demoRateLimit = { max: 20, timeWindow: '1 minute' },
+  demoDailyBudgetUsd = 1,
 } = {}) {
   const app = Fastify({
     trustProxy,
@@ -86,6 +94,7 @@ export function buildApp({
     await scope.register(adminRoutes, { now })
     await scope.register(widgetRoutes, { provider: chatProvider, rateLimit: chatRateLimit, now, ...(widgetDir ? { widgetDir } : {}) })
     await scope.register(voiceRoutes, { secret: voiceSecret, aiProvider: voiceAiProvider, notifier: app.notifier, rateLimit: voiceRateLimit, now })
+    await scope.register(demoRoutes, { provider: demoProvider, rateLimit: demoRateLimit, dailyBudgetUsd: demoDailyBudgetUsd, ...(now ? { now } : {}) })
   })
 
   return app

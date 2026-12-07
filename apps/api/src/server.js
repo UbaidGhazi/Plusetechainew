@@ -3,6 +3,7 @@ import { buildApp } from './app.js'
 import { openDatabase } from './db.js'
 import { authProviderFromEnv } from './auth/providers.js'
 import { createBrokenChatProvider } from './chat.js'
+import { demoProviderFromEnv } from './demo/providers.js'
 
 const env = process.env
 const port = Number(env.API_PORT) || 3001
@@ -38,6 +39,9 @@ if (env.CHAT_PROVIDER === 'broken') {
   process.exit(1)
 }
 
+// Public demos: Claude (ANTHROPIC_API_KEY, server-side only) or the scripted answers.
+const demoProvider = demoProviderFromEnv(env)
+
 const db = await openDatabase(env)
 const app = buildApp({
   db,
@@ -56,8 +60,13 @@ const app = buildApp({
   ...(chatProvider ? { chatProvider } : {}),
   // Signs phone receptionist events from the voice provider (or the simulator). Unset: voice is off.
   voiceSecret: env.VOICE_WEBHOOK_SECRET || undefined,
+  // Public demos: Claude picks approved sample FAQs when ANTHROPIC_API_KEY is set, otherwise scripted.
+  demoProvider,
+  demoRateLimit: { max: Number(env.DEMO_RATE_LIMIT_MAX) || 20, timeWindow: '1 minute' },
+  demoDailyBudgetUsd: env.DEMO_DAILY_BUDGET_USD ? Number(env.DEMO_DAILY_BUDGET_USD) : 1,
   allowedOrigins: (env.APP_ORIGIN ?? '').split(',').map((s) => s.trim()).filter(Boolean),
 })
+app.log.info(`Demo answers: ${demoProvider.name}`)
 if (authProvider.name === 'dev') app.log.warn('Using the dev sign-in (password "demo"). Never use this outside local development and tests.')
 
 // Alerts are also sent right after each change; this picks up retries and anything missed.

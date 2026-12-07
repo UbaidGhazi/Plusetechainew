@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { SITE } from '../demoData.js'
@@ -100,6 +100,38 @@ describe('website chat demo', () => {
     expect(lead).toHaveTextContent('Sample Visitor · visitor@example.test')
     expect(lead).toHaveTextContent('Is the condo available on Saturday?')
     expect(within(tracker).getByRole('listitem', { name: 'Lead L-1038, Overdue' })).toBeInTheDocument()
+  })
+
+  it('uses the API reply when the server is there, and its session id', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ state: 'ok', reply: SITE.faqs[3].answer, repliesLeft: 9, source: 'model' }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      const user = userEvent.setup()
+      render(<WebsiteDemo replyDelay={0} />)
+      const dialog = await openChat(user)
+      await ask(user, dialog, 'Can I leave my car there?')
+      await waitFor(() => expect(within(dialog).getByRole('log')).toHaveTextContent(SITE.faqs[3].answer))
+      expect(screen.getByText('Answers: AI model picks the approved FAQ')).toBeInTheDocument()
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(url).toBe('/api/demo/chat')
+      expect(JSON.parse(init.body)).toEqual({ mode: 'website', sessionId: expect.stringMatching(/^[0-9a-f-]{36}$/), message: 'Can I leave my car there?' })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('falls back to scripted answers when the API is missing (404)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
+    try {
+      const user = userEvent.setup()
+      render(<WebsiteDemo replyDelay={0} />)
+      const dialog = await openChat(user)
+      await ask(user, dialog, 'Do you handle rentals?')
+      await waitFor(() => expect(within(dialog).getByRole('log')).toHaveTextContent(SITE.faqs[7].answer))
+      expect(screen.getByText('Answers: scripted sample matching')).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('shows messages as plain text', async () => {

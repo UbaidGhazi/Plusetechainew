@@ -5,22 +5,17 @@ import { DemoChatPanel } from '../DemoChatPanel.jsx'
 import { LeadTrackerPanel } from '../LeadTrackerPanel.jsx'
 import { SampleBanner } from '../SampleBanner.jsx'
 import { BANNERS, OVERDUE_EXAMPLE, SITE } from '../demoData.js'
-import { CHAT_COPY, FORM_INTRO, REPLY_LIMIT, scriptedReply } from './chatEngine.js'
+import { CHAT_COPY, FORM_INTRO, REPLY_LIMIT } from './chatEngine.js'
+import { demoReply } from './replySource.js'
 import { DemoContactForm } from './DemoContactForm.jsx'
 
 // /solutions/website-lead-desk/demo: a sample client website with the chat on it (launcher,
 // panel, AI label, typing dots, handoff, contact form), and the lead tracker beside it.
 // Answers come only from the 25 sample FAQs; at most 10 AI replies a session, then the form.
 // "Simulate service failure" shows the fallback form. Escape closes the chat and returns focus
-// to the launcher. Messages are plain text. Nothing is sent anywhere.
-
-const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-
-/** Default reply source: the scripted FAQ answers, after a short typing pause. */
-async function defaultGetReply(message, { delay }) {
-  await wait(delay)
-  return scriptedReply(message)
-}
+// to the launcher. Messages are plain text. Replies come from POST /api/demo/chat when the API is
+// there (Claude picks the approved FAQ), otherwise from the scripted answers. Form details stay
+// in the browser.
 
 const LISTINGS = [
   { title: '2-bed condo', place: 'Maple Street', tint: 'price-peach' },
@@ -28,9 +23,9 @@ const LISTINGS = [
   { title: 'Studio apartment', place: 'City centre', tint: 'price-lilac' },
 ]
 
-const fresh = () => ({ messages: [], replies: 0, form: null, lastAsked: '', reference: null })
+const fresh = () => ({ messages: [], replies: 0, form: null, lastAsked: '', reference: null, sessionId: crypto.randomUUID(), source: null })
 
-export default function WebsiteDemo({ getReply = defaultGetReply, replyDelay = 700 }) {
+export default function WebsiteDemo({ getReply = demoReply, replyDelay = 700 }) {
   const [open, setOpen] = useState(false)
   const [failure, setFailure] = useState(false)
   const [chat, setChat] = useState(fresh)
@@ -86,11 +81,15 @@ export default function WebsiteDemo({ getReply = defaultGetReply, replyDelay = 7
     setTyping(true)
     let reply
     try {
-      reply = await getReply(text, { delay: replyDelay })
+      reply = await getReply(text, { delay: replyDelay, sessionId: chat.sessionId })
     } catch {
       reply = { kind: 'fallback' }
     }
     setTyping(false)
+    if (reply.kind === 'limit') {
+      update((c) => ({ messages: [...c.messages, msg('system', CHAT_COPY.limit)], form: 'limit', replies: REPLY_LIMIT }))
+      return
+    }
     if (reply.kind === 'fallback') {
       update((c) => ({ messages: [...c.messages, msg('system', CHAT_COPY.fallback)], form: 'fallback' }))
       return
@@ -99,6 +98,7 @@ export default function WebsiteDemo({ getReply = defaultGetReply, replyDelay = 7
       replies: c.replies + 1,
       messages: [...c.messages, msg('assistant', reply.text)],
       form: reply.kind === 'handoff' ? 'handoff' : null,
+      source: reply.source ?? c.source,
     }))
   }
 
@@ -159,6 +159,11 @@ export default function WebsiteDemo({ getReply = defaultGetReply, replyDelay = 7
           <p className="font-mono text-sm text-text-2" aria-live="polite">
             AI replies: {chat.replies} of {REPLY_LIMIT}
           </p>
+          {chat.source && (
+            <p className="text-sm text-text-2">
+              Answers: {chat.source === 'model' ? 'AI model picks the approved FAQ' : chat.source === 'rule' ? 'handed to a person by rule' : 'scripted sample matching'}
+            </p>
+          )}
         </div>
         <button type="button" onClick={reset} className={buttonClasses({ variant: 'secondary', className: 'min-h-11' })}>
           Reset demo

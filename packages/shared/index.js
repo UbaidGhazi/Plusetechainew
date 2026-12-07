@@ -12,3 +12,4 @@ export * from './voice.js'
 export * from './whatsapp.js'
 
 export const roleSchema = z.enum(ROLES)
+export * from './demo.js'

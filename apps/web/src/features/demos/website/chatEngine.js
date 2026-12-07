@@ -1,4 +1,4 @@
-import { matchFaq } from '@pulse/shared'
+import { DEMO_REPLY_LIMIT, matchFaq } from '@pulse/shared'
 import { SITE } from '../demoData.js'
 
 // The website chat demo's answers. Scripted: the approved answer for a matching FAQ, otherwise a
@@ -6,7 +6,7 @@ import { SITE } from '../demoData.js'
 // real chat widget (apps/widget/src/ChatPanel.jsx).
 
 /** Most AI replies in one chat session; the next message gets the contact form instead. */
-export const REPLY_LIMIT = 10
+export const REPLY_LIMIT = DEMO_REPLY_LIMIT
 
 export const CHAT_COPY = {
   greeting: `Hi! I'm the AI assistant for ${SITE.name}. I can answer common questions from approved answers. For anything else, I'll pass you to a person.`,
