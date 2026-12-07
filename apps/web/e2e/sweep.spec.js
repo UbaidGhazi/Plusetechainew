@@ -108,6 +108,7 @@ test('visitor pages', async ({ page }) => {
 })
 
 test('solutions pages and demos', async ({ page }) => {
+  test.setTimeout(120_000) // seven pages, each walked by keyboard
   const slugs = ['ai-receptionist', 'website-lead-desk', 'whatsapp-lead-desk']
   for (const path of ['/solutions', ...slugs.map((s) => `/solutions/${s}`), ...slugs.map((s) => `/solutions/${s}/demo`)]) {
     await page.goto(path)

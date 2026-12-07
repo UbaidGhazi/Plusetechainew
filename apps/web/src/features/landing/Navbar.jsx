@@ -9,7 +9,7 @@ import { SOLUTION_COPY } from './content.js'
 // Full paths, so the bar works on /pricing too; on the landing page they just scroll.
 const LINKS = [
   { href: '/pricing', label: 'Pricing' },
-  { href: '/subscriptions#limits', label: 'Usage limits' },
+  { href: '/pricing#limits', label: 'Usage limits' },
   { href: '/subscriptions#how', label: 'How it works' },
 ]
 const DEMO = '/subscriptions#demo'

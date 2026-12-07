@@ -3,11 +3,10 @@ import { Navbar } from '../features/landing/Navbar.jsx'
 import { Hero } from '../features/landing/Hero.jsx'
 import { AgentsSection } from '../features/landing/AgentsSection.jsx'
 import { BusinessesSection } from '../features/landing/BusinessesSection.jsx'
-import { UsageLimits } from '../features/landing/UsageLimits.jsx'
 import { HowItWorks } from '../features/landing/HowItWorks.jsx'
 import { Footer } from '../features/landing/Footer.jsx'
 import { DemoCta } from '../features/landing/DemoCta.jsx'
-import { OffersSection } from '../features/landing/OffersSection.jsx'
+import { WhySection } from '../features/landing/WhySection.jsx'
 
 /** /subscriptions: the public landing page (spec 6, 9). Staging only until Pulse approves launch. */
 export default function Subscriptions() {
@@ -30,9 +29,8 @@ export default function Subscriptions() {
         <div className="hero-cover">
           <AgentsSection />
           <BusinessesSection />
-          <UsageLimits />
+          <WhySection />
           <HowItWorks />
-          <OffersSection />
           <DemoCta />
         </div>
       </main>

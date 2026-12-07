@@ -5,6 +5,7 @@ import { cx } from '../lib/cx.js'
 import { Navbar } from '../features/landing/Navbar.jsx'
 import { Footer } from '../features/landing/Footer.jsx'
 import { Reveal } from '../features/landing/Reveal.jsx'
+import { UsageLimits } from '../features/landing/UsageLimits.jsx'
 import { ALLOWANCE_LABELS, BRAND, COMPARE, LIMITS_INTRO, PRICING, PRICING_CTA, PRICING_INTRO } from '../features/landing/content.js'
 
 // /pricing: eight simple cards, 4 across from 1280 px (in 70% of the screen), 2 on tablets and
@@ -33,6 +34,11 @@ export default function Pricing() {
     return () => {
       document.title = before
     }
+  }, [])
+  // Arriving from another page with a section in the link (/pricing#limits): jump there once rendered.
+  useEffect(() => {
+    const id = window.location.hash.slice(1)
+    if (id) document.getElementById(id)?.scrollIntoView()
   }, [])
 
   return (
@@ -65,12 +71,14 @@ export default function Pricing() {
 
             <p className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-sm text-text-2">
               <span className="max-w-2xl">{LIMITS_INTRO.text}</span>
-              <a href="/subscriptions#limits" className="a-colors font-medium text-blue-ink hover:underline focus-visible:outline-2 focus-visible:outline-blue">
+              <a href="#limits" className="a-colors font-medium text-blue-ink hover:underline focus-visible:outline-2 focus-visible:outline-blue">
                 What happens at the limit →
               </a>
             </p>
           </div>
         </section>
+
+        <UsageLimits />
 
         <section aria-labelledby="pricing-cta-title" className="px-4 pb-16 md:pb-24">
           <div className="price-cta relative mx-auto max-w-6xl overflow-hidden rounded-[24px] border-[0.5px] border-line-3 px-6 py-12 text-center md:px-12 md:py-16">

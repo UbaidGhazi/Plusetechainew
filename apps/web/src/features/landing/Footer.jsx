@@ -4,7 +4,7 @@ import { BRAND, FOOTER } from './content.js'
 // #demo opens the demo request form.
 const LINKS = [
   { href: '/pricing', label: 'Pricing' },
-  { href: '/subscriptions#limits', label: 'Usage limits' },
+  { href: '/pricing#limits', label: 'Usage limits' },
   { href: '/subscriptions#how', label: 'How it works' },
   { href: '/subscriptions#demo', label: 'Request a demo' },
   { href: '/login', label: 'Sign in' },
@@ -16,10 +16,10 @@ export function Footer() {
   return (
     <footer className="cta-dark border-t border-white/10 px-5 pt-16 pb-10 text-white md:px-10 md:pt-24">
       <div className="mx-auto max-w-7xl">
-        <div className="flex flex-col gap-14 xl:flex-row xl:items-end xl:justify-between">
+        <div className="flex flex-col gap-14 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
           <a
             href={DEMO}
-            className="foot-big inline-block text-5xl leading-[1.08] font-extralight uppercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:text-6xl lg:text-7xl"
+            className="foot-big inline-block text-5xl leading-[1.08] font-extralight uppercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:text-6xl xl:text-7xl"
           >
             {FOOTER.big.map((line, i) => (
               <span key={line} className="block">
@@ -32,7 +32,7 @@ export function Footer() {
               </span>
             ))}
           </a>
-          <p aria-hidden="true" className="brand-word brand-word-light text-[19vw] md:text-[14vw] lg:text-[10.5rem]">
+          <p aria-hidden="true" className="brand-word brand-word-light text-[19vw] md:text-[14vw] lg:text-[8.5rem] xl:text-[10.5rem]">
             {BRAND}
           </p>
         </div>

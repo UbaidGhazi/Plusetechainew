@@ -104,6 +104,24 @@ export const BUSINESSES_INTRO = {
   cta: 'Request a demo',
 }
 
+/**
+ * "Why Deskavo", after the dashboard section. Each point is something the product really does
+ * (see docs/handoff): keep it that way if the wording changes.
+ */
+export const WHY_INTRO = {
+  tag: 'Why Deskavo',
+  lead: 'The front desk with',
+  headline: 'Full Context',
+}
+
+export const WHY_POINTS = [
+  { icon: 'shield', lead: 'Your data stays yours.', text: 'Each business’s records are kept apart and checked on every request. No personal data in links or logs.' },
+  { icon: 'check', lead: 'Only answers you approved.', text: 'The assistant replies from your approved FAQs. Prices, advice and anything new go to your team.' },
+  { icon: 'people', lead: 'Your team makes the call.', text: 'Nothing books itself. Staff confirm every appointment, callback and follow-up.' },
+  { icon: 'inbox', lead: 'Every channel, one inbox.', text: 'Calls, website chats and WhatsApp land in one list, each with an owner and a due time.' },
+  { icon: 'meter', lead: 'No surprise bills.', text: 'A clear monthly allowance, an alert at 80%, and nothing charged automatically.' },
+]
+
 /** The /pricing page. Prices, setup and allowances still come from packages/shared/plans.js. */
 export const PRICING_INTRO = {
   tag: 'Pricing',

@@ -40,6 +40,14 @@ describe('pricing page', () => {
     expect(cells('Answers phone calls').filter((c) => c === 'Included')).toHaveLength(2)
   })
 
+  it('has the usage limits table, saying what happens at the limit', () => {
+    render(<Pricing />)
+    const table = screen.getByRole('table', { name: /what happens at the limit/i })
+    expect(within(table).getAllByRole('row')).toHaveLength(9)
+    expect(within(table).getByText('Calls go to voicemail and your callback inbox.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'What happens at the limit →' })).toHaveAttribute('href', '#limits')
+  })
+
   it('has a call to action and the footer, and never shows the private offer or checkout', () => {
     render(<Pricing />)
     expect(screen.getByRole('heading', { name: 'Not sure which plan fits?' })).toBeInTheDocument()

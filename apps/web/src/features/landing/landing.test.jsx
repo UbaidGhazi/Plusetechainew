@@ -61,25 +61,25 @@ describe('landing content', () => {
     expect(screen.queryByText(/Experience AI Voice Technology/i)).toBeNull()
   })
 
-  it('shows the three offers with prices from the plans config', () => {
+  it('explains why Deskavo with five points, right after the dashboard section', () => {
     renderPage()
-    const section = screen.getByRole('region', { name: 'Three ways to start.' })
-    expect(within(section).getByTestId('offer-price-ai-receptionist')).toHaveTextContent('C$79/month + C$149 setup')
-    expect(within(section).getByTestId('offer-price-website-lead-desk')).toHaveTextContent('C$69/month + C$199 setup')
-    expect(within(section).getByTestId('offer-price-whatsapp-lead-desk')).toHaveTextContent('C$39/month + C$500 full setup')
-    expect(within(section).getByText(/200 inbound AI minutes/)).toBeInTheDocument()
-    expect(within(section).getByText('No automatic booking or live transfers in this plan.')).toBeInTheDocument()
-    expect(within(section).getByText('This is not a WhatsApp chatbot.')).toBeInTheDocument()
-    expect(within(section).getByRole('link', { name: 'Try the demo: AI Receptionist' })).toHaveAttribute('href', '/solutions/ai-receptionist/demo')
-    expect(within(section).getByRole('link', { name: 'Learn more about Website Lead Desk' })).toHaveAttribute('href', '/solutions/website-lead-desk')
+    const why = screen.getByRole('region', { name: 'The front desk with Full Context' })
+    expect(within(why).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Your data stays yours.',
+      'Only answers you approved.',
+      'Your team makes the call.',
+      'Every channel, one inbox.',
+      'No surprise bills.',
+    ])
+    const sections = [...document.querySelectorAll('main section[id]')].map((el) => el.id)
+    expect(sections.indexOf('why')).toBe(sections.indexOf('businesses') + 1)
   })
 
-  it('marks both worked examples as sample data', () => {
+  it('leaves the offers and usage limits off the landing page; Usage limits links to pricing', () => {
     renderPage()
-    const section = screen.getByRole('region', { name: 'Three ways to start.' })
-    expect(within(section).getAllByText('Sample data')).toHaveLength(2)
-    expect(within(section).getByText(/Viewing request/)).toBeInTheDocument()
-    expect(within(section).getByText(/Callback request/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Three ways to start.' })).toBeNull()
+    expect(document.getElementById('limits')).toBeNull()
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Usage limits' })).toHaveAttribute('href', '/pricing#limits')
   })
 
   it('lists the three solutions in the navbar menu', async () => {
@@ -102,13 +102,6 @@ describe('landing content', () => {
     expect(text).not.toMatch(/founding/i)
     expect(text).not.toMatch(/checkout|credit card|card number|overage/i)
     expect(document.querySelector('input[autocomplete^="cc-"]')).toBeNull()
-  })
-
-  it('compares usage limits and says what happens at the limit', () => {
-    renderPage()
-    const table = screen.getByRole('table', { name: /what happens at the limit/i })
-    expect(within(table).getAllByRole('row')).toHaveLength(9)
-    expect(within(table).getByText('Calls go to voicemail and your callback inbox.')).toBeInTheDocument()
   })
 
   it('has the three how-it-works steps in order', () => {

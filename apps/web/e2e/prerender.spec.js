@@ -30,6 +30,6 @@ test('writes the landing page as ready-made HTML and leaves the app shell alone'
   await page.setContent(html.replace(/<script[^>]*>[\s\S]*?<\/script>/g, ''))
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Stop losing customers')
   await expect(page.getByRole('link', { name: 'View pricing' })).toHaveAttribute('href', '/pricing')
-  await expect(page.locator('#limits .opacity-0')).toHaveCount(0) // nothing left hidden for a scroll animation
+  await expect(page.locator('#why .opacity-0')).toHaveCount(0) // nothing left hidden for a scroll animation
   await context.close()
 })
