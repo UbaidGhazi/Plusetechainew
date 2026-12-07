@@ -457,10 +457,6 @@
 /* The Deskavo assistant (features/assistant). */
 .assistant-panel { box-shadow: 0 0 0 0.5px rgb(16 17 18 / 0.08), 0 30px 70px -20px rgb(16 17 18 / 0.35); }
 @media (max-width: 639px) { .assistant-panel { box-shadow: none; } }
-.assistant-face-a { background: #ffe3d3; --face-skin: #c98a63; --face-body: #ff8a5c; }
-.assistant-face-b { background: #dce8ff; --face-skin: #8d5b3d; --face-body: #4d86ff; }
-.assistant-face-skin { fill: var(--face-skin); }
-.assistant-face-body { fill: var(--face-body); }
 
 /* How it works (features/landing/HowItWorks.jsx): agent colours, the step bar and the stage. */
 .how-agent { background: var(--how-tint); color: var(--how-ink); }

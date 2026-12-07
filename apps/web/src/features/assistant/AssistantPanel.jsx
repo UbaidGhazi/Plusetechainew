@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import mark from '../../assets/deskavo-mark.png'
+import teamOne from '../../assets/team-1.webp'
+import teamTwo from '../../assets/team-2.webp'
 import { cx } from '../../lib/cx.js'
 import { canListen, listenOnce } from '../demos/receptionist/speech.js'
 import { ASSISTANT_COPY, assistantReply } from './assistantEngine.js'
 
 // The Deskavo assistant's chat panel (loaded on first open). Minimal, like a support messenger:
-// header with the logo and two drawn avatars, the conversation, and a question box with attach,
+// header with the logo and two team photos, the conversation, and a question box with attach,
 // emoji and microphone. Files picked with the clip stay in this browser: they are shown in the chat
 // and never uploaded. Messages are plain text. Escape closes the emoji list first, then the panel.
 
@@ -23,16 +25,9 @@ function Icon({ d, className = 'size-5' }) {
   )
 }
 
-/** A simple drawn person: head and shoulders on a soft colour. Decorative. */
-function Face({ tone }) {
-  return (
-    <span aria-hidden="true" className={cx('assistant-face grid size-9 place-items-center overflow-hidden rounded-pill ring-2 ring-page', tone)}>
-      <svg viewBox="0 0 40 40" className="size-9">
-        <circle cx="20" cy="16" r="7" className="assistant-face-skin" />
-        <path d="M7 40c1-8 6.5-12 13-12s12 4 13 12z" className="assistant-face-body" />
-      </svg>
-    </span>
-  )
+/** A team member's photo in the header. Decorative: the header names Deskavo. */
+function Photo({ src }) {
+  return <img src={src} alt="" aria-hidden="true" width="112" height="112" className="size-9 rounded-pill bg-soft-2 object-cover ring-2 ring-page" />
 }
 
 const iconButton = 'a-colors grid size-11 place-items-center rounded-pill text-text-2 hover:bg-soft hover:text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-40'
@@ -180,8 +175,8 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
           <span className="grid size-9 place-items-center rounded-pill bg-soft-2 ring-2 ring-page">
             <img src={mark} alt="" width="142" height="128" className="h-5 w-auto" />
           </span>
-          <Face tone="assistant-face-a" />
-          <Face tone="assistant-face-b" />
+          <Photo src={teamOne} />
+          <Photo src={teamTwo} />
         </span>
         <div className="ml-1.5 min-w-0 flex-1">
           <h2 id={titleId} className="text-[0.9375rem] leading-tight font-semibold text-text-strong">
