@@ -120,6 +120,20 @@ describe('website chat demo', () => {
     }
   })
 
+  it('an API handoff shows the handoff wording and the contact form', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ state: 'handoff', reply: null, repliesLeft: 9, source: 'rule' }), { status: 200 })))
+    try {
+      const user = userEvent.setup()
+      render(<WebsiteDemo replyDelay={0} />)
+      const dialog = await openChat(user)
+      await ask(user, dialog, 'How much is the 2-bed condo?')
+      expect(await within(dialog).findByRole('form', { name: 'Leave your details' })).toBeInTheDocument()
+      expect(assistantReplies(dialog).at(-1)).toHaveTextContent(CHAT_COPY.handoff)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('falls back to scripted answers when the API is missing (404)', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 404 })))
     try {

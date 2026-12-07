@@ -8,6 +8,6 @@ import { afterEach } from 'vitest'
 configure({ asyncUtilTimeout: 10_000 })
 
 // jsdom has no scrolling; SiteLayout scrolls to the top on each new page.
-window.scrollTo = () => {}
+if (typeof window !== 'undefined') window.scrollTo = () => {}
 
 afterEach(() => cleanup())

@@ -1,4 +1,4 @@
-import { scriptedReply } from './chatEngine.js'
+import { CHAT_COPY, scriptedReply } from './chatEngine.js'
 
 // Where the website and receptionist demos' replies come from: POST /api/demo/chat when the API is
 // there (the server holds the model key and counts replies), otherwise the scripted answers in the
@@ -24,7 +24,7 @@ export async function demoReply(message, { sessionId, delay = 0, request = { mod
     if (!res.ok) throw new Error(`demo chat ${res.status}`)
     const body = await res.json()
     if (body.state === 'ok') result = { kind: 'answer', text: body.reply, source: body.source }
-    else if (body.state === 'handoff') result = { kind: 'handoff', source: body.source }
+    else if (body.state === 'handoff') result = { kind: 'handoff', text: CHAT_COPY.handoff, source: body.source }
     else if (body.state === 'limit') result = { kind: 'limit', source: body.source }
     else throw new Error('unexpected demo chat reply')
   } catch {

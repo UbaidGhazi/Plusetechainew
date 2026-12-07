@@ -107,6 +107,15 @@ test('visitor pages', async ({ page }) => {
   await check(page, 'not found')
 })
 
+test('solutions pages and demos', async ({ page }) => {
+  const slugs = ['ai-receptionist', 'website-lead-desk', 'whatsapp-lead-desk']
+  for (const path of ['/solutions', ...slugs.map((s) => `/solutions/${s}`), ...slugs.map((s) => `/solutions/${s}/demo`)]) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await check(page, path)
+  }
+})
+
 test('staff pages', async ({ page }) => {
   await signIn(page, 'a@harbour.test')
   await page.goto('/app/leads')
