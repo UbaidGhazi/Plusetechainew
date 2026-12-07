@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 // (in-memory database, see playwright.config.js). Runs at desktop and 360 px.
 
 const PRIVATE_OFFER = /C\$50(?![0-9])/
-const isNarrow = (page) => page.viewportSize().width < 768
+const isNarrow = (page) => page.viewportSize().width < 1024
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -61,7 +61,7 @@ test('submits an inquiry and gets the same reference for a duplicate', async ({ 
 })
 
 test('mobile menu opens, closes on Escape and returns focus', async ({ page }) => {
-  test.skip(!isNarrow(page), 'menu button only shows below 768 px')
+  test.skip(!isNarrow(page), 'menu button only shows below 1024 px')
   const button = page.getByRole('button', { name: 'Open menu' })
   await button.click()
   await expect(page.locator('#mobile-menu')).toBeVisible()

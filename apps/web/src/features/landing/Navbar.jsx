@@ -19,7 +19,7 @@ const SOLUTION_LINKS = SOLUTIONS.map((s) => ({
   text: SOLUTION_COPY[s.planCode].menu,
 }))
 const linkClass =
-  'a-colors inline-flex min-h-11 items-center rounded-control px-3 text-[15px] text-text hover:text-text-2 focus-visible:outline-2 focus-visible:outline-blue'
+  'a-colors inline-flex min-h-11 items-center rounded-control px-3 text-[15px] whitespace-nowrap text-text hover:text-text-2 focus-visible:outline-2 focus-visible:outline-blue'
 
 /** Desktop "Solutions" dropdown (Radix menu): the three products and a link to /solutions. */
 function SolutionsMenu() {
@@ -64,7 +64,7 @@ function NavButton({ href, children, className, onClick }) {
       href={href}
       onClick={onClick}
       className={cx(
-        'nav-cta inline-flex min-h-11 items-center gap-2 rounded-pill px-5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
+        'nav-cta inline-flex min-h-11 items-center gap-2 rounded-pill px-5 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
         className,
       )}
     >
@@ -84,7 +84,7 @@ export function Logo({ className, href = '#top' }) {
   )
 }
 
-// Sticky white bar; a shadow fades in once the page scrolls. Below 768 px the links move into a
+// Sticky white bar; a shadow fades in once the page scrolls. Below 1024 px the links move into a
 // menu that slides in (a-menu), closes on Escape or link click, and returns focus to its button.
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false)
@@ -125,7 +125,7 @@ export function Navbar() {
       >
         <div className="flex items-center gap-8">
         <Logo />
-        <ul className="hidden items-center gap-1 md:flex">
+        <ul className="hidden items-center gap-1 lg:flex">
           <li>
             <SolutionsMenu />
           </li>
@@ -138,7 +138,7 @@ export function Navbar() {
           ))}
         </ul>
         </div>
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-3 lg:flex">
           <NavButton href="/login">Sign in</NavButton>
           <NavButton href={DEMO}>Request a demo</NavButton>
         </div>
@@ -148,7 +148,7 @@ export function Navbar() {
           aria-expanded={open}
           aria-controls="mobile-menu"
           onClick={() => setOpen((v) => !v)}
-          className={buttonClasses({ variant: 'secondary', size: 'icon', className: 'md:hidden' })}
+          className={buttonClasses({ variant: 'secondary', size: 'icon', className: 'lg:hidden' })}
         >
           <span className="sr-only">{open ? 'Close menu' : 'Open menu'}</span>
           <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5">
@@ -161,7 +161,7 @@ export function Navbar() {
         </button>
       </nav>
       {open && (
-        <div id="mobile-menu" className="a-menu border-t border-line-1 bg-page px-4 pb-4 md:hidden">
+        <div id="mobile-menu" className="a-menu border-t border-line-1 bg-page px-4 pb-4 lg:hidden">
           <ul className="flex flex-col gap-1 pt-2">
             <li>
               <p id="mobile-solutions" className="px-3 pt-2 pb-1 text-xs font-semibold tracking-wide text-text-2 uppercase">

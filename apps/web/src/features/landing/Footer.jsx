@@ -16,7 +16,7 @@ export function Footer() {
   return (
     <footer className="cta-dark border-t border-white/10 px-5 pt-16 pb-10 text-white md:px-10 md:pt-24">
       <div className="mx-auto max-w-7xl">
-        <div className="flex flex-col gap-14 md:flex-row md:items-end md:justify-between">
+        <div className="flex flex-col gap-14 xl:flex-row xl:items-end xl:justify-between">
           <a
             href={DEMO}
             className="foot-big inline-block text-5xl leading-[1.08] font-extralight uppercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:text-6xl lg:text-7xl"
@@ -32,7 +32,7 @@ export function Footer() {
               </span>
             ))}
           </a>
-          <p aria-hidden="true" className="brand-word brand-word-light text-[19vw] md:text-[8rem] lg:text-[10.5rem]">
+          <p aria-hidden="true" className="brand-word brand-word-light text-[19vw] md:text-[14vw] lg:text-[10.5rem]">
             {BRAND}
           </p>
         </div>
