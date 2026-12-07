@@ -20,7 +20,9 @@ export function LeadTrackerPanel({ title = 'Lead tracker', leads, actions, class
         <p className="mt-4 rounded-[14px] border border-dashed border-line-3 px-4 py-6 text-center text-sm text-text-2">No leads yet.</p>
       ) : (
         <ul className="mt-4 space-y-3">
-          {leads.map((lead) => (
+          {leads.map((lead) => {
+            const extra = actions?.(lead)
+            return (
             <li
               key={lead.id}
               aria-label={`Lead ${lead.id}, ${lead.status}`}
@@ -42,9 +44,10 @@ export function LeadTrackerPanel({ title = 'Lead tracker', leads, actions, class
                 <dt className="text-text-2">Due</dt>
                 <dd className={cx('font-mono', lead.status === 'Overdue' ? 'font-semibold text-danger' : 'text-text')}>{lead.due}</dd>
               </dl>
-              {actions && <div className="mt-3 flex flex-wrap gap-2">{actions(lead)}</div>}
+              {extra && <div className="mt-3 flex flex-wrap gap-2">{extra}</div>}
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
     </section>

@@ -32,6 +32,7 @@ export const routes = [
     children: [
       { path: '/solutions', ...page(() => import('./pages/Solutions.jsx')) },
       { path: '/solutions/:slug', ...page(() => import('./pages/Solution.jsx')) },
+      { path: '/solutions/:slug/demo', ...page(() => import('./pages/SolutionDemo.jsx')) },
     ],
   },
   {

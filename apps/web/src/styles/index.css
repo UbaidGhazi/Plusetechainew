@@ -348,3 +348,15 @@
     color: var(--color-text-strong);
   }
 }
+
+/* WhatsApp demo: a phone-style chat in a WhatsApp-like palette (no logos or marks). */
+.wa-phone {
+  border: 10px solid #1a1a1a;
+  border-radius: 36px;
+  box-shadow: 0 30px 60px -40px rgb(16 17 18 / 0.5);
+}
+.wa-head { background: #0b5c4f; }
+.wa-wall { background: #efeae2; }
+.wa-in { background: #ffffff; color: #1d2327; }
+.wa-out { background: #d9fdd3; color: #1d2327; }
+.wa-auto { background: #fff6d8; color: #3d3110; }

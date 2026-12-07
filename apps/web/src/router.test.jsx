@@ -53,6 +53,16 @@ describe('routes', () => {
     expect(await heading('Page not found')).toBeInTheDocument()
   })
 
+  it('opens the WhatsApp demo page', async () => {
+    renderAt('/solutions/whatsapp-lead-desk/demo')
+    expect(await heading('WhatsApp Lead Desk demo')).toBeInTheDocument()
+  })
+
+  it('shows Not found for a demo of an unknown solution', async () => {
+    renderAt('/solutions/nope/demo')
+    expect(await heading('Page not found')).toBeInTheDocument()
+  })
+
   it('sends signed-out visitors from dashboard routes to /login', async () => {
     const router = renderAt('/app/leads')
     expect(await heading('Sign in')).toBeInTheDocument()
