@@ -6,6 +6,27 @@ import { useTenants } from '../features/admin/api.js'
 import { CreateTenantDialog } from '../features/admin/CreateTenantDialog.jsx'
 import { ChannelStates } from '../features/admin/UsageCards.jsx'
 import { TENANT_STATUS_CLASSES, TENANT_STATUS_LABELS, planName } from '../features/admin/labels.js'
+import { PageHeader } from '../layouts/PageHeader.jsx'
+
+const TILES = [
+  { label: 'Accounts', tint: 'price-peach', count: (list) => list.length },
+  { label: 'Active', tint: 'dash-tile-mint', count: (list) => list.filter((t) => t.status === 'active').length },
+  { label: 'Channels on', tint: 'price-blue', count: (list) => list.reduce((n, t) => n + t.channels.filter((c) => c.state === 'on').length, 0) },
+  { label: '80% or more used', tint: 'price-lilac', count: (list) => list.filter((t) => t.usageWarning).length },
+]
+
+function TenantTiles({ tenants }) {
+  return (
+    <ul aria-label="Tenant summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {TILES.map((t, i) => (
+        <li key={t.label} className={cx('dash-tile a-reveal rounded-[14px] p-4', t.tint)} style={{ '--i': i }}>
+          <p className="text-sm text-text-2">{t.label}</p>
+          <p className="mt-2 font-mono text-3xl font-semibold text-text-strong">{tenants ? t.count(tenants) : '–'}</p>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 // /admin/tenants (spec 12): every customer account with its package, status, channel states and
 // a flag when any business is at 80% or more of an allowance this cycle.
@@ -55,12 +76,16 @@ export default function Tenants() {
 
   return (
     <section aria-labelledby="tenants-title" className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 id="tenants-title" className="font-display text-2xl font-semibold text-text-strong">
-          Tenants
-        </h1>
-        <Button onClick={() => setCreating(true)}>Create tenant</Button>
-      </div>
+      <PageHeader
+        id="tenants-title"
+        title="Tenants"
+        eyebrow="Admin panel"
+        description="Every customer account with its package, status, channels and usage this cycle."
+        tint="price-peach"
+        actions={<Button onClick={() => setCreating(true)}>Create tenant</Button>}
+      />
+
+      <TenantTiles tenants={tenants.data} />
 
       <DataTable
         caption="Tenants"

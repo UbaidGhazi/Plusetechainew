@@ -6,7 +6,7 @@ import { CHANNEL_KIND_LABELS, CHANNEL_STATE_LABELS, STATE_CLASSES } from './labe
 /** Allowance that is not part of the package: say so instead of drawing an empty meter. */
 function NotIncluded({ label, used, unit }) {
   return (
-    <div className="rounded-card border border-line-2 bg-page p-4">
+    <div className="rounded-[12px] border border-line-2 bg-soft p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-sm font-medium text-text">{label}</span>
         <span className="font-mono text-sm text-text-2">
@@ -41,7 +41,7 @@ export function UsageCards({ rows }) {
   return (
     <ul className="grid gap-4 lg:grid-cols-2">
       {rows.map((r) => (
-        <li key={r.businessId} className="a-fade space-y-3 rounded-card border border-line-1 bg-soft p-4">
+        <li key={r.businessId} className="dash-card a-fade space-y-3 rounded-[16px] p-5">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-display text-lg font-semibold text-text-strong">{r.businessName}</h2>
             <p className="text-sm text-text-2">

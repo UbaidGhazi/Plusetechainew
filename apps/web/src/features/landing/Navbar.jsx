@@ -1,19 +1,39 @@
 import { useEffect, useRef, useState } from 'react'
 import { cx } from '../../lib/cx.js'
 import { buttonClasses } from '../../components/ui/buttonStyles.js'
-import { BRAND } from './content.js'
+import { BrandLogo, BRAND_NAME } from '../../components/BrandLogo.jsx'
 
+// Full paths, so the bar works on /pricing too; on the landing page they just scroll.
 const LINKS = [
-  { href: '#packages', label: 'Packages' },
-  { href: '#limits', label: 'Usage limits' },
-  { href: '#how', label: 'How it works' },
+  { href: '/pricing', label: 'Pricing' },
+  { href: '/subscriptions#limits', label: 'Usage limits' },
+  { href: '/subscriptions#how', label: 'How it works' },
 ]
+const DEMO = '/subscriptions#demo'
 
-export function Logo({ className }) {
+/** Navbar button: Sign in and Request a demo look the same (dark pill, arrow that nudges). */
+function NavButton({ href, children, className, onClick }) {
   return (
-    <a href="#top" className={cx('inline-flex min-h-11 items-center gap-2 font-display text-lg font-semibold text-text-strong', className)}>
-      <span aria-hidden="true" className="size-2.5 rounded-pill bg-blue" />
-      {BRAND}
+    <a
+      href={href}
+      onClick={onClick}
+      className={cx(
+        'nav-cta inline-flex min-h-11 items-center gap-2 rounded-pill px-5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
+        className,
+      )}
+    >
+      {children}
+      <svg aria-hidden="true" viewBox="0 0 16 16" className="nav-cta-arrow size-3.5 opacity-80" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" />
+      </svg>
+    </a>
+  )
+}
+
+export function Logo({ className, href = '#top' }) {
+  return (
+    <a href={href} aria-label={BRAND_NAME} className={cx('inline-flex min-h-11 items-center', className)}>
+      <BrandLogo />
     </a>
   )
 }
@@ -47,24 +67,32 @@ export function Navbar() {
   return (
     <header
       className={cx(
-        'sticky top-0 z-30 border-b border-line-1 bg-page transition-shadow duration-200',
-        scrolled && 'shadow-[0_8px_24px_-16px_rgb(16_17_18/0.25)]',
+        'nav-smooth sticky top-0 z-30 border-b-[0.5px]',
+        scrolled
+          ? 'border-line-2 bg-page/70 shadow-[0_8px_24px_-16px_rgb(16_17_18/0.25)] backdrop-blur-xl backdrop-saturate-150'
+          : 'border-transparent bg-page',
       )}
     >
-      <nav aria-label="Main" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2">
+      <nav
+        aria-label="Main"
+        className={cx('nav-smooth mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 md:px-8', scrolled ? 'py-1' : 'py-3')}
+      >
+        <div className="flex items-center gap-8">
         <Logo />
         <ul className="hidden items-center gap-1 md:flex">
           {LINKS.map((l) => (
             <li key={l.href}>
-              <a href={l.href} className="a-colors inline-flex min-h-11 items-center rounded-control px-3 text-sm text-text-2 hover:text-text focus-visible:outline-2 focus-visible:outline-blue">
+              <a href={l.href} className="a-colors inline-flex min-h-11 items-center rounded-control px-3 text-[15px] text-text hover:text-text-2 focus-visible:outline-2 focus-visible:outline-blue">
                 {l.label}
               </a>
             </li>
           ))}
-          <li className="ml-2">
-            <a href="#demo" className={buttonClasses()}>Request a demo</a>
-          </li>
         </ul>
+        </div>
+        <div className="hidden items-center gap-3 md:flex">
+          <NavButton href="/login">Sign in</NavButton>
+          <NavButton href={DEMO}>Request a demo</NavButton>
+        </div>
         <button
           ref={buttonRef}
           type="button"
@@ -94,9 +122,14 @@ export function Navbar() {
               </li>
             ))}
             <li className="pt-2">
-              <a href="#demo" onClick={() => setOpen(false)} className={buttonClasses({ className: 'w-full justify-center' })}>
+              <NavButton href="/login" className="w-full justify-center">
+                Sign in
+              </NavButton>
+            </li>
+            <li>
+              <NavButton href={DEMO} onClick={() => setOpen(false)} className="w-full justify-center">
                 Request a demo
-              </a>
+              </NavButton>
             </li>
           </ul>
         </div>

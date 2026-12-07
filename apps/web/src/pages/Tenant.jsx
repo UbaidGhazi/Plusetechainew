@@ -4,6 +4,7 @@ import { cx } from '../lib/cx.js'
 import { useTenant } from '../features/admin/api.js'
 import { TENANT_STATUS_CLASSES, TENANT_STATUS_LABELS, planName } from '../features/admin/labels.js'
 import { TenantTabs } from '../features/admin/TenantTabs.jsx'
+import { PageHeader } from '../layouts/PageHeader.jsx'
 import { AccountPanel, ChannelsPanel, ProfilePanel, RoutingPanel, UsagePanel } from '../features/admin/TenantPanels.jsx'
 
 // /admin/tenants/:id (spec 12): Profile, Routing, Channels, Usage and Account tabs.
@@ -57,13 +58,12 @@ export default function Tenant() {
   return (
     <section aria-labelledby="tenant-title" className="space-y-6">
       {back}
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 id="tenant-title" className="font-display text-2xl font-semibold text-text-strong">
-          {t.name}
-        </h1>
-        <span className={cx('rounded-pill px-2.5 py-1 text-xs font-medium', TENANT_STATUS_CLASSES[t.status])}>{TENANT_STATUS_LABELS[t.status]}</span>
-        <span className="text-sm text-text-2">{planName(t.planCode)}</span>
-      </div>
+      <PageHeader id="tenant-title" title={t.name} eyebrow="Admin panel · Tenant" tint="price-peach">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className={cx('rounded-pill px-2.5 py-1 text-xs font-medium', TENANT_STATUS_CLASSES[t.status])}>{TENANT_STATUS_LABELS[t.status]}</span>
+          <span className="rounded-pill bg-page/80 px-2.5 py-1 text-xs font-medium text-text">{planName(t.planCode)}</span>
+        </div>
+      </PageHeader>
       <TenantTabs
         tabs={TABS}
         value={tab.key}

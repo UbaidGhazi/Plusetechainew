@@ -14,7 +14,7 @@ import { cx } from '../lib/cx.js'
 
 const COPY = {
   expired: 'Your session ended. Sign in again to continue.',
-  suspended: 'This account is suspended. Contact Pulse support to restore access.',
+  suspended: 'This account is suspended. Contact Deskavo support to restore access.',
   network: 'We could not reach the server. Check your connection and try again.',
   resetSent: 'If an account uses that email, we have sent it a link to reset the password. The link can take a few minutes to arrive.',
 }
@@ -138,12 +138,19 @@ export default function Login() {
         onAnimationEnd={(e) => e.target === cardRef.current && cardRef.current.classList.remove('a-error')}
         className="w-full max-w-sm"
       >
-        <section aria-labelledby="login-title" className="a-dialog rounded-card border border-line-1 bg-page p-6 shadow-sm sm:p-8">
-          <h1 id="login-title" ref={headingRef} tabIndex={-1} className="font-display text-2xl font-semibold text-text-strong outline-none">
+        <section aria-labelledby="login-title" className="login-card a-dialog relative isolate overflow-hidden rounded-[20px] p-6 sm:p-8">
+          <div aria-hidden="true" className="price-wash price-lilac pointer-events-none absolute inset-x-0 top-0 -z-10 h-40" />
+          <span aria-hidden="true" className="price-glass relative mb-5 grid size-11 place-items-center rounded-[12px]">
+            <svg viewBox="0 0 20 20" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="4" y="8.5" width="12" height="8.5" rx="2" />
+              <path d="M7 8.5V6.5a3 3 0 0 1 6 0v2" />
+            </svg>
+          </span>
+          <h1 id="login-title" ref={headingRef} tabIndex={-1} className="relative font-display text-2xl font-semibold text-text-strong outline-none">
             {titles[step]}
           </h1>
-          <div className="mt-2 mb-6 text-sm text-text-2">
-            {step === 'password' && 'Sign in to Pulse BusinessOS to see and follow up your leads.'}
+          <div className="relative mt-2 mb-6 text-sm text-text-2">
+            {step === 'password' && 'Sign in to Deskavo to see and follow up your leads.'}
             {step === 'mfa' && 'Enter the 6-digit code from your authenticator app.'}
             {step === 'reset' && 'Enter your email and we will send you a link to choose a new password.'}
           </div>
@@ -167,6 +174,19 @@ export default function Login() {
               <button type="button" onClick={() => goTo('reset')} className="min-h-11 text-sm font-medium text-blue-ink underline-offset-4 hover:underline">
                 Forgot your password?
               </button>
+              <div className="border-t border-line-1 pt-4">
+                <p className="text-xs text-text-2">One sign-in for everyone. You land on your own dashboard:</p>
+                <ul className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                  <li className="dash-tile price-blue rounded-[10px] px-3 py-2">
+                    <span className="block font-semibold text-text-strong">Business team</span>
+                    <span className="text-text-2">Leads and usage</span>
+                  </li>
+                  <li className="dash-tile price-lilac rounded-[10px] px-3 py-2">
+                    <span className="block font-semibold text-text-strong">Deskavo admin</span>
+                    <span className="text-text-2">Tenants and activity</span>
+                  </li>
+                </ul>
+              </div>
             </form>
           )}
 

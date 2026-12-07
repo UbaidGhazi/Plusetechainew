@@ -91,14 +91,14 @@ describe('/login', () => {
     await user.click(screen.getByRole('button', { name: 'Verify and sign in' }))
     expect(await h1('Tenants')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin/tenants')
-    expect(screen.getByTestId('workspace-name')).toHaveTextContent('Pulse admin')
+    expect(screen.getByTestId('workspace-name')).toHaveTextContent('Deskavo admin')
   })
 
   it('shows suspended accounts the support message', async () => {
     const user = userEvent.setup()
     renderApp('/login')
     await signIn(user, 'leo@maplegrove.test')
-    expect(await screen.findByRole('alert')).toHaveTextContent('This account is suspended. Contact Pulse support')
+    expect(await screen.findByRole('alert')).toHaveTextContent('This account is suspended. Contact Deskavo support')
   })
 
   it('sends a reset link and says the same thing for any email', async () => {

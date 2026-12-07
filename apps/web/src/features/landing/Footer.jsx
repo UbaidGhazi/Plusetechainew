@@ -1,37 +1,68 @@
 import { BRAND, FOOTER } from './content.js'
 
+// Full paths, so the footer works on /pricing too; on the landing page they just scroll, and
+// #demo opens the demo request form.
 const LINKS = [
-  { href: '#packages', label: 'Packages' },
-  { href: '#limits', label: 'Usage limits' },
-  { href: '#how', label: 'How it works' },
-  { href: '#demo', label: 'Request a demo' },
+  { href: '/pricing', label: 'Pricing' },
+  { href: '/subscriptions#limits', label: 'Usage limits' },
+  { href: '/subscriptions#how', label: 'How it works' },
+  { href: '/subscriptions#demo', label: 'Request a demo' },
+  { href: '/login', label: 'Sign in' },
 ]
+const DEMO = '/subscriptions#demo'
 
+/** Dark footer: a large thin call to action, the Deskavo name, then the links in spaced capitals. */
 export function Footer() {
   return (
-    <footer className="bg-dark-1 px-4 py-10 text-white">
-      <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-3">
-        <div>
-          <p className="font-display text-lg font-semibold">{BRAND}</p>
-          <p className="mt-2 text-sm text-muted-2">{FOOTER.contact}</p>
+    <footer className="cta-dark border-t border-white/10 px-5 pt-16 pb-10 text-white md:px-10 md:pt-24">
+      <div className="mx-auto max-w-7xl">
+        <div className="flex flex-col gap-14 md:flex-row md:items-end md:justify-between">
+          <a
+            href={DEMO}
+            className="foot-big inline-block text-5xl leading-[1.08] font-extralight uppercase focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:text-6xl lg:text-7xl"
+          >
+            {FOOTER.big.map((line, i) => (
+              <span key={line} className="block">
+                {line}
+                {i === FOOTER.big.length - 1 && (
+                  <span aria-hidden="true" className="foot-arrow ml-4 inline-block">
+                    →
+                  </span>
+                )}
+              </span>
+            ))}
+          </a>
+          <p aria-hidden="true" className="brand-word brand-word-light text-[19vw] md:text-[8rem] lg:text-[10.5rem]">
+            {BRAND}
+          </p>
         </div>
-        <nav aria-label="Footer">
-          <ul className="space-y-1">
+
+        <nav aria-label="Footer" className="mt-14 border-t border-white/10 pt-6 md:mt-20">
+          <ul className="grid grid-cols-2 gap-x-6 md:flex md:flex-wrap md:justify-between md:gap-x-8">
             {LINKS.map((l) => (
               <li key={l.href}>
-                <a href={l.href} className="a-colors inline-flex min-h-11 items-center text-sm text-white hover:text-muted-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                <a
+                  href={l.href}
+                  className="a-colors inline-flex min-h-11 items-center text-xs tracking-[0.28em] text-white/60 uppercase hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
                   {l.label}
                 </a>
               </li>
             ))}
           </ul>
         </nav>
-        <div id="privacy">
-          <h2 className="font-display text-sm font-semibold text-white">Privacy</h2>
-          <p className="mt-2 text-sm text-muted-2">{FOOTER.privacy}</p>
+
+        <div className="mt-10 grid gap-6 text-sm text-white/60 md:grid-cols-[1fr_1.4fr]">
+          <div>
+            <p>{FOOTER.contact}</p>
+            <p className="mt-2 text-xs">© 2026 {BRAND}. Prices in CAD, before tax.</p>
+          </div>
+          <div id="privacy">
+            <h2 className="text-xs font-medium tracking-[0.28em] text-white uppercase">Privacy</h2>
+            <p className="mt-2">{FOOTER.privacy}</p>
+          </div>
         </div>
       </div>
-      <p className="mx-auto mt-10 max-w-6xl text-xs text-muted-2">© 2026 {BRAND}. Prices in CAD, before tax.</p>
     </footer>
   )
 }

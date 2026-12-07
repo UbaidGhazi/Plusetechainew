@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { setupServer } from 'msw/node'
 import { http, HttpResponse, delay } from 'msw'
-import { PLANS, formatCad } from '@pulse/shared'
 import Subscriptions from '../../pages/Subscriptions.jsx'
 
 const server = setupServer()
@@ -33,6 +32,12 @@ function renderPage() {
   )
 }
 
+/** The form lives in a dialog that the round arrow in the dark call to action opens. */
+async function openForm(user) {
+  await user.click(screen.getByRole('button', { name: 'Open the demo request form' }))
+  return screen.findByRole('dialog', { name: 'Request a demo' })
+}
+
 async function fillValidForm(user) {
   await user.type(await screen.findByLabelText(/^Name/), 'Ada Fern')
   await user.type(screen.getByLabelText('Email'), 'ada@example.test')
@@ -41,15 +46,12 @@ async function fillValidForm(user) {
 }
 
 describe('landing content', () => {
-  it('shows all 8 packages with prices and limits from the plans config', () => {
+  it('sends visitors to the pricing page instead of listing packages', () => {
     renderPage()
-    const cards = within(screen.getByRole('region', { name: 'Packages' })).getAllByRole('listitem')
-    expect(cards).toHaveLength(8)
-    PLANS.forEach((plan, i) => {
-      expect(within(cards[i]).getByRole('heading', { name: plan.name })).toBeInTheDocument()
-      expect(within(cards[i]).getByText(formatCad(plan.monthlyCents))).toBeInTheDocument()
-      expect(within(cards[i]).getByText(plan.limitsText)).toBeInTheDocument()
-    })
+    expect(screen.queryByRole('region', { name: 'Packages' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'See pricing' })).toHaveAttribute('href', '/pricing')
+    expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Pricing' })).toHaveAttribute('href', '/pricing')
+    expect(within(screen.getByRole('navigation', { name: 'Footer' })).getByRole('link', { name: 'Pricing' })).toHaveAttribute('href', '/pricing')
   })
 
   it('never shows the private C$50 offer, checkout or card fields', () => {
@@ -88,10 +90,22 @@ describe('landing content', () => {
 })
 
 describe('inquiry form', () => {
+  it('keeps the form closed until the arrow is pressed, and closes it again', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const dialog = await openForm(user)
+    expect(await within(dialog).findByLabelText(/^Name/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Close the form' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open the demo request form' })).toHaveFocus()
+  })
+
   it('shows the spec 9 messages and sends nothing when invalid', async () => {
     const bodies = inquiryApi(() => HttpResponse.json({}, { status: 500 }))
     const user = userEvent.setup()
     renderPage()
+    await openForm(user)
     await user.click(await screen.findByRole('button', { name: 'Send request' }))
     expect(await screen.findByText('Enter your name.')).toBeInTheDocument()
     expect(screen.getByText('Enter an email or phone number.')).toBeInTheDocument()
@@ -108,6 +122,7 @@ describe('inquiry form', () => {
     })
     const user = userEvent.setup()
     renderPage()
+    await openForm(user)
     await fillValidForm(user)
     await user.click(screen.getByRole('button', { name: 'Send request' }))
     expect(screen.getByRole('button', { name: /Sending/ })).toBeDisabled()
@@ -122,6 +137,7 @@ describe('inquiry form', () => {
     inquiryApi(() => HttpResponse.json({ leadId: crypto.randomUUID(), reference: 'PL-001100' }, { status: 200 }))
     const user = userEvent.setup()
     renderPage()
+    await openForm(user)
     await fillValidForm(user)
     await user.click(screen.getByRole('button', { name: 'Send request' }))
     expect(await screen.findByRole('heading', { name: /we have your request/ })).toBeInTheDocument()
@@ -134,6 +150,7 @@ describe('inquiry form', () => {
     )
     const user = userEvent.setup()
     renderPage()
+    await openForm(user)
     await fillValidForm(user)
     await user.click(screen.getByRole('button', { name: 'Send request' }))
 
@@ -149,6 +166,7 @@ describe('inquiry form', () => {
     const bodies = inquiryApi((body, n) => HttpResponse.json({ leadId: crypto.randomUUID(), reference: `PL-00140${n}` }, { status: 201 }))
     const user = userEvent.setup()
     renderPage()
+    await openForm(user)
     await fillValidForm(user)
     await user.click(screen.getByRole('button', { name: 'Send request' }))
     await user.click(await screen.findByRole('button', { name: 'Send another request' }))
@@ -165,6 +183,7 @@ describe('inquiry form', () => {
     )
     const user = userEvent.setup()
     renderPage()
+    await openForm(user)
     await fillValidForm(user)
     await user.click(screen.getByRole('button', { name: 'Send request' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts')
@@ -176,18 +195,33 @@ describe('inquiry form', () => {
     )
     const user = userEvent.setup()
     renderPage()
+    await openForm(user)
     await fillValidForm(user)
     await user.click(screen.getByRole('button', { name: 'Send request' }))
     expect(await screen.findByText('Enter a valid phone number.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Phone')).toHaveFocus())
   })
 
-  it('preselects a package from its card and moves focus to the form', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await screen.findByLabelText(/^Name/)
-    await user.click(screen.getByRole('button', { name: 'Request a demo of AI Receptionist' }))
-    await waitFor(() => expect(screen.getByLabelText(/^Name/)).toHaveFocus())
-    expect(screen.getByLabelText('Package (optional)')).toHaveValue('ai_receptionist')
+  it('opens the form from a #demo link, preselects the package from /pricing and focuses Name', async () => {
+    window.history.pushState({}, '', '/subscriptions?package=ai_receptionist#demo')
+    try {
+      renderPage()
+      expect(await screen.findByRole('dialog', { name: 'Request a demo' })).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByLabelText(/^Name/)).toHaveFocus())
+      expect(screen.getByLabelText('Package (optional)')).toHaveValue('ai_receptionist')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
+  })
+
+  it('ignores a package code that is not a plan', async () => {
+    window.history.pushState({}, '', '/subscriptions?package=founding_offer')
+    try {
+      renderPage()
+      await openForm(userEvent.setup())
+      expect(await screen.findByLabelText('Package (optional)')).toHaveValue('')
+    } finally {
+      window.history.pushState({}, '', '/')
+    }
   })
 })

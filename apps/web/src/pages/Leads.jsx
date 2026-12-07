@@ -8,16 +8,17 @@ import { cx } from '../lib/cx.js'
 import { leadQueryString, useLeads, useMembers } from '../features/leads/api.js'
 import { LEAD_CHANNEL_LABELS, LEAD_STATUS_LABELS, formatDate } from '../features/leads/labels.js'
 import { NewLeadDialog } from '../features/leads/NewLeadDialog.jsx'
+import { PageHeader } from '../layouts/PageHeader.jsx'
 
 // /app/leads (spec 8, 11): summary tiles, tabs, filters, search, the lead table and pagination.
 // Every filter lives in the URL, so a view can be bookmarked or shared and the top-bar search
 // lands here. The lead detail opens over this page through the nested route (<Outlet />).
 
 const TILES = [
-  { key: 'new', label: 'New' },
-  { key: 'followUpDue', label: 'Follow-up due' },
-  { key: 'overdue', label: 'Overdue' },
-  { key: 'booked', label: 'Booked' },
+  { key: 'new', label: 'New', tint: 'price-blue' },
+  { key: 'followUpDue', label: 'Follow-up due', tint: 'price-lilac' },
+  { key: 'overdue', label: 'Overdue', tint: 'price-peach' },
+  { key: 'booked', label: 'Booked', tint: 'dash-tile-mint' },
 ]
 const TABS = [
   { key: 'all', label: 'All' },
@@ -30,9 +31,9 @@ function SummaryTiles({ counts }) {
   return (
     <ul aria-label="Lead summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {TILES.map((t, i) => (
-        <li key={t.key} className="a-reveal rounded-card border border-line-1 bg-page p-4" style={{ '--i': i }}>
+        <li key={t.key} className={cx('dash-tile a-reveal rounded-[14px] p-4', t.tint)} style={{ '--i': i }}>
           <p className="text-sm text-text-2">{t.label}</p>
-          <p className={cx('mt-1 font-mono text-2xl font-semibold', t.key === 'overdue' && counts?.overdue ? 'text-danger' : 'text-text-strong')}>
+          <p className={cx('mt-2 font-mono text-3xl font-semibold', t.key === 'overdue' && counts?.overdue ? 'text-danger' : 'text-text-strong')}>
             {counts ? counts[t.key] : '–'}
           </p>
         </li>
@@ -217,17 +218,21 @@ export default function Leads() {
 
   return (
     <section aria-labelledby="leads-title" className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 id="leads-title" className="font-display text-2xl font-semibold text-text-strong">
-          Leads
-        </h1>
-        <div className="flex gap-2">
-          <a href={`/api/leads/export${exportQs ? `?${exportQs}` : ''}`} download className={buttonClasses({ variant: 'secondary' })}>
-            Export CSV
-          </a>
-          <Button onClick={() => setCreating(true)}>New lead</Button>
-        </div>
-      </div>
+      <PageHeader
+        id="leads-title"
+        title="Leads"
+        eyebrow="Dashboard"
+        description="Every request from your website, phone line and chat, with who follows up and when."
+        tint="price-blue"
+        actions={
+          <>
+            <a href={`/api/leads/export${exportQs ? `?${exportQs}` : ''}`} download className={buttonClasses({ variant: 'secondary' })}>
+              Export CSV
+            </a>
+            <Button onClick={() => setCreating(true)}>New lead</Button>
+          </>
+        }
+      />
 
       <SummaryTiles counts={leads.data?.counts} />
 

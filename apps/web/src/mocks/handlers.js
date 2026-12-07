@@ -119,7 +119,7 @@ export function createHandlers(store, { defaultEmail = null } = {}) {
       const u = store.userByEmail(data.email)
       // Mock only: any seeded .test user signs in with the password "demo". Same message for every failure.
       if (!u || data.password !== DEV_AUTH.password) return problem(401, { message: 'That email and password do not match. Check them and try again.' })
-      if (u.status !== 'active') return HttpResponse.json({ error: { code: 'account_suspended', message: 'This account is suspended. Contact Pulse support to restore access.' } }, { status: 403 })
+      if (u.status !== 'active') return HttpResponse.json({ error: { code: 'account_suspended', message: 'This account is suspended. Contact Deskavo support to restore access.' } }, { status: 403 })
       if (DEV_AUTH.mfaEmails.includes(u.email)) {
         challengeEmail = u.email
         return HttpResponse.json({ mfaRequired: true })

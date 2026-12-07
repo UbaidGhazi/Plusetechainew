@@ -23,13 +23,15 @@ async function signIn(page, email) {
   await expect(page).not.toHaveURL(/\/login/)
 }
 
-test('Pulse BusinessOS walkthrough', async ({ page }) => {
+test('Deskavo walkthrough', async ({ page }) => {
   // 1. Landing page and inquiry.
   await page.goto('/subscriptions')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await pause(page, 2500)
-  await page.locator('#packages').scrollIntoViewIfNeeded()
+  await page.goto('/pricing')
   await pause(page, 2500)
+  await page.getByRole('link', { name: 'Request a demo of AI Receptionist' }).click()
+  await pause(page, 1500)
   await page.getByLabel(/^Name/).fill('Dana Demo')
   await page.getByLabel('Email').fill('dana.demo@example.test')
   await page.getByLabel(/What do you need/).fill('Please call me about the AI receptionist.')

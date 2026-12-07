@@ -2,19 +2,102 @@
 // Prices and limits do NOT live here: they come from packages/shared/plans.js (one versioned file).
 // Status: draft wording, pending Pulse's approval (plan Section 0).
 
-export const BRAND = 'Pulse Tech AI'
+export const BRAND = 'Deskavo'
 
 export const HERO = {
   eyebrow: 'AI subscriptions for service businesses',
   headline: 'Answer every inquiry. Follow up on every lead.',
   offer: 'Capture website, phone and WhatsApp inquiries in one place, then let your team follow up and confirm.',
   primary: 'Request a demo',
-  secondary: 'See packages',
+  secondary: 'See pricing',
 }
 
-export const PACKAGES_INTRO = {
-  title: 'Packages',
+/** The agents section after the hero: one panel per package, in the plans order. */
+export const AGENTS_INTRO = {
+  tag: 'Agents',
+  headline: 'Eight assistants. One calm front desk.',
+  sub: 'They answer, draft and sort around the clock, and your team makes every final call.',
+}
+
+/** lead + text: at most 3 lines and about 20 words each, as Pulse asked. */
+export const AGENTS = [
+  { code: 'reply_studio', lead: 'Replies in your voice.', text: 'Paste any message and get a ready reply in your brand’s tone. You check it before it goes.' },
+  { code: 'content_studio', lead: 'Posts planned, not rushed.', text: 'Monthly text drafts and short-video scripts written for your business, ready for you to edit.' },
+  { code: 'whatsapp_lead_desk_care', lead: 'Your WhatsApp, kept tidy.', text: 'Saved replies, greetings and away messages stay current, and every chat is labelled as a lead.' },
+  { code: 'review_reply_desk', lead: 'Every review answered.', text: 'Draft replies for new reviews, plus a monthly summary of what customers mention most.' },
+  { code: 'booking_assist', lead: 'Requests in, staff confirm.', text: 'Visitors pick a service and a time they prefer. Your team confirms every booking; nothing books itself.' },
+  { code: 'website_lead_desk', lead: 'Questions answered, leads captured.', text: 'A chat on your site answers from approved FAQs and hands anything else to your team.' },
+  { code: 'ai_receptionist', lead: 'Every call picked up.', text: 'Answers common questions, takes callback details and sends staff a summary of each call.' },
+  { code: 'phone_web_lead_desk', lead: 'Calls and chats, one inbox.', text: 'Phone and website inquiries land in one list, each with an owner and a due time.' },
+]
+
+/** The business dashboard section after the agents. */
+export const BUSINESSES_INTRO = {
+  tag: 'One dashboard',
+  headline: 'Every business, one view.',
+  sub: 'Leads, calls, chats and usage for each business you run, side by side and always current.',
+  cta: 'Request a demo',
+}
+
+/** The /pricing page. Prices, setup and allowances still come from packages/shared/plans.js. */
+export const PRICING_INTRO = {
+  tag: 'Pricing',
+  title: 'Simple monthly plans.',
+  sub: 'Pick what your front desk needs.',
   text: 'Monthly prices in Canadian dollars, before tax.',
+}
+
+/** Per package: group, one-line pitch, a tag (shown on the featured card), three included points. */
+export const PRICING = {
+  reply_studio: { group: 'Messages', pitch: 'Ready replies to any message, in your voice.', tag: ['No setup fee', 'green'], points: ['Paste a message, get a draft', 'Your brand’s tone', 'You approve every reply'] },
+  content_studio: { group: 'Content', pitch: 'Monthly post drafts and short-video scripts.', tag: ['No setup fee', 'green'], points: ['Text drafts for your channels', '30-second video scripts', 'Edit before you publish'] },
+  whatsapp_lead_desk_care: { group: 'Messages', pitch: 'Your WhatsApp replies, kept current.', tag: ['C$0 if ready', 'green'], points: ['Saved replies refreshed', 'Greeting and away messages', 'Chats labelled as leads'] },
+  review_reply_desk: { group: 'Messages', pitch: 'Draft replies for every new review.', tag: ['Monthly summary', 'amber'], points: ['A draft for each review', 'What customers mention most', 'Your team posts every reply'] },
+  booking_assist: { group: 'Bookings', pitch: 'Booking requests in, your staff confirm.', tag: ['Calendar included', 'purple'], points: ['Booking page, 3 service types', 'Requests land in your calendar', 'Nothing books itself'] },
+  website_lead_desk: { group: 'Website', pitch: 'Website chat that answers from your FAQs.', tag: ['Approved answers only', 'blue'], points: ['Answers from approved FAQs', 'Leads with an owner and due time', 'Contact form when unsure'] },
+  ai_receptionist: { group: 'Phone', pitch: 'Picks up calls and takes callback details.', tag: ['Callback summaries', 'purple'], points: ['One phone number', 'A summary of each call', 'Voicemail at the limit'] },
+  phone_web_lead_desk: { group: 'Phone', pitch: 'Phone and website leads in one list.', tag: ['Phone + website', 'dark'], featured: true, points: ['One number and one site', 'Owners and due times', 'Staff confirm every booking'] },
+}
+
+/** Words for the monthly allowances in plans.js: [one, many]. */
+export const ALLOWANCE_LABELS = {
+  replyDrafts: ['reply draft', 'reply drafts'],
+  textDrafts: ['text draft', 'text drafts'],
+  videoScripts: ['short-video script', 'short-video scripts'],
+  savedReplyUpdates: ['saved-reply update', 'saved-reply updates'],
+  greetingRefreshes: ['greeting or away refresh', 'greeting or away refreshes'],
+  locations: ['location', 'locations'],
+  reviewDrafts: ['review draft', 'review drafts'],
+  bookingRequests: ['booking request', 'booking requests'],
+  sites: ['website', 'websites'],
+  faqs: ['FAQ', 'FAQs'],
+  chatSessions: ['chat', 'chats'],
+  numbers: ['phone number', 'phone numbers'],
+  voiceMinutes: ['call minute', 'call minutes'],
+}
+
+/** The comparison table under the pricing cards. Allowance rows come from plans.js. */
+export const COMPARE = {
+  title: 'Compare every plan',
+  text: 'Prices, monthly allowances and what each plan does, side by side.',
+  // What each plan does: which packages include it.
+  features: [
+    ['Drafts replies to messages', ['reply_studio']],
+    ['Post drafts and video scripts', ['content_studio']],
+    ['WhatsApp saved replies and greetings', ['whatsapp_lead_desk_care']],
+    ['Draft replies to reviews', ['review_reply_desk']],
+    ['Booking page and calendar', ['booking_assist']],
+    ['Website chat from approved FAQs', ['website_lead_desk', 'phone_web_lead_desk']],
+    ['Answers phone calls', ['ai_receptionist', 'phone_web_lead_desk']],
+  ],
+  every: 'Your team checks or confirms before anything is final',
+}
+
+export const PRICING_CTA = {
+  title: 'Not sure which plan fits?',
+  text: 'Tell us about your business and we will suggest one.',
+  primary: 'Request a demo',
+  secondary: 'See how it works',
 }
 
 export const LIMITS_INTRO = {
@@ -42,12 +125,12 @@ export const STEPS = [
 
 export const FORM_COPY = {
   title: 'Request a demo',
-  text: 'Tell us about your business and what you need. A member of the Pulse team will contact you.',
-  consent: 'I agree that Pulse Tech AI may contact me about this request.',
+  text: 'Tell us about your business and what you need. A member of the Deskavo team will contact you.',
+  consent: 'I agree that Deskavo may contact me about this request.',
   submit: 'Send request',
   sending: 'Sending…',
   successTitle: 'Thanks, we have your request',
-  successText: 'A member of the Pulse team will contact you. Keep this reference if you need to follow up:',
+  successText: 'A member of the Deskavo team will contact you. Keep this reference if you need to follow up:',
   another: 'Send another request',
   networkError: 'We could not send your request. Your details are still here. Please try again.',
   retry: 'Try again',
@@ -56,5 +139,14 @@ export const FORM_COPY = {
 export const FOOTER = {
   privacy:
     'We use the details you send only to reply to your request. We collect your name, contact details and request, and nothing else.',
-  contact: 'To contact us, use the form above.',
+  contact: 'To contact us, use the demo request form.',
+  big: ['Show me', 'what it', 'can do'],
+}
+
+/** Dark call to action above the footer; the round arrow opens the demo request form. */
+export const DEMO_CTA = {
+  lead: 'See every lead',
+  soft: 'you are missing',
+  text: 'No pitch deck and no pressure. A free 30-minute demo of how Deskavo answers your calls, chats and forms, and keeps every lead followed up.',
+  open: 'Open the demo request form',
 }

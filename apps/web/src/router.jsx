@@ -23,6 +23,8 @@ export const routes = [
     : []),
   // Landing page brings its own navbar and footer (spec 6).
   { path: '/subscriptions', element: <Subscriptions /> },
+  // Pricing: its own page with the landing navbar and footer, loaded on demand.
+  { path: '/pricing', ...page(() => import('./pages/Pricing.jsx')) },
   {
     element: <PublicLayout />,
     children: [

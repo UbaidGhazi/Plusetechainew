@@ -24,12 +24,12 @@ test('writes the landing page as ready-made HTML and leaves the app shell alone'
   // Every other route keeps the empty shell, so app pages never flash landing content.
   expect(await readFile(path.join(copy, 'index.html'), 'utf8')).toContain('<div id="root"></div>')
 
-  // Without JavaScript, the content is already there: the eight package cards included.
+  // Without JavaScript, the content is already there, with the link to the pricing page.
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.setContent(html.replace(/<script[^>]*>[\s\S]*?<\/script>/g, ''))
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Answer every inquiry')
-  await expect(page.locator('#packages li')).toHaveCount(8)
-  await expect(page.locator('#packages li.opacity-0')).toHaveCount(0) // nothing left hidden for a scroll animation
+  await expect(page.getByRole('link', { name: 'See pricing' })).toHaveAttribute('href', '/pricing')
+  await expect(page.locator('#limits .opacity-0')).toHaveCount(0) // nothing left hidden for a scroll animation
   await context.close()
 })

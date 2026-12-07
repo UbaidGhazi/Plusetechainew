@@ -127,7 +127,7 @@ describe('sign-in', () => {
   it('shows suspended accounts a support message, but only after a correct password', async () => {
     const right = await request('POST', '/api/auth/login', { body: { email: 'leo@maplegrove.test', password: DEV_AUTH.password } })
     expect(right.statusCode).toBe(403)
-    expect(right.json().error).toMatchObject({ code: 'account_suspended', message: expect.stringMatching(/Contact Pulse support/) })
+    expect(right.json().error).toMatchObject({ code: 'account_suspended', message: expect.stringMatching(/Contact Deskavo support/) })
     const wrong = await request('POST', '/api/auth/login', { body: { email: 'leo@maplegrove.test', password: 'nope' } })
     expect(wrong.statusCode).toBe(401)
   })

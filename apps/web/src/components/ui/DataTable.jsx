@@ -110,10 +110,10 @@ export function DataTable({
     body = (
       <>
         {/* Table: 768 px and up */}
-        <div className="hidden overflow-x-auto rounded-card border border-line-3 md:block">
+        <div className="dash-card hidden overflow-x-auto rounded-[16px] md:block">
           <table className="w-full border-collapse text-left text-sm">
             <caption className="sr-only">{caption}</caption>
-            <thead className="bg-soft-2 text-text-2">
+            <thead className="bg-soft text-text-2">
               <tr>
                 {columns.map((col) => (
                   <th
@@ -155,7 +155,7 @@ export function DataTable({
         {/* Cards: below 768 px */}
         <ul aria-label={caption} className="space-y-3 md:hidden">
           {pageRows.map((row) => (
-            <li key={getRowKey(row)} className={cx('rounded-card border border-line-2 bg-page p-4', getRowClassName(row))}>
+            <li key={getRowKey(row)} className={cx('rounded-[14px] border-[0.5px] border-line-2 bg-page p-4 shadow-[0_10px_28px_-20px_rgb(60_50_120/0.3)]', getRowClassName(row))}>
               <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-2 text-sm">
                 {columns.map((col) => (
                   <div key={col.key} className="contents">

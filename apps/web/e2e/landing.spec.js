@@ -15,6 +15,12 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: /Answer every inquiry/ })).toBeVisible()
 })
 
+/** The form opens in a dialog from the round arrow in the dark call to action. */
+async function openForm(page) {
+  await page.getByRole('button', { name: 'Open the demo request form' }).click()
+  await page.getByRole('dialog', { name: 'Request a demo' }).getByLabel(/^Name/).waitFor()
+}
+
 async function fillForm(page, name) {
   await page.getByLabel(/^Name/).fill(name)
   await page.getByLabel('Email').fill(`${name.toLowerCase().replace(/\W+/g, '.')}@example.test`)
@@ -29,13 +35,18 @@ test('passes axe and does not scroll sideways', async ({ page }) => {
   }))
   expect(scrollWidth, 'page scrolls sideways').toBeLessThanOrEqual(innerWidth)
 
-  await page.getByLabel(/^Name/).waitFor()
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  const axe = async (label) => {
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), label).toEqual([])
+  }
+  await axe('page')
+  await openForm(page)
+  await axe('demo form dialog')
 })
 
 test('submits an inquiry and gets the same reference for a duplicate', async ({ page }, info) => {
   const name = `Ada ${info.project.name}`
+  await openForm(page)
   await fillForm(page, name)
   await page.getByRole('button', { name: 'Send request' }).click()
   const reference = page.getByTestId('inquiry-reference')

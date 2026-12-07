@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
@@ -16,9 +16,11 @@ const FORM_FIELDS = new Set(Object.keys(EMPTY))
  * Spec 9 inquiry form. States: idle, validating (client), sending (button disabled), success
  * (reference shown), duplicate (same success message), error (input kept, retry offered).
  * One idempotency key per submission: kept across retries, replaced after success.
- * ref.choosePackage(code): used by the package cards to preselect a package and focus the form.
+ * ?package=<code> in the address (from /pricing) preselects that package.
+ * It opens in the demo dialog (DemoCta.jsx), which passes its own title and description
+ * components so the dialog is named by the form's heading; focus starts on the Name field.
  */
-export function InquiryForm({ ref }) {
+export function InquiryForm({ Heading = 'h2', Description = 'p' }) {
   const [idempotencyKey, setIdempotencyKey] = useState(null)
   const successRef = useRef(null)
   const [banner, setBanner] = useState(null) // error message shown above the submit button
@@ -64,17 +66,14 @@ export function InquiryForm({ ref }) {
     setBanner(null)
   }
 
-  // A package card's "Request a demo" picks that package and moves focus to the form.
-  useImperativeHandle(ref, () => ({
-    choosePackage(code) {
-      if (send.isSuccess) startOver()
-      // After a possible re-render back to the form, set the package and focus the first field.
-      setTimeout(() => {
-        setValue('package', code)
-        setFocus('name')
-      })
-    },
-  }))
+  // A plan's "Request a demo" on /pricing links here as /subscriptions?package=<code>#demo:
+  // pick that package. Either way the form opens with focus on the Name field.
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('package')
+    if (PLANS.some((p) => p.code === code)) setValue('package', code)
+    const id = setTimeout(() => setFocus('name'))
+    return () => clearTimeout(id)
+  }, [setValue, setFocus])
 
   useEffect(() => {
     if (send.isSuccess) successRef.current?.focus()
@@ -83,10 +82,9 @@ export function InquiryForm({ ref }) {
   const sending = send.isPending
 
   return (
-    <section id="demo" aria-labelledby="demo-title" className="scroll-mt-16 px-4 py-10 md:py-16">
-      <div className="mx-auto max-w-3xl rounded-card border border-line-2 bg-page p-6 md:p-10">
-        <h2 id="demo-title" className="text-3xl font-semibold tracking-tight">{FORM_COPY.title}</h2>
-        <p className="mt-2 text-text-2">{FORM_COPY.text}</p>
+    <div>
+        <Heading className="pr-12 text-2xl font-semibold tracking-tight text-text-strong md:text-3xl">{FORM_COPY.title}</Heading>
+        <Description className="mt-2 text-sm text-text-2 md:text-base">{FORM_COPY.text}</Description>
 
         {send.isSuccess ? (
           <div className="a-fade mt-8 text-center">
@@ -104,8 +102,8 @@ export function InquiryForm({ ref }) {
             <Button variant="secondary" className="mt-6" onClick={startOver}>{FORM_COPY.another}</Button>
           </div>
         ) : (
-          <form noValidate onSubmit={handleSubmit(onSubmit)} className="mt-8 grid gap-5 md:grid-cols-2" aria-describedby={banner ? 'demo-banner' : undefined}>
-            <Field id="inq-name" label="Name" autoComplete="name" required error={errors.name?.message} shakeKey={submitCount} className="md:col-span-2" {...register('name')} />
+          <form noValidate onSubmit={handleSubmit(onSubmit)} className="mt-6 grid gap-4 sm:grid-cols-2 md:mt-8 md:gap-5" aria-describedby={banner ? 'demo-banner' : undefined}>
+            <Field id="inq-name" label="Name" autoComplete="name" required error={errors.name?.message} shakeKey={submitCount} className="sm:col-span-2" {...register('name')} />
             <Field id="inq-email" label="Email" type="email" autoComplete="email" help="Email or phone is required." error={errors.email?.message} shakeKey={submitCount} {...register('email')} />
             <Field id="inq-phone" label="Phone" type="tel" autoComplete="tel" error={errors.phone?.message} shakeKey={submitCount} {...register('phone')} />
             <Field id="inq-business" label="Business name (optional)" autoComplete="organization" error={errors.businessName?.message} shakeKey={submitCount} {...register('businessName')} />
@@ -113,9 +111,9 @@ export function InquiryForm({ ref }) {
               <option value="">Not sure yet</option>
               {PLANS.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
             </Field>
-            <Field id="inq-request" label="What do you need?" as="textarea" required help="Up to 1,000 characters." error={errors.request?.message} shakeKey={submitCount} className="md:col-span-2" {...register('request')} />
+            <Field id="inq-request" label="What do you need?" as="textarea" required help="Up to 1,000 characters." error={errors.request?.message} shakeKey={submitCount} className="sm:col-span-2" {...register('request')} />
 
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               <label htmlFor="inq-consent" className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm text-text">
                 <input
                   id="inq-consent"
@@ -138,20 +136,19 @@ export function InquiryForm({ ref }) {
               <input id="inq-website" type="text" tabIndex={-1} autoComplete="off" {...register('website')} />
             </div>
 
-            <div className="md:col-span-2">
+            <div className="sm:col-span-2">
               {banner && (
                 <p id="demo-banner" role="alert" className="a-fade mb-4 rounded-control border border-danger/30 bg-danger-bg px-4 py-3 text-sm text-danger">
                   {banner}
                 </p>
               )}
-              <Button type="submit" loading={sending} className={cx('w-full justify-center md:w-auto')}>
+              <Button type="submit" loading={sending} className={cx('w-full justify-center sm:w-auto')}>
                 {sending ? FORM_COPY.sending : banner ? FORM_COPY.retry : FORM_COPY.submit}
               </Button>
               <p role="status" className="sr-only">{sending ? 'Sending your request' : ''}</p>
             </div>
           </form>
         )}
-      </div>
-    </section>
+    </div>
   )
 }

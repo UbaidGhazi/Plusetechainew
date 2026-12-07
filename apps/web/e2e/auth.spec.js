@@ -66,7 +66,7 @@ test('staff sign in, see their shell, and sign out', async ({ page, context }) =
 test('admins enter an MFA code and see the admin pages', async ({ page }) => {
   await signIn(page, 'admin@pulse.test', { mfa: true })
   await expect(page).toHaveURL(/\/admin\/tenants$/)
-  await expect(page.getByTestId('workspace-name')).toHaveText('Pulse admin')
+  await expect(page.getByTestId('workspace-name')).toHaveText('Deskavo admin')
   if (!isNarrow(page)) {
     const nav = page.getByRole('navigation', { name: 'Dashboard' })
     await expect(nav.getByRole('link')).toHaveText(['Leads', 'Usage', 'Tenants', 'Activity'])
@@ -89,7 +89,7 @@ test('staff cannot open admin pages, and the API refuses writes without the CSRF
 
 test('suspended accounts see the support message', async ({ page }) => {
   await signIn(page, 'leo@maplegrove.test')
-  await expect(page.getByRole('alert')).toHaveText(/This account is suspended\. Contact Pulse support/)
+  await expect(page.getByRole('alert')).toHaveText(/This account is suspended\. Contact Deskavo support/)
 })
 
 test('the mobile drawer works by keyboard', async ({ page }) => {

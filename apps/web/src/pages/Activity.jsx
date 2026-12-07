@@ -6,6 +6,7 @@ import { cx } from '../lib/cx.js'
 import { formatDateTime } from '../features/leads/labels.js'
 import { useActivity, useTenants } from '../features/admin/api.js'
 import { LEVEL_CLASSES, LEVEL_LABELS, describeAdminActivity } from '../features/admin/labels.js'
+import { PageHeader } from '../layouts/PageHeader.jsx'
 
 // /admin/activity (spec 12): who did what and when, newest first, 50 a page. Filter by level and
 // tenant; open a row to see its details. Corrections list field names only, never personal data.
@@ -61,9 +62,13 @@ export default function Activity() {
 
   return (
     <section aria-labelledby="activity-title" className="space-y-6">
-      <h1 id="activity-title" className="font-display text-2xl font-semibold text-text-strong">
-        Activity log
-      </h1>
+      <PageHeader
+        id="activity-title"
+        title="Activity log"
+        eyebrow="Admin panel"
+        description="Who did what and when, newest first. Open a row to see its details."
+        tint="price-lilac"
+      />
 
       <div className="flex flex-wrap gap-2">
         <div>
@@ -109,14 +114,14 @@ export default function Activity() {
         />
       ) : (
         <>
-          <Accordion.Root type="multiple" className="divide-y divide-line-1 rounded-card border border-line-1 bg-page">
+          <Accordion.Root type="multiple" className="dash-card divide-y divide-line-1 overflow-hidden rounded-[16px]">
             {data.items.map((entry) => (
               <Accordion.Item key={entry.id} value={String(entry.id)}>
                 <Accordion.Header>
                   <Accordion.Trigger className="group flex min-h-14 w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue">
                     <span className={cx('rounded-pill px-2 py-0.5 text-xs font-medium', LEVEL_CLASSES[entry.level])}>{LEVEL_LABELS[entry.level]}</span>
                     <span className="min-w-0 flex-1 font-medium text-text">{describeAdminActivity(entry)}</span>
-                    <span className="text-sm text-text-2">
+                    <span className="order-last basis-full text-sm text-text-2 sm:order-none sm:basis-auto">
                       {tenantName(entry.tenantId) ? `${tenantName(entry.tenantId)} · ` : ''}
                       {formatDateTime(entry.createdAt)}
                     </span>

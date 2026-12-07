@@ -7,7 +7,7 @@ export const SESSION_COOKIE = 'pulse_session'
 export const CHALLENGE_COOKIE = 'pulse_mfa'
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
-export const SUSPENDED_MESSAGE = 'This account is suspended. Contact Pulse support to restore access.'
+export const SUSPENDED_MESSAGE = 'This account is suspended. Contact Deskavo support to restore access.'
 const CSRF_MESSAGE = 'Your session could not be confirmed. Refresh the page and try again.'
 
 /**

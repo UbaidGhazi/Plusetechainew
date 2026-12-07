@@ -6,28 +6,36 @@ import { useAuth, useSignOut } from '../lib/auth.jsx'
 import { cx } from '../lib/cx.js'
 import { buttonClasses } from '../components/ui/buttonStyles.js'
 import { PageLoading } from '../components/ui/PageLoading.jsx'
+import { BrandLogo, BRAND_NAME } from '../components/BrandLogo.jsx'
 
 // Signed-in shell (spec 8): top bar (business name, search, account menu), sidebar that becomes
 // a drawer below 768 px, and an app footer. Admin links are shown to admins only; the API still
 // refuses admin endpoints to everyone else.
 
+// Each section has its own pastel (index.css accent-*), matching its page header.
+const ICONS = {
+  leads: 'M3 5.5h14M3 10h14M3 14.5h9',
+  usage: 'M4 16V10M8.5 16V5M13 16v-4M17 16V8',
+  tenants: 'M3.5 16.5V6l6.5-3 6.5 3v10.5M7.5 16.5v-4h5v4',
+  activity: 'M2.5 10h3.5l2-5 4 10 2-5h3.5',
+}
 const STAFF_LINKS = [
-  { to: '/app/leads', label: 'Leads' },
-  { to: '/app/usage', label: 'Usage' },
+  { to: '/app/leads', label: 'Leads', icon: ICONS.leads, accent: 'accent-blue' },
+  { to: '/app/usage', label: 'Usage', icon: ICONS.usage, accent: 'accent-cyan' },
 ]
 const ADMIN_LINKS = [
-  { to: '/admin/tenants', label: 'Tenants' },
-  { to: '/admin/activity', label: 'Activity' },
+  { to: '/admin/tenants', label: 'Tenants', icon: ICONS.tenants, accent: 'accent-peach' },
+  { to: '/admin/activity', label: 'Activity', icon: ICONS.activity, accent: 'accent-lilac' },
 ]
 const ITEM_H = 44 // px; keeps the sliding highlight in step with the links
 
 const ENV_LABEL = import.meta.env.VITE_APP_ENV === 'staging' ? 'Staging' : import.meta.env.DEV ? 'Development' : null
 const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL
 
-/** Business name for the top bar: the staff member's business, their company if several, or Pulse admin. */
+/** Business name for the top bar: the staff member's business, their company if several, or Deskavo admin. */
 function workspaceName(me) {
   if (!me) return ''
-  if (me.user.role === 'admin') return 'Pulse admin'
+  if (me.user.role === 'admin') return 'Deskavo admin'
   return me.businesses.length === 1 ? me.businesses[0].name : (me.tenant?.name ?? 'Your businesses')
 }
 
@@ -47,30 +55,62 @@ function NavLinks({ links, onNavigate }) {
       {active >= 0 && (
         <span
           aria-hidden="true"
-          className="absolute inset-x-0 top-0 rounded-control bg-blue-tint transition-[translate] duration-300 ease-[var(--ease-standard)]"
+          className={cx('nav-active absolute inset-x-0 top-0 rounded-[10px] transition-[translate,background-color] duration-300 ease-[var(--ease-standard)]', links[active].accent)}
           style={{ height: ITEM_H, translate: `0 ${active * ITEM_H}px` }}
         />
       )}
       <ul className="relative">
-      {links.map((l) => (
-        <li key={l.to} className="relative">
-          <NavLink
-            to={l.to}
-            onClick={onNavigate}
-            style={{ height: ITEM_H }}
-            className={({ isActive }) =>
-              cx(
-                'a-colors flex items-center rounded-control px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue',
-                isActive ? 'text-blue-ink' : 'text-text-2 hover:bg-soft-2 hover:text-text',
-              )
-            }
-          >
-            {l.label}
-          </NavLink>
-        </li>
-      ))}
+        {links.map((l) => (
+          <li key={l.to} className={cx('relative', l.accent)}>
+            <NavLink
+              to={l.to}
+              onClick={onNavigate}
+              style={{ height: ITEM_H }}
+              className={({ isActive }) =>
+                cx(
+                  'a-colors flex items-center gap-3 rounded-[10px] px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue',
+                  isActive ? 'text-text-strong' : 'text-text-2 hover:bg-page/70 hover:text-text',
+                )
+              }
+            >
+              <span aria-hidden="true" className="grid size-7 place-items-center rounded-[8px] bg-page shadow-[0_1px_2px_rgb(16_17_18/0.08)]">
+                <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="var(--accent)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={l.icon} />
+                </svg>
+              </span>
+              {l.label}
+            </NavLink>
+          </li>
+        ))}
       </ul>
     </div>
+  )
+}
+
+/** Sidebar groups: the team pages for everyone, the admin panel for admins. */
+function NavGroups({ me, onNavigate }) {
+  const admin = me?.user.role === 'admin'
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="mb-2 px-3 text-[11px] font-semibold tracking-wide text-muted uppercase">Dashboard</p>
+        <NavLinks links={STAFF_LINKS} onNavigate={onNavigate} />
+      </div>
+      {admin && (
+        <div>
+          <p className="mb-2 px-3 text-[11px] font-semibold tracking-wide text-muted uppercase">Admin panel</p>
+          <NavLinks links={ADMIN_LINKS} onNavigate={onNavigate} />
+        </div>
+      )}
+    </div>
+  )
+}
+
+function BackToSite() {
+  return (
+    <a href="/subscriptions" className="a-colors flex min-h-11 items-center gap-2 rounded-[10px] px-3 text-sm text-text-2 hover:bg-page/70 hover:text-text focus-visible:outline-2 focus-visible:outline-blue">
+      <span aria-hidden="true">←</span> Back to website
+    </a>
   )
 }
 
@@ -108,7 +148,7 @@ function AccountMenu({ me }) {
       <Menu.Trigger
         className="a-colors flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-text hover:bg-soft-2 focus-visible:outline-2 focus-visible:outline-blue"
       >
-        <span aria-hidden="true" className="grid size-8 place-items-center rounded-pill bg-dark-2 text-xs font-semibold text-white">
+        <span aria-hidden="true" className="price-glass grid size-8 place-items-center rounded-pill text-xs font-semibold">
           {initials(me.user.name)}
         </span>
         {/* The visible name is part of the button's accessible name (WCAG 2.5.3). */}
@@ -138,7 +178,7 @@ function AccountMenu({ me }) {
   )
 }
 
-function MobileNav({ links }) {
+function MobileNav({ me }) {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   return (
@@ -151,7 +191,7 @@ function MobileNav({ links }) {
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="a-fade fixed inset-0 z-40 bg-dark-1/40" />
-        <Dialog.Content className="a-drawer fixed inset-y-0 right-0 z-50 flex w-72 max-w-[85vw] flex-col gap-4 bg-soft p-4 shadow-xl">
+        <Dialog.Content className="dash-sidebar dash-drawer a-drawer fixed inset-y-0 right-0 z-50 flex w-72 max-w-[85vw] flex-col gap-4 p-4 shadow-xl">
           <div className="flex items-center justify-between">
             <Dialog.Title className="font-display text-lg font-semibold text-text-strong">Menu</Dialog.Title>
             <Dialog.Close className={buttonClasses({ variant: 'secondary', size: 'icon' })}>
@@ -164,8 +204,11 @@ function MobileNav({ links }) {
           <Dialog.Description className="sr-only">Dashboard pages and lead search</Dialog.Description>
           <SearchForm id="drawer-search" onSearch={close} />
           <nav aria-label="Dashboard">
-            <NavLinks links={links} onNavigate={close} />
+            <NavGroups me={me} onNavigate={close} />
           </nav>
+          <div className="mt-auto">
+            <BackToSite />
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -174,18 +217,19 @@ function MobileNav({ links }) {
 
 export function DashboardLayout() {
   const { me } = useAuth()
-  const links = me?.user.role === 'admin' ? [...STAFF_LINKS, ...ADMIN_LINKS] : STAFF_LINKS
+  const home = me?.user.role === 'admin' ? ADMIN_LINKS[0].to : STAFF_LINKS[0].to
 
   return (
-    <div className="flex min-h-dvh flex-col bg-page">
+    <div className="dash-shell flex min-h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-control focus:bg-page focus:px-3 focus:py-2">
         Skip to content
       </a>
-      <header className="sticky top-0 z-30 border-b border-line-1 bg-page">
+      <header className="dash-header sticky top-0 z-30 border-b border-line-2">
         <div className="flex h-16 items-center gap-3 px-4 md:px-6">
-          <Link to={links[0].to} className="flex min-h-11 min-w-0 items-center gap-2">
-            <span aria-hidden="true" className="size-2.5 shrink-0 rounded-pill bg-blue" />
-            <span className="truncate font-display text-base font-semibold text-text-strong" data-testid="workspace-name">
+          <Link to={home} className="flex min-h-11 min-w-0 items-center gap-3">
+            <BrandLogo compact className="shrink-0" />
+            <span aria-hidden="true" className="h-6 w-px shrink-0 bg-line-4" />
+            <span className="truncate text-sm font-medium text-text-2" data-testid="workspace-name">
               {workspaceName(me)}
             </span>
           </Link>
@@ -194,23 +238,28 @@ export function DashboardLayout() {
           </div>
           <div className="ml-auto flex items-center gap-1 md:ml-0">
             {me && <AccountMenu me={me} />}
-            <MobileNav links={links} />
+            <MobileNav me={me} />
           </div>
         </div>
       </header>
 
       <div className="flex flex-1">
-        <nav aria-label="Dashboard" className="hidden w-56 shrink-0 border-r border-line-1 bg-soft p-3 md:block">
-          <NavLinks links={links} />
-        </nav>
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 p-4 outline-none md:p-8">
+        <div className="dash-sidebar sticky top-16 hidden h-[calc(100dvh-4rem)] w-60 shrink-0 flex-col p-3 pt-5 md:flex">
+          <nav aria-label="Dashboard">
+            <NavGroups me={me} />
+          </nav>
+          <div className="mt-auto">
+            <BackToSite />
+          </div>
+        </div>
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-7xl min-w-0 flex-1 p-4 outline-none md:p-8">
           <Suspense fallback={<PageLoading />}>
             <Outlet />
           </Suspense>
         </main>
       </div>
 
-      <footer className="border-t border-line-1 bg-page px-4 py-3 text-xs text-text-2 md:px-6">
+      <footer className="border-t border-line-2 bg-page/70 px-4 py-3 text-xs text-text-2 md:px-6">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           {ENV_LABEL && (
             <span className="rounded-pill bg-due-bg px-2 py-0.5 font-medium text-due-ink" data-testid="env-label">
@@ -225,9 +274,9 @@ export function DashboardLayout() {
               Support
             </a>
           ) : (
-            <span>Support: contact your Pulse account manager</span>
+            <span>Support: contact your {BRAND_NAME} account manager</span>
           )}
-          <span className="ml-auto">Pulse Tech AI</span>
+          <span className="ml-auto">{BRAND_NAME}</span>
         </div>
       </footer>
     </div>

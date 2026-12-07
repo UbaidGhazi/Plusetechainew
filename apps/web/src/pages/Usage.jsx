@@ -4,6 +4,7 @@ import { buttonClasses } from '../components/ui/buttonStyles.js'
 import { useAuth } from '../lib/auth.jsx'
 import { usageQueryString, useUsage } from '../features/admin/api.js'
 import { UsageCards } from '../features/admin/UsageCards.jsx'
+import { PageHeader } from '../layouts/PageHeader.jsx'
 
 // /app/usage (spec 11): minutes and chats against the package allowance for one billing cycle.
 // Amber from 80%, red at the limit. Allowances reset each cycle; nothing carries over.
@@ -28,17 +29,18 @@ export default function Usage() {
 
   return (
     <section aria-labelledby="usage-title" className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 id="usage-title" className="font-display text-2xl font-semibold text-text-strong">
-          Usage
-        </h1>
-        <a href={`/api/usage?${usageQueryString(filters, { format: 'csv' })}`} download className={buttonClasses({ variant: 'secondary' })}>
-          Export CSV
-        </a>
-      </div>
-      <p className="max-w-prose text-sm text-text-2">
-        Allowances reset at the start of each billing cycle. Unused minutes and chats do not carry over.
-      </p>
+      <PageHeader
+        id="usage-title"
+        title="Usage"
+        eyebrow="Dashboard"
+        description="Allowances reset at the start of each billing cycle. Unused minutes and chats do not carry over."
+        tint="price-cyan"
+        actions={
+          <a href={`/api/usage?${usageQueryString(filters, { format: 'csv' })}`} download className={buttonClasses({ variant: 'secondary' })}>
+            Export CSV
+          </a>
+        }
+      />
 
       <div className="flex flex-wrap gap-2">
         <div>
