@@ -19,27 +19,31 @@ const renderPanel = (props = {}) => {
 }
 
 describe('Deskavo assistant answers', () => {
-  it('answers from Deskavo’s approved answers through the API (mode site), with the scripted answers as fallback', async () => {
-    const ask = vi.fn(async (message, opts) => ({ ...opts.fallback(message), source: 'scripted' }))
-    const reply = await assistantReply('Which channels do you work with?', { sessionId: 's1', ask })
-    expect(ask).toHaveBeenCalledWith('Which channels do you work with?', expect.objectContaining({ sessionId: 's1', request: { mode: 'site' } }))
-    expect(reply).toEqual({ kind: 'answer', text: SITE_ASSISTANT.faqs[1].answer })
+  it('asks the live assistant API and shows its reply with the button it chose', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ state: 'ok', reply: 'The AI Receptionist is C$79 a month.', action: 'pricing', source: 'model' }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    )
+    const reply = await assistantReply('How much is the receptionist?', { sessionId: '7f0b5c7e-1d2a-4c3b-9e8f-0a1b2c3d4e5f' })
+    expect(fetchSpy).toHaveBeenCalledWith('/api/assistant/chat', expect.objectContaining({ method: 'POST', body: JSON.stringify({ sessionId: '7f0b5c7e-1d2a-4c3b-9e8f-0a1b2c3d4e5f', message: 'How much is the receptionist?' }) }))
+    expect(reply).toEqual({ kind: 'answer', text: 'The AI Receptionist is C$79 a month.', action: { label: 'View pricing', href: '/pricing' } })
   })
 
-  it('points pricing questions to the pricing page without asking the server or quoting a price', async () => {
-    const ask = vi.fn()
-    const reply = await assistantReply('How much does it cost?', { ask })
-    expect(ask).not.toHaveBeenCalled()
-    expect(reply).toEqual({ kind: 'pricing', text: ASSISTANT_COPY.pricing, action: { label: 'View pricing', href: '/pricing' } })
-    expect(reply.text).not.toMatch(/C\$|\d/)
+  it('shows the demo link when the server says the chat reached its limit', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ state: 'limit', reply: null, action: 'demo' }), { status: 200 }))
+    expect(await assistantReply('one more?', { sessionId: 's' })).toEqual({ kind: 'limit', text: ASSISTANT_COPY.limit, action: { label: 'Request a demo', href: '/subscriptions#demo' } })
   })
 
-  it('hands anything else to a person with a demo request link', async () => {
-    const ask = vi.fn(async () => ({ kind: 'handoff', source: 'model' }))
+  it('falls back to Deskavo’s approved answers when the API isn’t there', async () => {
+    const ask = vi.fn(async () => {
+      throw new Error('no api')
+    })
+    expect(await assistantReply('Which channels do you work with?', { ask })).toEqual({ kind: 'answer', text: SITE_ASSISTANT.faqs[1].answer })
+    const pricing = await assistantReply('How much does it cost?', { ask })
+    expect(pricing).toEqual({ kind: 'pricing', text: ASSISTANT_COPY.pricing, action: { label: 'View pricing', href: '/pricing' } })
+    expect(pricing.text).not.toMatch(/C\$|\d/)
     expect(await assistantReply('Can you fix my roof?', { ask })).toEqual({ kind: 'handoff', text: ASSISTANT_COPY.handoff, action: { label: 'Request a demo', href: '/subscriptions#demo' } })
   })
 })
-
 describe('Deskavo assistant chat', () => {
   it('opens from the round button, loads the panel, and Escape closes it with focus back on the button', async () => {
     const user = userEvent.setup()

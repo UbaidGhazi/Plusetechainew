@@ -13,3 +13,4 @@ export * from './whatsapp.js'
 
 export const roleSchema = z.enum(ROLES)
 export * from './demo.js'
+export * from './siteKnowledge.js'

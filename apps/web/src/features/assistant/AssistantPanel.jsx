@@ -223,7 +223,7 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
             </div>
           ) : (
             <div key={m.id} className="max-w-[88%]">
-              <div className="rounded-[20px] bg-soft-2 px-4 py-3 text-[0.9375rem] leading-relaxed text-text-strong">
+              <div className="rounded-[20px] bg-soft-2 px-4 py-3 text-[0.9375rem] leading-relaxed whitespace-pre-line text-text-strong">
                 <p>{m.text}</p>
                 {m.action && (
                   <a href={m.action.href} onClick={onClose} className="a-colors mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-dark-1 px-4 text-sm font-medium text-white hover:bg-dark-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue">

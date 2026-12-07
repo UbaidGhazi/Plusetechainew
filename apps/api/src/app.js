@@ -11,6 +11,8 @@ import widgetRoutes from './routes/widget.js'
 import voiceRoutes from './routes/voice.js'
 import demoRoutes from './routes/demo.js'
 import { createScriptedDemoProvider } from './demo/providers.js'
+import assistantRoutes from './routes/assistant.js'
+import { createScriptedAssistant } from './assistant/providers.js'
 import { createFaqChatProvider } from './chat.js'
 import { createNotifier, createDevSender } from './notifications.js'
 import { registerAuth } from './auth/plugin.js'
@@ -40,6 +42,9 @@ import { createDevAuthProvider } from './auth/providers.js'
  *   demoProvider       picks approved FAQs for the public demos (demo/providers.js); scripted by default
  *   demoRateLimit      { max, timeWindow } per IP for POST /api/demo/chat
  *   demoDailyBudgetUsd model spend per day for the demos; past it, scripted answers
+ *   assistantProvider  writes the live Deskavo assistant's replies (assistant/providers.js); scripted by default
+ *   assistantRateLimit { max, timeWindow } per IP for POST /api/assistant/chat
+ *   assistantDailyMax  model replies per day for the assistant; past it, scripted answers
  */
 export function buildApp({
   db,
@@ -63,6 +68,9 @@ export function buildApp({
   demoProvider = createScriptedDemoProvider(),
   demoRateLimit = { max: 20, timeWindow: '1 minute' },
   demoDailyBudgetUsd = 1,
+  assistantProvider = createScriptedAssistant(),
+  assistantRateLimit = { max: 20, timeWindow: '1 minute' },
+  assistantDailyMax = 500,
 } = {}) {
   const app = Fastify({
     trustProxy,
@@ -95,6 +103,7 @@ export function buildApp({
     await scope.register(widgetRoutes, { provider: chatProvider, rateLimit: chatRateLimit, now, ...(widgetDir ? { widgetDir } : {}) })
     await scope.register(voiceRoutes, { secret: voiceSecret, aiProvider: voiceAiProvider, notifier: app.notifier, rateLimit: voiceRateLimit, now })
     await scope.register(demoRoutes, { provider: demoProvider, rateLimit: demoRateLimit, dailyBudgetUsd: demoDailyBudgetUsd, ...(now ? { now } : {}) })
+    await scope.register(assistantRoutes, { provider: assistantProvider, rateLimit: assistantRateLimit, dailyMaxReplies: assistantDailyMax, ...(now ? { now } : {}) })
   })
 
   return app

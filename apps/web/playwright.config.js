@@ -23,7 +23,7 @@ const otherBrowsers = { firefox: installed(firefox), webkit: installed(webkit) }
 if (!otherBrowsers.firefox || !otherBrowsers.webkit) {
   console.warn(`Skipping ${['firefox', 'webkit'].filter((b) => !otherBrowsers[b]).join(' and ')}: not installed (npx playwright install firefox webkit).`)
 }
-const apiEnv = { DB_MEMORY: 'true', INQUIRY_RATE_LIMIT_MAX: '100', AUTH_RATE_LIMIT_MAX: '1000', CHAT_RATE_LIMIT_MAX: '1000', DEMO_RATE_LIMIT_MAX: '1000', ANTHROPIC_API_KEY: '' }
+const apiEnv = { DB_MEMORY: 'true', INQUIRY_RATE_LIMIT_MAX: '100', AUTH_RATE_LIMIT_MAX: '1000', CHAT_RATE_LIMIT_MAX: '1000', DEMO_RATE_LIMIT_MAX: '1000', ASSISTANT_RATE_LIMIT_MAX: '1000', ANTHROPIC_API_KEY: '', GEMINI_API_KEY: '' }
 
 export default defineConfig({
   testDir: './e2e',

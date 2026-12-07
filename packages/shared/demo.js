@@ -47,6 +47,9 @@ export const demoChatRequestSchema = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('site'), ...demoMessage }),
 ])
 
+/** One message to POST /api/assistant/chat, the live Deskavo assistant on Deskavo's own pages. */
+export const siteAssistantRequestSchema = z.object(demoMessage)
+
 /** The website chat demo: a sample client site with 25 approved FAQs. */
 export const DEMO_SITE = Object.freeze({
   name: 'Sample Realty',

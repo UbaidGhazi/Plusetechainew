@@ -4,6 +4,7 @@ import { openDatabase } from './db.js'
 import { authProviderFromEnv } from './auth/providers.js'
 import { createBrokenChatProvider } from './chat.js'
 import { demoProviderFromEnv } from './demo/providers.js'
+import { assistantProviderFromEnv } from './assistant/providers.js'
 
 const env = process.env
 const port = Number(env.API_PORT) || 3001
@@ -41,6 +42,8 @@ if (env.CHAT_PROVIDER === 'broken') {
 
 // Public demos: Claude (ANTHROPIC_API_KEY, server-side only) or the scripted answers.
 const demoProvider = demoProviderFromEnv(env)
+// The live Deskavo assistant on Deskavo's own pages: Gemini (GEMINI_API_KEY, server-side only) or scripted.
+const assistantProvider = assistantProviderFromEnv(env)
 
 const db = await openDatabase(env)
 const app = buildApp({
@@ -64,9 +67,13 @@ const app = buildApp({
   demoProvider,
   demoRateLimit: { max: Number(env.DEMO_RATE_LIMIT_MAX) || 20, timeWindow: '1 minute' },
   demoDailyBudgetUsd: env.DEMO_DAILY_BUDGET_USD ? Number(env.DEMO_DAILY_BUDGET_USD) : 1,
+  assistantProvider,
+  assistantRateLimit: { max: Number(env.ASSISTANT_RATE_LIMIT_MAX) || 20, timeWindow: '1 minute' },
+  assistantDailyMax: env.ASSISTANT_DAILY_MAX_REPLIES ? Number(env.ASSISTANT_DAILY_MAX_REPLIES) : 500,
   allowedOrigins: (env.APP_ORIGIN ?? '').split(',').map((s) => s.trim()).filter(Boolean),
 })
 app.log.info(`Demo answers: ${demoProvider.name}`)
+app.log.info(`Deskavo assistant: ${assistantProvider.name}`)
 if (authProvider.name === 'dev') app.log.warn('Using the dev sign-in (password "demo"). Never use this outside local development and tests.')
 
 // Alerts are also sent right after each change; this picks up retries and anything missed.
