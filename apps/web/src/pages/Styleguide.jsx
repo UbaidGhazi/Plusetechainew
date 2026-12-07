@@ -12,6 +12,12 @@ import {
   UsageMeter,
   useToast,
 } from '../components/ui/index.js'
+import { SampleBanner } from '../features/demos/SampleBanner.jsx'
+import { DemoChatPanel } from '../features/demos/DemoChatPanel.jsx'
+import { InboxPanel } from '../features/demos/InboxPanel.jsx'
+import { LeadTrackerPanel } from '../features/demos/LeadTrackerPanel.jsx'
+import { DemoUsageMeter } from '../features/demos/DemoUsageMeter.jsx'
+import { BANNERS, BUSINESSES, DEMO_ALLOWANCE, OVERDUE_EXAMPLE, SITE } from '../features/demos/demoData.js'
 
 // Dev-only page (registered only when import.meta.env.DEV). Shows every component in every state.
 
@@ -207,7 +213,52 @@ export default function Styleguide() {
           <Skeleton className="h-4 w-5/6" />
         </div>
       </Section>
+
+      <Section title="Demo parts">
+        <DemoParts />
+      </Section>
     </main>
+  )
+}
+
+const DEMO_MESSAGES = [
+  { id: 1, from: 'assistant', text: 'Hi! I’m the AI assistant for Sample Realty. I answer from approved answers only.' },
+  { id: 2, from: 'visitor', text: 'What are your office hours?' },
+  { id: 3, from: 'assistant', text: 'The office is open Monday to Friday, 9 am to 5 pm.' },
+  { id: 4, from: 'system', text: 'A person will follow up on anything else.' },
+]
+
+/** The shared demo pieces (features/demos), each in its filled and empty state. */
+function DemoParts() {
+  const [messages, setMessages] = useState(DEMO_MESSAGES)
+  const lead = { id: 'L-1042', channel: 'Website chat', contact: 'Sample buyer · buyer@example.test', request: 'Viewing: 2-bed on Maple Street', status: 'New', next: 'Agent confirms a time', due: 'Today, 5:00 p.m.' }
+  return (
+    <div className="space-y-4">
+      <SampleBanner>{BANNERS.call}</SampleBanner>
+      <div className="grid gap-4 md:grid-cols-2">
+        <DemoChatPanel
+          title={SITE.name}
+          messages={messages}
+          typing
+          onSend={(text) => setMessages((m) => [...m, { id: m.length + 1, from: 'visitor', text }])}
+          className="h-96"
+        />
+        <DemoChatPanel title="Read-only window" badge={null} messages={[]} className="h-96" />
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <InboxPanel businessName={BUSINESSES[0].name} items={[{ id: 1, name: 'Sample caller', number: '+1 555 0100', reason: 'Wants a viewing on Saturday', receivedAt: 'Today, 7:42 p.m.', status: 'New' }]} />
+        <InboxPanel businessName={BUSINESSES[1].name} items={[]} />
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <LeadTrackerPanel leads={[lead, OVERDUE_EXAMPLE]} actions={() => <Button variant="secondary">Book</Button>} />
+        <LeadTrackerPanel title="Empty tracker" leads={[]} />
+      </div>
+      <div className="grid gap-4 md:grid-cols-3">
+        <DemoUsageMeter used={DEMO_ALLOWANCE.startUsed} businessName="Sample Realty" />
+        <DemoUsageMeter used={84} />
+        <DemoUsageMeter used={100} />
+      </div>
+    </div>
   )
 }
 
