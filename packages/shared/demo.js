@@ -7,12 +7,6 @@ export const DEMO_REPLY_LIMIT = 10
 /** Longest visitor message the demo accepts. */
 export const DEMO_MESSAGE_MAX = 500
 
-export const demoChatRequestSchema = z.object({
-  mode: z.enum(['website']),
-  sessionId: z.uuid(),
-  message: z.string().trim().min(1).max(DEMO_MESSAGE_MAX),
-})
-
 /** The two businesses in the receptionist demo. Each answers only from its own FAQs. */
 export const DEMO_BUSINESSES = Object.freeze([
   {
@@ -44,6 +38,13 @@ export const DEMO_BUSINESSES = Object.freeze([
 ])
 
 export const demoBusinessById = (id) => DEMO_BUSINESSES.find((b) => b.id === id) ?? null
+
+const demoMessage = { sessionId: z.uuid(), message: z.string().trim().min(1).max(DEMO_MESSAGE_MAX) }
+/** One message to POST /api/demo/chat: the website chat, or a call to one receptionist business. */
+export const demoChatRequestSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('website'), ...demoMessage }),
+  z.object({ mode: z.literal('receptionist'), businessId: z.enum(DEMO_BUSINESSES.map((b) => b.id)), ...demoMessage }),
+])
 
 /** The website chat demo: a sample client site with 25 approved FAQs. */
 export const DEMO_SITE = Object.freeze({

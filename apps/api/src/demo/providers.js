@@ -25,7 +25,7 @@ export function createScriptedDemoProvider() {
   }
 }
 
-const SYSTEM = `You route website chat questions for a sample business to its approved FAQ answers.
+const SYSTEM = `You route questions from a sample business's website chat visitors and phone callers to its approved FAQ answers.
 You never write an answer yourself. You only choose which approved FAQ, if any, answers the visitor's latest message.
 
 Rules:

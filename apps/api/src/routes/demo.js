@@ -1,10 +1,11 @@
-import { DEMO_REPLY_LIMIT, DEMO_SITE, NEVER_ANSWER, demoChatRequestSchema, fieldErrors } from '@pulse/shared'
+import { DEMO_REPLY_LIMIT, DEMO_SITE, NEVER_ANSWER, demoBusinessById, demoChatRequestSchema, fieldErrors } from '@pulse/shared'
 import { sendError } from '../errors.js'
 import { createScriptedDemoProvider } from '../demo/providers.js'
 
-// POST /api/demo/chat: answers for the public website chat demo (sample data only).
+// POST /api/demo/chat: answers for the public website chat and receptionist demos (sample data).
 //
-// - Answers come only from the 25 sample FAQs; the provider picks one, the reply is its approved
+// - Answers come only from the approved sample FAQs: the website's 25, or the chosen receptionist
+//   business's own (mode 'receptionist' + businessId). The provider picks one, the reply is its approved
 //   text word for word. Prices, availability, advice and anything else hand off to a person.
 // - At most 10 replies per demo session, counted here, not in the browser.
 // - Rate limited per IP; message length capped by the schema; tokens capped by the provider.
@@ -49,8 +50,8 @@ export default async function demoRoutes(app, { provider, rateLimit, dailyBudget
   app.post('/api/demo/chat', { config: { access: 'visitor', rateLimit } }, async (request, reply) => {
     const parsed = demoChatRequestSchema.safeParse(request.body)
     if (!parsed.success) return sendError(reply, 422, { fieldErrors: fieldErrors(parsed.error) })
-    const { sessionId, message } = parsed.data
-    const faqs = DEMO_SITE.faqs
+    const { mode, sessionId, message } = parsed.data
+    const faqs = mode === 'receptionist' ? demoBusinessById(parsed.data.businessId).faqs : DEMO_SITE.faqs
 
     const session = sessionFor(sessionId)
     if (session.replies >= DEMO_REPLY_LIMIT) return { state: 'limit', reply: null, repliesLeft: 0, source: 'server' }

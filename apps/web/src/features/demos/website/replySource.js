@@ -1,13 +1,17 @@
 import { scriptedReply } from './chatEngine.js'
 
-// Where the website demo's replies come from: POST /api/demo/chat when the API is there (the
-// server holds the model key and counts replies), otherwise the scripted answers in the browser.
-// The live website has no API yet, so it always uses the scripted answers.
+// Where the website and receptionist demos' replies come from: POST /api/demo/chat when the API is
+// there (the server holds the model key and counts replies), otherwise the scripted answers in the
+// browser. The live website has no API yet, so it always uses the scripted answers.
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** { kind: 'answer' | 'handoff' | 'limit', text, source: 'model' | 'scripted' | 'rule' | 'server' } */
-export async function demoReply(message, { sessionId, delay = 0 } = {}) {
+/**
+ * { kind: 'answer' | 'handoff' | 'limit', text, source: 'model' | 'scripted' | 'rule' | 'server' }
+ * @param request   extra body fields, e.g. { mode: 'receptionist', businessId }
+ * @param fallback  (message) => { kind, text } when the API is not there
+ */
+export async function demoReply(message, { sessionId, delay = 0, request = { mode: 'website' }, fallback = scriptedReply } = {}) {
   const started = Date.now()
   let result
   try {
@@ -15,7 +19,7 @@ export async function demoReply(message, { sessionId, delay = 0 } = {}) {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'website', sessionId, message }),
+      body: JSON.stringify({ ...request, sessionId, message }),
     })
     if (!res.ok) throw new Error(`demo chat ${res.status}`)
     const body = await res.json()
@@ -24,7 +28,7 @@ export async function demoReply(message, { sessionId, delay = 0 } = {}) {
     else if (body.state === 'limit') result = { kind: 'limit', source: body.source }
     else throw new Error('unexpected demo chat reply')
   } catch {
-    result = { ...scriptedReply(message), source: 'scripted' }
+    result = { ...fallback(message), source: 'scripted' }
   }
   // Keep the typing dots up for a moment, so a fast answer doesn't flash.
   const left = delay - (Date.now() - started)

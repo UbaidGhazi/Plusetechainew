@@ -7,9 +7,14 @@ import { useTitle } from '../lib/useTitle.js'
 import NotFound from './NotFound.jsx'
 
 // /solutions/:slug/demo: the free demo for one product, each loaded only when opened.
-// Demos not built yet show Not found.
+// Unknown products show Not found.
 
 const DEMOS = {
+  'ai-receptionist': {
+    Component: lazy(() => import('../features/demos/receptionist/ReceptionistDemo.jsx')),
+    title: 'AI Receptionist demo',
+    intro: 'Call a sample line shared by two businesses. Pick one on the keypad, ask a question, then leave a callback request and watch it reach that business’s inbox only.',
+  },
   'website-lead-desk': {
     Component: lazy(() => import('../features/demos/website/WebsiteDemo.jsx')),
     title: 'Website Lead Desk demo',

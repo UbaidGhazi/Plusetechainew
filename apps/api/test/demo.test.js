@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { DEMO_REPLY_LIMIT, DEMO_SITE } from '@pulse/shared'
+import { DEMO_REPLY_LIMIT, DEMO_SITE, demoBusinessById } from '@pulse/shared'
 import { buildApp } from '../src/app.js'
 import { createAnthropicDemoProvider, createScriptedDemoProvider, demoProviderFromEnv } from '../src/demo/providers.js'
 
-// POST /api/demo/chat: public website chat demo. No database needed.
+// POST /api/demo/chat: public website chat and receptionist demos. No database needed.
 
 let app
 afterEach(async () => {
@@ -123,6 +123,30 @@ describe('POST /api/demo/chat (model provider)', () => {
     expect(provider.pickFaq).toHaveBeenCalledTimes(2)
     t += 24 * 60 * 60_000
     expect((await ask('What are your office hours?')).json().source).toBe('model')
+  })
+})
+
+describe('POST /api/demo/chat (receptionist)', () => {
+  const call = (businessId, message) => ask(message, sessionId(), { mode: 'receptionist', businessId })
+
+  it("answers only from the chosen business's FAQs", async () => {
+    await start()
+    const auto = demoBusinessById('auto')
+    expect((await call('auto', 'Can I drop off my car after hours?')).json()).toMatchObject({ state: 'ok', reply: auto.faqs[4].answer })
+    // The auto shop's question to the realty office, and the website's FAQ, both hand off.
+    expect((await call('realty', 'Do you service electric or hybrid cars?')).json()).toMatchObject({ state: 'handoff', reply: null })
+    expect((await call('realty', 'Do you offer virtual tours?')).json()).toMatchObject({ state: 'handoff', reply: null })
+    expect((await call('auto', 'How much are new brakes?')).json()).toMatchObject({ state: 'handoff', source: 'rule' })
+  })
+
+  it("gives the model that business's FAQs, and rejects an unknown business", async () => {
+    const model = fakeModel(0)
+    await start({ demoProvider: model })
+    const body = (await call('realty', 'When are you open?')).json()
+    expect(body).toMatchObject({ state: 'ok', reply: demoBusinessById('realty').faqs[0].answer, source: 'model' })
+    expect(model.pickFaq.mock.calls[0][0].faqs).toBe(demoBusinessById('realty').faqs)
+    expect((await call('bank', 'hi')).statusCode).toBe(422)
+    expect((await ask('hi', sessionId(), { mode: 'receptionist' })).statusCode).toBe(422)
   })
 })
 
