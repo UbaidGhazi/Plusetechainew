@@ -10,6 +10,11 @@ import NotFound from './NotFound.jsx'
 // Demos not built yet show Not found.
 
 const DEMOS = {
+  'website-lead-desk': {
+    Component: lazy(() => import('../features/demos/website/WebsiteDemo.jsx')),
+    title: 'Website Lead Desk demo',
+    intro: 'Ask the chat on this sample website a question. It answers only from 25 approved FAQs and hands anything else to a person.',
+  },
   'whatsapp-lead-desk': {
     Component: lazy(() => import('../features/demos/whatsapp/WhatsAppDemo.jsx')),
     title: 'WhatsApp Lead Desk demo',

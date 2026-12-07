@@ -53,9 +53,12 @@ describe('routes', () => {
     expect(await heading('Page not found')).toBeInTheDocument()
   })
 
-  it('opens the WhatsApp demo page', async () => {
-    renderAt('/solutions/whatsapp-lead-desk/demo')
-    expect(await heading('WhatsApp Lead Desk demo')).toBeInTheDocument()
+  it.each([
+    ['/solutions/whatsapp-lead-desk/demo', 'WhatsApp Lead Desk demo'],
+    ['/solutions/website-lead-desk/demo', 'Website Lead Desk demo'],
+  ])('opens the demo page %s', async (path, title) => {
+    renderAt(path)
+    expect(await heading(title)).toBeInTheDocument()
   })
 
   it('shows Not found for a demo of an unknown solution', async () => {
