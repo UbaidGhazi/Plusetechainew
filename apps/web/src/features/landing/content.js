@@ -228,11 +228,25 @@ export const AT_LIMIT = {
   phone_web_lead_desk: 'Calls go to voicemail; website visitors see a contact form.',
 }
 
-export const STEPS = [
-  { title: 'Setup', text: 'We set up your channels, approved answers and routing with you.' },
-  { title: 'AI assists', text: 'The assistant answers common questions and records each inquiry as a lead.' },
-  { title: 'Your staff confirm', text: 'Your team follows up, books and confirms. Nothing is booked automatically.' },
-]
+/**
+ * "How it works": one request moving through the agents, step by step. `agents` are plan codes
+ * (names come from plans.js). Keep it true to the product: the AI answers only from approved
+ * answers, and staff approve every booking and send every message.
+ */
+export const HOW = {
+  tag: 'How it works',
+  headline: 'Agents that work as one team.',
+  sub: 'Follow one request from the first message to the follow-up. Your team approves what matters.',
+  pause: 'Pause the walkthrough',
+  play: 'Play the walkthrough',
+  steps: [
+    { key: 'in', title: 'A request comes in', text: 'A customer calls, chats on your website or messages you on WhatsApp, even at 9:40 p.m.', agents: ['ai_receptionist', 'website_lead_desk', 'whatsapp_lead_desk_care'] },
+    { key: 'answer', title: 'AI answers and records it', text: 'The assistant answers common questions from your approved answers, and records the request as a lead.', agents: ['ai_receptionist', 'website_lead_desk'] },
+    { key: 'route', title: 'Routed to your team', text: 'The lead lands in one inbox with an owner and a due time, so nothing slips.', agents: ['phone_web_lead_desk'] },
+    { key: 'approve', title: 'Your staff approve', text: 'The customer asks for a time. Your staff check it and approve it. Nothing books itself.', agents: ['booking_assist'] },
+    { key: 'schedule', title: 'Scheduled and followed up', text: 'The visit goes in your calendar. A confirmation and, later, a review reply are drafted for your team to send.', agents: ['booking_assist', 'reply_studio', 'review_reply_desk'] },
+  ],
+}
 
 export const FORM_COPY = {
   title: 'Request a demo',

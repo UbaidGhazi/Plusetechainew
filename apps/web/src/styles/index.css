@@ -461,3 +461,37 @@
 .assistant-face-b { background: #dce8ff; --face-skin: #8d5b3d; --face-body: #4d86ff; }
 .assistant-face-skin { fill: var(--face-skin); }
 .assistant-face-body { fill: var(--face-body); }
+
+/* How it works (features/landing/HowItWorks.jsx): agent colours, the step bar and the stage. */
+.how-agent { background: var(--how-tint); color: var(--how-ink); }
+.how-agent-ai_receptionist { --how-tint: #efe9ff; --how-ink: #6b46d9; }
+.how-agent-website_lead_desk { --how-tint: #e8f0ff; --how-ink: #1a56c4; }
+.how-agent-whatsapp_lead_desk_care { --how-tint: #e3f6ec; --how-ink: #1f8a55; }
+.how-agent-phone_web_lead_desk { --how-tint: #f1f2f4; --how-ink: #242629; }
+.how-agent-booking_assist { --how-tint: #fff1e0; --how-ink: #b8620e; }
+.how-agent-reply_studio { --how-tint: #ffe9ef; --how-ink: #c23a62; }
+.how-agent-review_reply_desk { --how-tint: #fff7d6; --how-ink: #9a7300; }
+
+@keyframes how-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.how-fill { transform-origin: left; animation: how-fill var(--how-ms) linear both; animation-play-state: paused; }
+.how-fill[data-run="true"] { animation-play-state: running; }
+.how-fill[data-still="true"] { animation: none; }
+
+.how-scene { animation: fade-up 0.45s var(--ease-standard) both; }
+.how-pop { animation: fade-up 0.45s var(--ease-standard) both; }
+.how-d1 { animation-delay: 0.35s; }
+.how-d2 { animation-delay: 0.7s; }
+.how-d3 { animation-delay: 1.05s; }
+.how-link { transition: width 0.6s var(--ease-standard); }
+@keyframes how-ring { 50% { box-shadow: 0 0 0 5px rgb(38 109 240 / 0.15); } }
+.how-node { animation: how-ring 1.6s ease-in-out infinite; }
+@keyframes how-blink { 50% { opacity: 0.25; } }
+.how-live { animation: how-blink 1s ease-in-out infinite; }
+@keyframes how-new { from { background: var(--color-blue-tint); } }
+.how-fresh { animation: fade-up 0.45s var(--ease-standard) both, how-new 2.4s ease-out 0.6s both; }
+/* Step 4: the buttons give way to "Approved by Sam". */
+@keyframes how-out { to { opacity: 0; transform: scale(0.96); visibility: hidden; } }
+@keyframes how-press { 40% { transform: scale(0.94); } }
+.how-leave { animation: how-out 0.3s ease-in 1.9s forwards; }
+.how-press { animation: how-press 0.35s ease-in-out 1.5s both; }
+.how-arrive { animation: fade-up 0.4s var(--ease-standard) 2.1s both; }

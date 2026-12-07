@@ -116,10 +116,23 @@ describe('landing content', () => {
     expect(document.querySelector('input[autocomplete^="cc-"]')).toBeNull()
   })
 
-  it('has the three how-it-works steps in order', () => {
+  it('walks one request through the agents in five steps, and staff approve the booking', async () => {
+    const user = userEvent.setup()
     renderPage()
-    const steps = within(screen.getByRole('region', { name: 'How it works' })).getAllByRole('heading', { level: 3 })
-    expect(steps.map((s) => s.textContent)).toEqual(['Setup', 'AI assists', 'Your staff confirm'])
+    const how = screen.getByRole('region', { name: /Agents that work as one team\./ })
+    expect(how).toHaveAttribute('id', 'how')
+    const steps = within(how).getAllByRole('heading', { level: 3 })
+    expect(steps.map((s) => s.textContent)).toEqual(['1A request comes in', '2AI answers and records it', '3Routed to your team', '4Your staff approve', '5Scheduled and followed up'])
+    // Every step's words are there for screen readers, with the agents it uses.
+    expect(within(how).getByText(/Nothing books itself\./)).toBeInTheDocument()
+    expect(within(how).getAllByRole('list', { name: 'Agents in this step' })[0]).toHaveTextContent('AI Receptionist')
+    // Picking a step makes it current; the walkthrough can be paused.
+    const approve = within(how).getByRole('button', { name: /Your staff approve/ })
+    await user.click(approve)
+    expect(approve).toHaveAttribute('aria-current', 'step')
+    expect(within(how).getByRole('button', { name: /A request comes in/ })).not.toHaveAttribute('aria-current')
+    await user.click(within(how).getByRole('button', { name: 'Pause the walkthrough' }))
+    expect(within(how).getByRole('button', { name: 'Play the walkthrough' })).toBeInTheDocument()
   })
 
   it('opens and closes the mobile menu by keyboard', async () => {
