@@ -41,22 +41,27 @@ const ICONS = {
 }
 
 export function WhySection() {
+  const [first, ...more] = WHY_INTRO.headline.split(' ')
+  const rest = more.join(' ')
   return (
     <section id="why" aria-labelledby="why-title" className="why-section relative scroll-mt-16 overflow-hidden text-white">
       <div aria-hidden="true" className="why-lines pointer-events-none absolute inset-0" />
       <div className="relative mx-auto max-w-7xl border-x-[0.5px] border-white/10">
-        <div className="relative px-4 pt-20 text-center md:pt-28">
+        <div className="relative px-4 pt-14 text-center sm:pt-20 md:pt-28">
           <Reveal as="p" className="text-sm font-medium text-white/60 md:text-base">
             {WHY_INTRO.tag}
           </Reveal>
           <Reveal as="h2" index={1} id="why-title" className="mt-6">
             <span className="block text-base font-medium text-white/60 md:text-xl">{WHY_INTRO.lead}</span>{' '}
-            <span className="mt-2 block text-[clamp(3.25rem,11vw,8.5rem)] leading-[0.95] font-semibold tracking-[-0.045em] text-white">{WHY_INTRO.headline}</span>
+            <span className="mt-2 block text-[clamp(3.25rem,14.5vw,8.5rem)] leading-[0.95] font-semibold tracking-[-0.045em] text-white sm:text-[clamp(3.25rem,11vw,8.5rem)]">
+              {/* Two lines on phones ("Full" / "Context"), one line from 640 px. */}
+              <span className="block sm:inline">{first}</span> {rest}
+            </span>
           </Reveal>
         </div>
 
         {/* The horizon: a huge dark circle whose rim glows from warm (left) to cool (right). */}
-        <div aria-hidden="true" className="why-horizon relative -mt-10 h-[10rem] sm:h-[18rem] md:-mt-16 md:h-[24rem]">
+        <div aria-hidden="true" className="why-horizon relative -mt-4 h-[11rem] sm:-mt-10 sm:h-[18rem] md:-mt-16 md:h-[24rem]">
           <div className="why-arc why-arc-glow" />
           <div className="why-arc why-arc-rim" />
           <div className="why-arc why-arc-fill" />
@@ -68,14 +73,14 @@ export function WhySection() {
               as="li"
               key={p.lead}
               index={i}
-              className="flex flex-col justify-between gap-8 sm:min-h-56 sm:gap-10 border-b-[0.5px] border-white/10 p-6 sm:border-r-[0.5px] sm:even:border-r-0 sm:last:col-span-2 sm:last:border-r-0 md:p-7 lg:last:col-span-1 lg:min-h-72 lg:border-b-0 lg:even:border-r-[0.5px] lg:last:border-r-0"
+              className="flex flex-col items-center gap-5 border-b-[0.5px] border-white/10 px-6 py-9 text-center sm:min-h-56 sm:items-start sm:justify-between sm:gap-10 sm:p-6 sm:text-left sm:border-r-[0.5px] sm:even:border-r-0 sm:last:col-span-2 sm:last:border-r-0 md:p-7 lg:last:col-span-1 lg:min-h-72 lg:border-b-0 lg:even:border-r-[0.5px] lg:last:border-r-0"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7 text-white/70" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                 {ICONS[p.icon]}
               </svg>
               <div>
-                <h3 className="text-lg leading-snug font-medium text-white md:text-xl">{p.lead}</h3>
-                <p className="mt-2 leading-relaxed text-white/60">{p.text}</p>
+                <h3 className="text-base leading-snug font-medium text-white sm:text-lg md:text-xl">{p.lead}</h3>
+                <p className="mx-auto mt-2 max-w-xs text-[15px] leading-relaxed text-white/60 sm:text-base sm:mx-0 sm:max-w-none">{p.text}</p>
               </div>
             </Reveal>
           ))}
