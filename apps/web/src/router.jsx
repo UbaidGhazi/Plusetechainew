@@ -25,6 +25,15 @@ export const routes = [
   { path: '/subscriptions', element: <Subscriptions /> },
   // Pricing: its own page with the landing navbar and footer, loaded on demand.
   { path: '/pricing', ...page(() => import('./pages/Pricing.jsx')) },
+  // Solutions: the landing navbar and footer around lazy-loaded product pages.
+  {
+    lazy: async () => ({ Component: (await import('./layouts/SiteLayout.jsx')).SiteLayout }),
+    hydrateFallbackElement: <PageLoading />,
+    children: [
+      { path: '/solutions', ...page(() => import('./pages/Solutions.jsx')) },
+      { path: '/solutions/:slug', ...page(() => import('./pages/Solution.jsx')) },
+    ],
+  },
   {
     element: <PublicLayout />,
     children: [

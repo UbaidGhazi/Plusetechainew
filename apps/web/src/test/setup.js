@@ -7,4 +7,7 @@ import { afterEach } from 'vitest'
 // Generous: lazy pages and the mock API can be slow when every test file runs at once.
 configure({ asyncUtilTimeout: 10_000 })
 
+// jsdom has no scrolling; SiteLayout scrolls to the top on each new page.
+window.scrollTo = () => {}
+
 afterEach(() => cleanup())

@@ -4,16 +4,15 @@ import { buttonClasses } from '../../components/ui/buttonStyles.js'
 import { cx } from '../../lib/cx.js'
 import { EXAMPLES, OFFERS_INTRO, SOLUTION_COPY } from './content.js'
 import { Reveal } from './Reveal.jsx'
+import { fill } from '../solutions/fill.js'
 
 // Homepage "Three ways to start": the three Solutions products (prices from the plans config)
 // and two worked examples marked as sample data. Longer detail lives on /solutions pages.
 
 const TINTS = ['price-peach', 'price-blue', 'price-lilac']
 
-/** 'One business, {voiceMinutes} minutes' -> 'One business, 200 minutes', from the plan's allowances. */
-const fill = (text, plan) => text.replace(/\{(\w+)\}/g, (_, key) => (plan.allowances?.[key] ?? '').toLocaleString('en-CA'))
-
-function OfferCard({ solution, index }) {
+/** One product card; also used on /solutions, where the cards sit under an h1 and use h2. */
+export function OfferCard({ solution, index, Heading = 'h3' }) {
   const plan = planByCode(solution.planCode)
   const copy = SOLUTION_COPY[solution.planCode]
   const base = `/solutions/${solution.slug}`
@@ -21,7 +20,7 @@ function OfferCard({ solution, index }) {
     <Reveal as="li" index={index} className="relative flex flex-col overflow-hidden rounded-[20px] border-[0.5px] border-line-2 bg-page p-6 shadow-[0_12px_32px_-24px_rgb(60_50_120/0.35)]">
       <div aria-hidden="true" className={cx('price-wash pointer-events-none absolute inset-x-0 top-0 h-40', TINTS[index % TINTS.length])} />
       <div className="relative flex flex-1 flex-col">
-        <h3 className="text-xl font-semibold text-text-strong">{plan.name}</h3>
+        <Heading className="text-xl font-semibold text-text-strong">{plan.name}</Heading>
         <p className="mt-2 font-semibold text-text-strong" data-testid={`offer-price-${solution.slug}`}>
           {priceLine(plan)}
         </p>

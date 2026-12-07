@@ -38,6 +38,21 @@ describe('routes', () => {
     expect(await heading('Page not found')).toBeInTheDocument()
   })
 
+  it.each([
+    ['/solutions', 'Three ways to stop losing leads.'],
+    ['/solutions/ai-receptionist', 'AI Receptionist'],
+    ['/solutions/website-lead-desk', 'Website Lead Desk'],
+    ['/solutions/whatsapp-lead-desk', 'WhatsApp Lead Desk Care'],
+  ])('opens %s for signed-out visitors', async (path, title) => {
+    renderAt(path)
+    expect(await heading(title)).toBeInTheDocument()
+  })
+
+  it('shows Not found for an unknown solution', async () => {
+    renderAt('/solutions/nope')
+    expect(await heading('Page not found')).toBeInTheDocument()
+  })
+
   it('sends signed-out visitors from dashboard routes to /login', async () => {
     const router = renderAt('/app/leads')
     expect(await heading('Sign in')).toBeInTheDocument()
