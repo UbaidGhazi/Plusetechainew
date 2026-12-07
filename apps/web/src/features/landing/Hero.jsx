@@ -69,7 +69,7 @@ export function Hero() {
             as="h1"
             index={1}
             id="hero-title"
-            className="mt-8 max-w-4xl text-[2.5rem] leading-[1.05] font-semibold tracking-[-0.04em] text-balance sm:text-6xl lg:text-7xl"
+            className="mt-8 max-w-4xl text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.04em] text-balance sm:text-6xl lg:text-[4.25rem]"
           >
             {HERO.headline}
           </Reveal>
@@ -77,8 +77,21 @@ export function Hero() {
             {HERO.offer}
           </Reveal>
           <Reveal index={3} className="mt-8 flex flex-wrap justify-center gap-3">
-            <a href="/pricing" className={buttonClasses({ variant: 'secondary' })}>{HERO.secondary}</a>
             <a href="#demo" className={buttonClasses()}>{HERO.primary}</a>
+            <a href="/pricing" className={buttonClasses({ variant: 'secondary' })}>{HERO.secondary}</a>
+          </Reveal>
+          <Reveal index={4} className="mt-5">
+            <a
+              href={HERO.sampleCallHref}
+              className="a-colors group inline-flex min-h-11 items-center gap-2.5 rounded-pill px-3 text-sm font-medium text-text-strong hover:text-text-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+            >
+              <span aria-hidden="true" className="grid size-8 place-items-center rounded-pill bg-dark-1 text-white transition-transform duration-200 group-hover:scale-105">
+                <svg viewBox="0 0 16 16" className="ml-0.5 size-3" fill="currentColor">
+                  <path d="M4 2.5v11l9-5.5z" />
+                </svg>
+              </span>
+              {HERO.sampleCall}
+            </a>
           </Reveal>
         </div>
 

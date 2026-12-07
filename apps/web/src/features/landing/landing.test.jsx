@@ -49,9 +49,50 @@ describe('landing content', () => {
   it('sends visitors to the pricing page instead of listing packages', () => {
     renderPage()
     expect(screen.queryByRole('region', { name: 'Packages' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'See pricing' })).toHaveAttribute('href', '/pricing')
+    expect(screen.getByRole('link', { name: 'View pricing' })).toHaveAttribute('href', '/pricing')
     expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Pricing' })).toHaveAttribute('href', '/pricing')
     expect(within(screen.getByRole('navigation', { name: 'Footer' })).getByRole('link', { name: 'Pricing' })).toHaveAttribute('href', '/pricing')
+  })
+
+  it('leads with the new headline and links the sample call to the receptionist demo', () => {
+    renderPage()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Stop losing customers to missed calls and slow replies.')
+    expect(screen.getByRole('link', { name: 'Hear a sample call' })).toHaveAttribute('href', '/solutions/ai-receptionist/demo')
+    expect(screen.queryByText(/Experience AI Voice Technology/i)).toBeNull()
+  })
+
+  it('shows the three offers with prices from the plans config', () => {
+    renderPage()
+    const section = screen.getByRole('region', { name: 'Three ways to start.' })
+    expect(within(section).getByTestId('offer-price-ai-receptionist')).toHaveTextContent('C$79/month + C$149 setup')
+    expect(within(section).getByTestId('offer-price-website-lead-desk')).toHaveTextContent('C$69/month + C$199 setup')
+    expect(within(section).getByTestId('offer-price-whatsapp-lead-desk')).toHaveTextContent('C$39/month + C$500 full setup')
+    expect(within(section).getByText(/200 inbound AI minutes/)).toBeInTheDocument()
+    expect(within(section).getByText('No automatic booking or live transfers in this plan.')).toBeInTheDocument()
+    expect(within(section).getByText('This is not a WhatsApp chatbot.')).toBeInTheDocument()
+    expect(within(section).getByRole('link', { name: 'Try the demo: AI Receptionist' })).toHaveAttribute('href', '/solutions/ai-receptionist/demo')
+    expect(within(section).getByRole('link', { name: 'Learn more about Website Lead Desk' })).toHaveAttribute('href', '/solutions/website-lead-desk')
+  })
+
+  it('marks both worked examples as sample data', () => {
+    renderPage()
+    const section = screen.getByRole('region', { name: 'Three ways to start.' })
+    expect(within(section).getAllByText('Sample data')).toHaveLength(2)
+    expect(within(section).getByText(/Viewing request/)).toBeInTheDocument()
+    expect(within(section).getByText(/Callback request/)).toBeInTheDocument()
+  })
+
+  it('lists the three solutions in the navbar menu', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Solutions' }))
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((a) => a.getAttribute('href'))).toEqual([
+      '/solutions/ai-receptionist',
+      '/solutions/website-lead-desk',
+      '/solutions/whatsapp-lead-desk',
+      '/solutions',
+    ])
   })
 
   it('never shows the private C$50 offer, checkout or card fields', () => {
@@ -83,6 +124,7 @@ describe('landing content', () => {
     await user.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
     expect(document.getElementById('mobile-menu')).toBeInTheDocument()
+    expect(within(document.getElementById('mobile-menu')).getByRole('link', { name: 'AI Receptionist' })).toHaveAttribute('href', '/solutions/ai-receptionist')
     await user.keyboard('{Escape}')
     expect(document.getElementById('mobile-menu')).toBeNull()
     expect(screen.getByRole('button', { name: 'Open menu' })).toHaveFocus()

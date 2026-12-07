@@ -51,7 +51,7 @@ export function DemoCta() {
     <section id="demo" aria-labelledby="demo-cta-title" className="cta-dark scroll-mt-16 px-4 py-20 text-center md:py-32">
       <h2 id="demo-cta-title" className="mx-auto max-w-5xl text-[2.6rem] leading-[1.05] font-extralight tracking-[-0.03em] text-white sm:text-6xl md:text-7xl lg:text-8xl">
         <span className="block">{DEMO_CTA.lead}</span>
-        <span className="cta-rule mt-1 block text-white/55">{DEMO_CTA.soft}</span>
+        <span className="cta-rule mt-1 inline-block text-white/55">{DEMO_CTA.soft}</span>
       </h2>
 
       <Dialog.Root open={open} onOpenChange={change}>

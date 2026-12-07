@@ -6,11 +6,76 @@ export const BRAND = 'Deskavo'
 
 export const HERO = {
   eyebrow: 'AI subscriptions for service businesses',
-  headline: 'Answer every inquiry. Follow up on every lead.',
+  headline: 'Stop losing customers to missed calls and slow replies.',
   offer: 'Capture website, phone and WhatsApp inquiries in one place, then let your team follow up and confirm.',
   primary: 'Request a demo',
-  secondary: 'See pricing',
+  secondary: 'View pricing',
+  sampleCall: 'Hear a sample call',
+  sampleCallHref: '/solutions/ai-receptionist/demo',
 }
+
+/**
+ * The three products (Solutions). Wording only: prices and limits are read from
+ * packages/shared/plans.js. `text` may use {allowance} placeholders filled from the plan.
+ */
+export const SOLUTION_COPY = {
+  ai_receptionist: {
+    menu: 'Answers calls and takes callback requests',
+    text: 'One business, one number, {voiceMinutes} inbound AI minutes a month, approved FAQs and callback summaries.',
+    note: 'No automatic booking or live transfers in this plan.',
+  },
+  website_lead_desk: {
+    menu: 'FAQ chat and lead capture for your website',
+    text: 'One website, {chatSessions} chat sessions a month, approved answers and lead capture, with a contact form as fallback.',
+    note: 'Answers only from your approved FAQs.',
+  },
+  whatsapp_lead_desk_care: {
+    menu: 'Saved replies and lead tracking for your staff',
+    text: 'Greeting, away message, saved replies, lead tracking and a QR link. Staff reply and follow up.',
+    note: 'This is not a WhatsApp chatbot.',
+  },
+}
+
+export const OFFERS_INTRO = {
+  tag: 'Solutions',
+  title: 'Three ways to start.',
+  sub: 'Pick the channel that loses you the most leads today.',
+  learn: 'Learn more',
+  demo: 'Try the demo',
+  examplesTitle: 'What a lead looks like',
+}
+
+/** Two worked examples under the offer cards. Synthetic people and numbers only. */
+export const EXAMPLES = [
+  {
+    key: 'realty',
+    channel: 'Website chat',
+    business: 'Sample Realty',
+    when: 'Tuesday, 2:14 p.m.',
+    message: 'Hi, is the 2-bed on Maple Street still available? Could I see it on Saturday?',
+    lead: {
+      contact: 'Sample buyer · buyer@example.test',
+      request: 'Viewing request: 2-bed on Maple Street, Saturday',
+      status: 'New',
+      next: 'Agent confirms a viewing time',
+      due: 'Today, 5:00 p.m.',
+    },
+  },
+  {
+    key: 'auto',
+    channel: 'Phone, after hours',
+    business: 'Sample Auto Shop',
+    when: 'Monday, 9:40 p.m.',
+    message: 'My car makes a grinding noise when I brake. Can someone call me back tomorrow?',
+    lead: {
+      contact: 'Sample caller · +1 555 0100',
+      request: 'Callback request: grinding noise when braking',
+      status: 'New',
+      next: 'Call back when the shop opens',
+      due: 'Tomorrow, 8:30 a.m.',
+    },
+  },
+]
 
 /** The agents section after the hero: one panel per package, in the plans order. */
 export const AGENTS_INTRO = {

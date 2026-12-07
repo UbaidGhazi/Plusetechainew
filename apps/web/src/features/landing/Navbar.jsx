@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
+import * as Menu from '@radix-ui/react-dropdown-menu'
+import { SOLUTIONS, planByCode } from '@pulse/shared'
 import { cx } from '../../lib/cx.js'
 import { buttonClasses } from '../../components/ui/buttonStyles.js'
 import { BrandLogo, BRAND_NAME } from '../../components/BrandLogo.jsx'
+import { SOLUTION_COPY } from './content.js'
 
 // Full paths, so the bar works on /pricing too; on the landing page they just scroll.
 const LINKS = [
@@ -10,6 +13,49 @@ const LINKS = [
   { href: '/subscriptions#how', label: 'How it works' },
 ]
 const DEMO = '/subscriptions#demo'
+const SOLUTION_LINKS = SOLUTIONS.map((s) => ({
+  href: `/solutions/${s.slug}`,
+  label: planByCode(s.planCode).name,
+  text: SOLUTION_COPY[s.planCode].menu,
+}))
+const linkClass =
+  'a-colors inline-flex min-h-11 items-center rounded-control px-3 text-[15px] text-text hover:text-text-2 focus-visible:outline-2 focus-visible:outline-blue'
+
+/** Desktop "Solutions" dropdown (Radix menu): the three products and a link to /solutions. */
+function SolutionsMenu() {
+  return (
+    <Menu.Root modal={false}>
+      <Menu.Trigger className={cx(linkClass, 'group gap-1 data-[state=open]:text-text-2')}>
+        Solutions
+        <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180">
+          <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content
+          align="start"
+          sideOffset={8}
+          className="a-dialog z-40 w-80 rounded-[16px] border-[0.5px] border-line-2 bg-page p-2 shadow-[0_24px_48px_-24px_rgb(16_17_18/0.35)]"
+        >
+          {SOLUTION_LINKS.map((l) => (
+            <Menu.Item key={l.href} asChild>
+              <a href={l.href} className="flex min-h-11 flex-col justify-center rounded-[10px] px-3 py-2 outline-none data-[highlighted]:bg-soft-2">
+                <span className="text-sm font-semibold text-text-strong">{l.label}</span>
+                <span className="text-xs text-text-2">{l.text}</span>
+              </a>
+            </Menu.Item>
+          ))}
+          <Menu.Separator className="my-1 h-px bg-line-1" />
+          <Menu.Item asChild>
+            <a href="/solutions" className="flex min-h-11 items-center rounded-[10px] px-3 text-sm font-medium text-blue-ink outline-none data-[highlighted]:bg-soft-2">
+              All solutions →
+            </a>
+          </Menu.Item>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  )
+}
 
 /** Navbar button: Sign in and Request a demo look the same (dark pill, arrow that nudges). */
 function NavButton({ href, children, className, onClick }) {
@@ -80,9 +126,12 @@ export function Navbar() {
         <div className="flex items-center gap-8">
         <Logo />
         <ul className="hidden items-center gap-1 md:flex">
+          <li>
+            <SolutionsMenu />
+          </li>
           {LINKS.map((l) => (
             <li key={l.href}>
-              <a href={l.href} className="a-colors inline-flex min-h-11 items-center rounded-control px-3 text-[15px] text-text hover:text-text-2 focus-visible:outline-2 focus-visible:outline-blue">
+              <a href={l.href} className={linkClass}>
                 {l.label}
               </a>
             </li>
@@ -114,6 +163,20 @@ export function Navbar() {
       {open && (
         <div id="mobile-menu" className="a-menu border-t border-line-1 bg-page px-4 pb-4 md:hidden">
           <ul className="flex flex-col gap-1 pt-2">
+            <li>
+              <p id="mobile-solutions" className="px-3 pt-2 pb-1 text-xs font-semibold tracking-wide text-text-2 uppercase">
+                Solutions
+              </p>
+              <ul aria-labelledby="mobile-solutions" className="border-b border-line-1 pb-2">
+                {[...SOLUTION_LINKS, { href: '/solutions', label: 'All solutions' }].map((l) => (
+                  <li key={l.href}>
+                    <a href={l.href} onClick={() => setOpen(false)} className="a-colors flex min-h-11 items-center rounded-control px-3 text-text hover:bg-soft-2 focus-visible:outline-2 focus-visible:outline-blue">
+                      {l.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </li>
             {LINKS.map((l) => (
               <li key={l.href}>
                 <a href={l.href} onClick={() => setOpen(false)} className="a-colors flex min-h-11 items-center rounded-control px-3 text-text hover:bg-soft-2 focus-visible:outline-2 focus-visible:outline-blue">

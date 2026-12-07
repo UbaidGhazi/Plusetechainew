@@ -18,7 +18,7 @@ test('writes the landing page as ready-made HTML and leaves the app shell alone'
   expect(path.relative(copy, file)).toBe('subscriptions.html')
   expect(await readFile(folderFile, 'utf8')).toBe(html) // same page for hosts that serve folder indexes
   expect(html).toContain('<div id="root" data-prerendered="">')
-  expect(html).toMatch(/<h1[^>]*>[^<]*Answer every inquiry/)
+  expect(html).toMatch(/<h1[^>]*>[^<]*Stop losing customers/)
   expect(html).not.toMatch(PRIVATE_OFFER)
   expect(html).toMatch(/<script type="module"[^>]*src="\/assets\/index-/) // the app still loads and takes over
   // Every other route keeps the empty shell, so app pages never flash landing content.
@@ -28,8 +28,8 @@ test('writes the landing page as ready-made HTML and leaves the app shell alone'
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.setContent(html.replace(/<script[^>]*>[\s\S]*?<\/script>/g, ''))
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Answer every inquiry')
-  await expect(page.getByRole('link', { name: 'See pricing' })).toHaveAttribute('href', '/pricing')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Stop losing customers')
+  await expect(page.getByRole('link', { name: 'View pricing' })).toHaveAttribute('href', '/pricing')
   await expect(page.locator('#limits .opacity-0')).toHaveCount(0) // nothing left hidden for a scroll animation
   await context.close()
 })

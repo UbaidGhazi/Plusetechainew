@@ -75,6 +75,18 @@ export const PLANS = Object.freeze([
 
 export const PLAN_CODES = Object.freeze(PLANS.map((p) => p.code))
 
+/**
+ * The three products on the Solutions pages (/solutions/<slug>), each tied to one plan above so
+ * prices and limits are read from PLANS, never repeated.
+ */
+export const SOLUTIONS = Object.freeze(
+  [
+    { slug: 'ai-receptionist', planCode: 'ai_receptionist' },
+    { slug: 'website-lead-desk', planCode: 'website_lead_desk' },
+    { slug: 'whatsapp-lead-desk', planCode: 'whatsapp_lead_desk_care' },
+  ].map((s) => Object.freeze(s)),
+)
+
 export const planByCode = (code) => PLANS.find((p) => p.code === code) ?? null
 
 /** 2500 -> 'C$25', 2550 -> 'C$25.50'. CAD, before tax. */
@@ -86,4 +98,15 @@ export function formatCad(cents) {
 /** Setup line for a package card, e.g. 'C$0 setup', 'C$149 setup', or the plan's own note. */
 export function setupText(plan) {
   return plan.setupNote ?? `${formatCad(plan.setupCents)} setup`
+}
+
+export const solutionBySlug = (slug) => SOLUTIONS.find((s) => s.slug === slug) ?? null
+
+/**
+ * One-line price for a solution card: 'C$79/month + C$149 setup'. A plan with a full-setup
+ * price shows that instead ('C$39/month + C$500 full setup').
+ */
+export function priceLine(plan) {
+  const setup = plan.fullSetupCents ? `${formatCad(plan.fullSetupCents)} full setup` : `${formatCad(plan.setupCents)} setup`
+  return `${formatCad(plan.monthlyCents)}/month + ${setup}`
 }

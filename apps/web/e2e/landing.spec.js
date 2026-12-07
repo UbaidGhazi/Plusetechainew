@@ -12,7 +12,7 @@ const isNarrow = (page) => page.viewportSize().width < 768
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/subscriptions')
-  await expect(page.getByRole('heading', { level: 1, name: /Answer every inquiry/ })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: /Stop losing customers/ })).toBeVisible()
 })
 
 /** The form opens in a dialog from the round arrow in the dark call to action. */

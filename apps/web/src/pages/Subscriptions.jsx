@@ -7,6 +7,7 @@ import { UsageLimits } from '../features/landing/UsageLimits.jsx'
 import { HowItWorks } from '../features/landing/HowItWorks.jsx'
 import { Footer } from '../features/landing/Footer.jsx'
 import { DemoCta } from '../features/landing/DemoCta.jsx'
+import { OffersSection } from '../features/landing/OffersSection.jsx'
 
 /** /subscriptions: the public landing page (spec 6, 9). Staging only until Pulse approves launch. */
 export default function Subscriptions() {
@@ -31,6 +32,7 @@ export default function Subscriptions() {
           <BusinessesSection />
           <UsageLimits />
           <HowItWorks />
+          <OffersSection />
           <DemoCta />
         </div>
       </main>

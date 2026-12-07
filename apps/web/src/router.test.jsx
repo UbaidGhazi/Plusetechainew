@@ -29,7 +29,7 @@ const heading = (name) => screen.findByRole('heading', { level: 1, name })
 describe('routes', () => {
   it('redirects / to /subscriptions', async () => {
     const router = renderAt('/')
-    expect(await heading(/Answer every inquiry/)).toBeInTheDocument()
+    expect(await heading(/Stop losing customers/)).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/subscriptions')
   })
 
