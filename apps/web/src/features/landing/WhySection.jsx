@@ -1,5 +1,6 @@
 import { WHY_INTRO, WHY_POINTS } from './content.js'
 import { Reveal } from './Reveal.jsx'
+import { clamp01, useScrollVars } from './useScrollVars.js'
 
 // "Why Deskavo": a dark band with fine vertical lines, a large glowing horizon arc under the
 // headline, then five points in a ruled row. Decoration is CSS only (.why-* in index.css) and
@@ -41,12 +42,19 @@ const ICONS = {
 }
 
 export function WhySection() {
+  // Like the hero: pinned by its foot once all of it has been seen, then the next section slides
+  // up over it while its content lifts and fades (--w, 0 → 1).
+  const ref = useScrollVars((el, vh) => {
+    el.style.top = `${Math.min(0, vh - el.offsetHeight)}px`
+    const next = el.nextElementSibling
+    return { '--w': next ? clamp01(1 - next.getBoundingClientRect().top / vh) : 0 }
+  })
   const [first, ...more] = WHY_INTRO.headline.split(' ')
   const rest = more.join(' ')
   return (
-    <section id="why" aria-labelledby="why-title" className="why-section relative scroll-mt-16 overflow-hidden text-white">
+    <section ref={ref} id="why" aria-labelledby="why-title" className="why-section sticky z-0 scroll-mt-16 overflow-hidden text-white">
       <div aria-hidden="true" className="why-lines pointer-events-none absolute inset-0" />
-      <div className="relative mx-auto max-w-7xl border-x-[0.5px] border-white/10">
+      <div className="why-stage relative mx-auto max-w-7xl border-x-[0.5px] border-white/10">
         <div className="relative px-4 pt-14 text-center sm:pt-20 md:pt-28">
           <Reveal as="p" className="text-sm font-medium text-white/60 md:text-base">
             {WHY_INTRO.tag}

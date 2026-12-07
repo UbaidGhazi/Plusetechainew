@@ -403,3 +403,53 @@
 .why-section ul {
   background: var(--why-bg);
 }
+
+/* Why Deskavo pins like the hero; its content lifts and fades as the next sheet covers it. */
+.why-section { --w: 0; }
+.why-stage {
+  opacity: calc(1 - var(--w) * 0.7);
+  transform: translateY(calc(var(--w) * -90px)) scale(calc(1 - var(--w) * 0.06));
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+}
+/* The sections after Why Deskavo ride up over it, like the sheet after the hero. */
+.why-cover {
+  position: relative;
+  z-index: 10;
+  background: var(--color-page);
+  border-radius: 28px 28px 0 0;
+  box-shadow: 0 -24px 48px -24px rgb(0 0 0 / 0.45), 0 -0.5px 0 var(--color-line-3);
+}
+.why-cover > :first-child { border-radius: 28px 28px 0 0; }
+
+/* The promise (PromiseSection.jsx): a fine dot grid behind a large serif line. */
+.promise-dots {
+  background-color: var(--color-page);
+  background-image: radial-gradient(rgb(36 38 41 / 0.13) 0.8px, transparent 0.9px);
+  background-size: 16px 16px;
+}
+.promise-serif {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, Cambria, "Times New Roman", serif;
+  font-weight: 400;
+}
+.promise-fade { color: #7b8494; }
+
+/* Built to grow (GrowthSection.jsx): the blue line draws upward and the ruled area under it
+   fills in with --g (0 → 1, from scrolling). */
+.growth { --g: 0; }
+.growth-line {
+  stroke: var(--color-blue);
+  stroke-width: 2.25px;
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--g));
+}
+.growth-area { clip-path: inset(0 calc((1 - var(--g)) * 100%) 0 0); }
+.growth-rule { fill: rgb(38 109 240 / 0.22); }
+.growth-wash-top { stop-color: rgb(38 109 240 / 0.12); }
+.growth-wash-bottom { stop-color: rgb(38 109 240 / 0.02); }
+
+@media (prefers-reduced-motion: reduce) {
+  .why-stage { opacity: 1; transform: none; }
+  .growth-line { stroke-dashoffset: 0; }
+  .growth-area { clip-path: none; }
+}

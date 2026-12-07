@@ -75,6 +75,18 @@ describe('landing content', () => {
     expect(sections.indexOf('why')).toBe(sections.indexOf('businesses') + 1)
   })
 
+  it('follows Why Deskavo with the promise quote and the growth graph', () => {
+    renderPage()
+    const promise = screen.getByRole('region', { name: 'Our promise' })
+    expect(within(promise).getByText(/Every call, chat and message answered/)).toBeInTheDocument()
+    expect(within(promise).getByText('Deskavo')).toBeInTheDocument()
+    const growth = screen.getByRole('region', { name: /Grow without missing a lead\./ })
+    expect(within(growth).getAllByRole('definition').map((d) => d.textContent)).toEqual(['24/7', '1 inbox', '80%', '0'])
+    const why = document.getElementById('why')
+    expect(why.compareDocumentPosition(promise) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(promise.compareDocumentPosition(growth) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('leaves the offers and usage limits off the landing page; Usage limits links to pricing', () => {
     renderPage()
     expect(screen.queryByRole('region', { name: 'Three ways to start.' })).toBeNull()

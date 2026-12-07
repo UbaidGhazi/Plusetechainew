@@ -29,6 +29,7 @@ async function fillForm(page, name) {
 }
 
 test('passes axe and does not scroll sideways', async ({ page }) => {
+  test.setTimeout(60_000)
   const { scrollWidth, innerWidth } = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth,

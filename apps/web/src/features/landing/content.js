@@ -122,6 +122,34 @@ export const WHY_POINTS = [
   { icon: 'meter', lead: 'No surprise bills.', text: 'A clear monthly allowance, an alert at 80%, and nothing charged automatically.' },
 ]
 
+/**
+ * The large quote after Why Deskavo. It is Deskavo's own promise, not a customer testimonial:
+ * add real customer quotes only with their written permission.
+ */
+export const PROMISE = {
+  // At most 20 words. `fade` is shown in grey at the end.
+  text: 'Every call, chat and message answered, so your team spends the day with customers, not',
+  fade: 'chasing leads.',
+  by: 'Deskavo',
+  for: 'For realtors, dental clinics, trades and other service businesses',
+}
+
+/**
+ * "Built to grow": the rising curve section. The figures are what the product does, not usage
+ * statistics; keep them true to plans.js and the handoff docs.
+ */
+export const GROWTH = {
+  tag: 'Built to grow',
+  headline: 'Grow without missing a lead.',
+  sub: 'Every inquiry captured, followed up and confirmed by your team.',
+  stats: [
+    { value: '24/7', label: 'calls and chats answered' },
+    { value: '1 inbox', label: 'for phone, website and WhatsApp' },
+    { value: '80%', label: 'usage alert, well before any limit' },
+    { value: '0', label: 'bookings made without your staff' },
+  ],
+}
+
 /** The /pricing page. Prices, setup and allowances still come from packages/shared/plans.js. */
 export const PRICING_INTRO = {
   tag: 'Pricing',

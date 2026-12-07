@@ -7,6 +7,8 @@ import { HowItWorks } from '../features/landing/HowItWorks.jsx'
 import { Footer } from '../features/landing/Footer.jsx'
 import { DemoCta } from '../features/landing/DemoCta.jsx'
 import { WhySection } from '../features/landing/WhySection.jsx'
+import { PromiseSection } from '../features/landing/PromiseSection.jsx'
+import { GrowthSection } from '../features/landing/GrowthSection.jsx'
 
 /** /subscriptions: the public landing page (spec 6, 9). Staging only until Pulse approves launch. */
 export default function Subscriptions() {
@@ -30,8 +32,13 @@ export default function Subscriptions() {
           <AgentsSection />
           <BusinessesSection />
           <WhySection />
-          <HowItWorks />
-          <DemoCta />
+          {/* The rest rides up over Why Deskavo the same way (.why-cover in index.css). */}
+          <div className="why-cover">
+            <PromiseSection />
+            <GrowthSection />
+            <HowItWorks />
+            <DemoCta />
+          </div>
         </div>
       </main>
       <div className="cta-dark relative z-10">
