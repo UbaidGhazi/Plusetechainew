@@ -14,10 +14,12 @@ import { verifyTotp } from './totp.js'
  */
 
 /** Dev and test only: seeded users, one shared demo password, codes from a fixed secret. */
-export function createDevAuthProvider({ log = () => {} } = {}) {
+export function createDevAuthProvider({ log = () => {}, skipMfa = false } = {}) {
   const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
   return {
     name: 'dev',
+    // Local dev only (DEV_SKIP_MFA=true): sign in without the 6-digit code step.
+    skipMfa,
     async verifyPassword(email, password) {
       if (!same(String(password), DEV_AUTH.password)) return null
       // Any email passes the password step here; the API then requires a matching users row.
@@ -87,5 +89,5 @@ export function authProviderFromEnv(env, log) {
   if (env.NODE_ENV === 'production' || env.DATABASE_URL) {
     throw new Error('SUPABASE_URL is required: the dev sign-in is only for local development and tests.')
   }
-  return createDevAuthProvider({ log })
+  return createDevAuthProvider({ log, skipMfa: env.DEV_SKIP_MFA === 'true' })
 }

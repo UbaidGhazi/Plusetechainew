@@ -60,6 +60,8 @@ export default async function authRoutes(app, { provider, rateLimit }) {
     if (!user) return sendError(reply, 401, { message: WRONG_CREDENTIALS })
     if (!(await canSignIn(user))) return suspended(reply)
     if (verified.authUserId) await db.query('update users set auth_user_id = $2 where id = $1 and auth_user_id is null', [user.id, verified.authUserId])
+    // Local dev only: the dev provider (refused in production) can skip the code step (DEV_SKIP_MFA=true).
+    if (provider.skipMfa) return startSession(request, reply, user)
 
     if (verified.mfa) {
       await sessions.remove(request.cookies[CHALLENGE_COOKIE])

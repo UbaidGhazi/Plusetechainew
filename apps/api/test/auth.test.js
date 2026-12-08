@@ -328,4 +328,19 @@ describe('auth provider choice', () => {
     expect(authProviderFromEnv({}).name).toBe('dev')
     expect(authProviderFromEnv({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'k' }).name).toBe('supabase')
   })
+  it('skips the code step only for the dev sign-in with DEV_SKIP_MFA=true', async () => {
+    expect(authProviderFromEnv({}).skipMfa).toBe(false)
+    expect(authProviderFromEnv({ DEV_SKIP_MFA: 'true' }).skipMfa).toBe(true)
+    expect(() => authProviderFromEnv({ NODE_ENV: 'production', DEV_SKIP_MFA: 'true' })).toThrow(/SUPABASE_URL is required/)
+    const local = buildApp({ db, authProvider: authProviderFromEnv({ DEV_SKIP_MFA: 'true' }), authRateLimit: { max: 1000, timeWindow: '1 minute' } })
+    await local.ready()
+    try {
+      const res = await local.inject({ method: 'POST', url: '/api/auth/login', headers: json, payload: { email: 'admin@pulse.test', password: DEV_AUTH.password } })
+      expect(res.statusCode).toBe(200)
+      expect(res.json().mfaRequired).toBeUndefined()
+      expect(res.json().user.role).toBe('admin')
+    } finally {
+      await local.close()
+    }
+  })
 })
