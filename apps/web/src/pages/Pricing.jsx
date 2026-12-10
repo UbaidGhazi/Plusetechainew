@@ -6,6 +6,8 @@ import { Navbar } from '../features/landing/Navbar.jsx'
 import { Footer } from '../features/landing/Footer.jsx'
 import { SiteAssistant } from '../features/assistant/SiteAssistant.jsx'
 import { Reveal } from '../features/landing/Reveal.jsx'
+import { PlanStatus } from '../features/landing/PlanStatus.jsx'
+import { usePageMeta } from '../lib/seo.js'
 import { UsageLimits } from '../features/landing/UsageLimits.jsx'
 import { ALLOWANCE_LABELS, BRAND, COMPARE, LIMITS_INTRO, PRICING, PRICING_CTA, PRICING_INTRO } from '../features/landing/content.js'
 
@@ -29,13 +31,7 @@ function Check() {
 }
 
 export default function Pricing() {
-  useEffect(() => {
-    const before = document.title
-    document.title = `Pricing · ${BRAND}`
-    return () => {
-      document.title = before
-    }
-  }, [])
+  usePageMeta('/pricing')
   // Arriving from another page with a section in the link (/pricing#limits): jump there once rendered.
   useEffect(() => {
     const id = window.location.hash.slice(1)
@@ -106,16 +102,18 @@ function PlanCard({ plan, index, tint }) {
     <Reveal
       as="li"
       index={index}
-      className="relative flex flex-col overflow-hidden rounded-[20px] border-[0.5px] border-line-3 bg-page shadow-[0_18px_40px_-30px_rgb(16_17_18/0.25)]"
+      id={`plan-${plan.code}`}
+      className="relative flex scroll-mt-24 flex-col overflow-hidden rounded-[20px] border-[0.5px] border-line-3 bg-page shadow-[0_18px_40px_-30px_rgb(16_17_18/0.25)]"
     >
       <div aria-hidden="true" className={cx('price-wash pointer-events-none absolute inset-x-0 top-0 h-64', tint)} />
       {info.featured && (
-        <span className="absolute top-2.5 right-3 rounded-[6px] bg-dark-1 px-2 py-0.5 text-[11px] font-medium text-white">{info.tag[0]}</span>
+        <span className="absolute top-2.5 right-3 rounded-[6px] bg-navy px-2 py-0.5 text-[11px] font-medium text-white">{info.tag[0]}</span>
       )}
 
       <div className="relative flex flex-1 flex-col p-5 pt-8">
         {/* Room for two lines, so prices line up across a row. */}
         <h2 className="text-center text-base font-semibold tracking-[-0.01em] md:min-h-12">{plan.name}</h2>
+        <PlanStatus plan={plan} className="mt-2 justify-center" />
         <p className="mt-4 text-xs text-text-2">Monthly</p>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
           <span className="text-3xl font-semibold tracking-[-0.03em] text-text-strong">{formatCad(plan.monthlyCents)}</span>
@@ -123,12 +121,26 @@ function PlanCard({ plan, index, tint }) {
         </p>
         <p className="mt-1 text-sm text-text-2 lg:min-h-10">{setupText(plan)}</p>
         <p className="mt-4 min-h-10 text-sm text-text">{info.pitch}</p>
-        <p className="sr-only">{plan.limitsText}</p>
+        <p className="sr-only">Monthly allowance: {plan.limitsText}</p>
 
+        {/* A plan available now can be requested straight away (/signup); every plan offers a demo. */}
+        {!plan.comingSoon && (
+          <a
+            href={`/signup?plan=${plan.code}`}
+            aria-label={`Choose this plan: ${plan.name}`}
+            className={buttonClasses({ className: cx('mt-5 w-full justify-center rounded-[10px]', PURPLE_BUTTON) })}
+          >
+            Choose this plan
+          </a>
+        )}
         <a
           href={`/subscriptions?package=${plan.code}#demo`}
           aria-label={`Request a demo of ${plan.name}`}
-          className={buttonClasses({ className: cx('mt-5 w-full justify-center rounded-[10px]', PURPLE_BUTTON) })}
+          className={
+            plan.comingSoon
+              ? buttonClasses({ className: cx('mt-5 w-full justify-center rounded-[10px]', PURPLE_BUTTON) })
+              : buttonClasses({ variant: 'secondary', className: 'mt-2 w-full justify-center rounded-[10px]' })
+          }
         >
           Request a demo
         </a>
@@ -187,7 +199,7 @@ function CompareTable() {
   )
 
   return (
-    <Reveal className="mx-auto mt-20 lg:w-[88vw] xl:w-[70vw]">
+    <Reveal id="compare" className="mx-auto mt-20 scroll-mt-24 lg:w-[88vw] xl:w-[70vw]">
       <div className="text-center">
         <h2 id="compare-title" className="text-3xl font-semibold tracking-[-0.03em] md:text-4xl">{COMPARE.title}</h2>
         <p className="mt-3 text-text-2">{COMPARE.text}</p>

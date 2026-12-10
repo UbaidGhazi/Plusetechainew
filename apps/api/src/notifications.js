@@ -37,7 +37,7 @@ export async function enqueueNotifications(tx, { userIds, kind, leadId, business
 export async function staffOf(tx, businessId) {
   const { rows } = await tx.query(
     `select u.id from memberships m join users u on u.id = m.user_id
-      where m.business_id = $1 and u.status = 'active' and u.role = 'staff'`,
+      where m.business_id = $1 and u.status = 'active' and u.role <> 'admin' and u.notify_email`,
     [businessId],
   )
   return rows.map((r) => r.id)

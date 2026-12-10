@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { UsageMeter } from '../../components/ui/index.js'
 import { cx } from '../../lib/cx.js'
 import { formatDate } from '../leads/labels.js'
@@ -37,7 +38,8 @@ export function ChannelStates({ channels }) {
 }
 
 /** One card per business: cycle dates, voice and chat meters, channel states. */
-export function UsageCards({ rows }) {
+/** capHref(row): optional link to where an admin changes that business's caps. */
+export function UsageCards({ rows, capHref }) {
   return (
     <ul className="grid gap-4 lg:grid-cols-2">
       {rows.map((r) => (
@@ -51,6 +53,11 @@ export function UsageCards({ rows }) {
           <Meter label={`Voice minutes, ${r.businessName}`} used={r.voiceMinutesUsed} limit={r.voiceMinutesLimit} unit="min" />
           <Meter label={`Chat sessions, ${r.businessName}`} used={r.chatSessionsUsed} limit={r.chatSessionsLimit} unit="chats" />
           <ChannelStates channels={r.channels} />
+          {capHref && (
+            <Link to={capHref(r)} className="inline-flex min-h-11 items-center text-sm font-medium text-blue underline-offset-4 hover:underline">
+              Change caps for {r.businessName}
+            </Link>
+          )}
         </li>
       ))}
     </ul>

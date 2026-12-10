@@ -1,16 +1,21 @@
-import { fieldErrors, loginSchema, mfaSchema, resetRequestSchema, SPECIFIC_ERROR_CODES } from '@pulse/shared'
+import { fieldErrors, loginSchema, mfaSchema, resetRequestSchema, MFA_REQUIRED_ROLES, SPECIFIC_ERROR_CODES, USER_ROLES } from '@pulse/shared'
 import { sendError } from '../errors.js'
-import { SESSION_COOKIE, CHALLENGE_COOKIE, SUSPENDED_MESSAGE, businessesFor, meBody } from '../auth/plugin.js'
+import { SESSION_COOKIE, CHALLENGE_COOKIE, SIGN_IN_STATUSES, SUSPENDED_MESSAGE, businessesFor, meBody } from '../auth/plugin.js'
 
 const WRONG_CREDENTIALS = 'That email and password do not match. Check them and try again.'
 const WRONG_CODE = 'That code did not work. Enter the latest code from your authenticator app.'
 const CHALLENGE_GONE = 'Your sign-in timed out. Enter your email and password again.'
-const signedIn = ['staff', 'admin']
+const SETUP_FAILED = 'That code did not work. Check the time on your phone and enter the latest code.'
+const ALREADY_ON = 'Two-step sign-in is already on for this account.'
+const signedIn = USER_ROLES
 
 /**
- * Sign-in endpoints (spec 11, docs/api.md). The provider checks passwords and codes; this file
- * decides who may sign in and issues the session. Every wrong email or password gets the same
- * message, and "suspended" is only revealed after a correct password.
+ * Sign-in endpoints (spec 11, docs/api.md). One form for every role: the provider checks passwords
+ * and codes; this file decides who may sign in and issues the session, and /api/me then says which
+ * home (/admin, /leads or /app) the role works in. Every wrong email or password gets the same
+ * message; "suspended" and "MFA not set up" are only revealed after a correct password.
+ * Admins and lead staff must pass MFA (MFA_REQUIRED_ROLES): one without it sets it up during sign-in
+ * (first sign-in, or after an admin reset it). Owners and business staff may turn it on in Settings.
  */
 export default async function authRoutes(app, { provider, rateLimit }) {
   const { db, sessions } = app
@@ -32,15 +37,51 @@ export default async function authRoutes(app, { provider, rateLimit }) {
     const { token } = await sessions.create(user.id, 'session')
     await db.query('update users set last_sign_in_at = now() where id = $1', [user.id])
     reply.setSessionCookie(SESSION_COOKIE, token)
-    const businesses = await businessesFor(db, { user_id: user.id, role: user.role })
+    const businesses = await businessesFor(db, { user_id: user.id, role: user.role, tenant_id: user.tenant_id })
     return meBody(user, businesses)
+  }
+
+  const logMfaOn = (user) =>
+    db.query(
+      `insert into activity_log (tenant_id, actor_id, action, entity_type, entity_id) values ($1, $2, 'user.mfa_enabled', 'user', $2)`,
+      [user.tenant_id ?? null, user.id],
+    )
+
+  /** Starts an MFA setup challenge: the secret goes to the person once, never into a log. */
+  async function startSetup(request, reply, user) {
+    const setup = await provider.startMfaSetup({ email: user.email })
+    await sessions.remove(request.cookies[CHALLENGE_COOKIE])
+    const { token } = await sessions.create(user.id, 'mfa_setup', { providerState: setup.state })
+    reply.setSessionCookie(CHALLENGE_COOKIE, token)
+    reply.header('Cache-Control', 'no-store')
+    return { secret: setup.secret, uri: setup.uri }
+  }
+
+  /** Checks the code against a setup challenge; on success MFA is on for that person. */
+  async function finishSetup(request, reply, code, { userId = null } = {}) {
+    const setup = await sessions.find(request.cookies[CHALLENGE_COOKIE], 'mfa_setup')
+    if (!setup || (userId && setup.user_id !== userId)) {
+      reply.clearSessionCookie(CHALLENGE_COOKIE)
+      return { error: () => sendError(reply, 401, { message: CHALLENGE_GONE }) }
+    }
+    if (!(await provider.confirmMfaSetup(setup.provider_state, code))) {
+      const canRetry = await sessions.failAttempt(setup)
+      if (!canRetry) reply.clearSessionCookie(CHALLENGE_COOKIE)
+      return { error: () => sendError(reply, canRetry ? 422 : 401, canRetry ? { fieldErrors: { code: [SETUP_FAILED] } } : { message: CHALLENGE_GONE }) }
+    }
+    await sessions.removeByHash(setup.token_hash)
+    reply.clearSessionCookie(CHALLENGE_COOKIE)
+    await db.query('update users set mfa_enabled = true where id = $1', [setup.user_id])
+    const user = { id: setup.user_id, email: setup.email, name: setup.name, role: setup.role, status: setup.status, tenant_id: setup.tenant_id }
+    await logMfaOn(user)
+    return { user }
   }
 
   async function canSignIn(user) {
     if (user.status !== 'active') return false
     if (user.role === 'admin') return true
-    const businesses = await businessesFor(db, { user_id: user.id, role: user.role })
-    return businesses.some((b) => b.tenantStatus === 'active')
+    const businesses = await businessesFor(db, { user_id: user.id, role: user.role, tenant_id: user.tenant_id })
+    return businesses.some((b) => SIGN_IN_STATUSES.includes(b.tenantStatus))
   }
 
   app.post('/api/auth/login', { config: { access: 'visitor', rateLimit } }, async (request, reply) => {
@@ -50,7 +91,7 @@ export default async function authRoutes(app, { provider, rateLimit }) {
     const verified = await provider.verifyPassword(input.email, input.password)
     const { rows } = verified
       ? await db.query(
-          `select id, email, name, role, status from users
+          `select id, email, name, role, status, tenant_id, mfa_enabled from users
             where ($1::uuid is not null and auth_user_id = $1) or (auth_user_id is null and email = $2)
             limit 1`,
           [verified.authUserId, input.email],
@@ -62,8 +103,15 @@ export default async function authRoutes(app, { provider, rateLimit }) {
     if (verified.authUserId) await db.query('update users set auth_user_id = $2 where id = $1 and auth_user_id is null', [user.id, verified.authUserId])
     // Local dev only: the dev provider (refused in production) can skip the code step (DEV_SKIP_MFA=true).
     if (provider.skipMfa) return startSession(request, reply, user)
+    // Dev sign-in: users.mfa_enabled decides. Supabase: a verified factor decides, mirrored here.
+    const mfaOn = provider.mfaStateInApi ? user.mfa_enabled : Boolean(verified.mfa)
+    if (!provider.mfaStateInApi && mfaOn !== user.mfa_enabled) await db.query('update users set mfa_enabled = $2 where id = $1', [user.id, mfaOn])
 
-    if (verified.mfa) {
+    if (!mfaOn && MFA_REQUIRED_ROLES.includes(user.role)) {
+      return { mfaSetup: await startSetup(request, reply, user) }
+    }
+
+    if (mfaOn) {
       await sessions.remove(request.cookies[CHALLENGE_COOKIE])
       const { token } = await sessions.create(user.id, 'mfa_challenge', { providerState: verified.mfa.state })
       reply.setSessionCookie(CHALLENGE_COOKIE, token)
@@ -89,9 +137,33 @@ export default async function authRoutes(app, { provider, rateLimit }) {
 
     await sessions.removeByHash(challenge.token_hash)
     reply.clearSessionCookie(CHALLENGE_COOKIE)
-    const user = { id: challenge.user_id, email: challenge.email, name: challenge.name, role: challenge.role, status: challenge.status }
+    const user = { id: challenge.user_id, email: challenge.email, name: challenge.name, role: challenge.role, status: challenge.status, tenant_id: challenge.tenant_id }
     if (!(await canSignIn(user))) return suspended(reply)
     return startSession(request, reply, user)
+  })
+
+  // Sign-in for someone who must use MFA and has none: confirm the first code, then signed in.
+  app.post('/api/auth/mfa/setup', { config: { access: 'visitor', rateLimit } }, async (request, reply) => {
+    const input = parse(mfaSchema, request.body, reply)
+    if (!input) return reply
+    const done = await finishSetup(request, reply, input.code)
+    if (done.error) return done.error()
+    if (!(await canSignIn(done.user))) return suspended(reply)
+    return startSession(request, reply, done.user)
+  })
+
+  // Settings: a signed-in person turns MFA on (offered to owners and staff; required for the rest).
+  app.post('/api/auth/mfa/enroll', { config: { access: signedIn, rateLimit } }, async (request, reply) => {
+    const { rows } = await db.query('select mfa_enabled from users where id = $1', [request.user.id])
+    if (rows[0]?.mfa_enabled) return sendError(reply, 409, { message: ALREADY_ON })
+    return startSetup(request, reply, { id: request.user.id, email: request.user.email })
+  })
+  app.post('/api/auth/mfa/enroll/confirm', { config: { access: signedIn, rateLimit } }, async (request, reply) => {
+    const input = parse(mfaSchema, request.body, reply)
+    if (!input) return reply
+    const done = await finishSetup(request, reply, input.code, { userId: request.user.id })
+    if (done.error) return done.error()
+    return { mfaEnabled: true }
   })
 
   app.post('/api/auth/reset', { config: { access: 'visitor', rateLimit } }, async (request, reply) => {

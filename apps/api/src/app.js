@@ -6,7 +6,10 @@ import authRoutes from './routes/auth.js'
 import scopedRoutes from './routes/scoped.js'
 import leadRoutes from './routes/leads.js'
 import usageRoutes from './routes/usage.js'
+import businessDashboardRoutes from './routes/business.js'
 import adminRoutes from './routes/admin.js'
+import adminPanelRoutes from './routes/adminPanel.js'
+import planRequestRoutes from './routes/planRequests.js'
 import widgetRoutes from './routes/widget.js'
 import voiceRoutes from './routes/voice.js'
 import demoRoutes from './routes/demo.js'
@@ -99,7 +102,10 @@ export function buildApp({
     await scope.register(scopedRoutes)
     await scope.register(leadRoutes, { notifier: app.notifier })
     await scope.register(usageRoutes, { now })
+    await scope.register(businessDashboardRoutes, { now, log: (line) => app.log.info(line) })
     await scope.register(adminRoutes, { now })
+    await scope.register(adminPanelRoutes, { provider: authProvider, now, log: (line) => app.log.info(line) })
+    await scope.register(planRequestRoutes, { rateLimit: inquiryRateLimit, now, log: (line) => app.log.info(line) })
     await scope.register(widgetRoutes, { provider: chatProvider, rateLimit: chatRateLimit, now, ...(widgetDir ? { widgetDir } : {}) })
     await scope.register(voiceRoutes, { secret: voiceSecret, aiProvider: voiceAiProvider, notifier: app.notifier, rateLimit: voiceRateLimit, now })
     await scope.register(demoRoutes, { provider: demoProvider, rateLimit: demoRateLimit, dailyBudgetUsd: demoDailyBudgetUsd, ...(now ? { now } : {}) })

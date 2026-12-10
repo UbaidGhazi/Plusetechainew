@@ -2,23 +2,45 @@ import { useSearchParams } from 'react-router'
 import { EmptyState, ErrorState, Skeleton } from '../components/ui/index.js'
 import { buttonClasses } from '../components/ui/buttonStyles.js'
 import { useAuth } from '../lib/auth.jsx'
-import { usageQueryString, useUsage } from '../features/admin/api.js'
+import { usageQueryString, useTenants, useUsage } from '../features/admin/api.js'
 import { UsageCards } from '../features/admin/UsageCards.jsx'
 import { PageHeader } from '../layouts/PageHeader.jsx'
 
 // /app/usage (spec 11): minutes and chats against the package allowance for one billing cycle.
 // Amber from 80%, red at the limit. Allowances reset each cycle; nothing carries over.
+// /admin/usage is the same screen across customers, with an account filter and links to the caps.
 
 const selectClass =
   'a-colors h-10 rounded-pill border border-line-2 bg-page px-3 text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue'
 
+function AccountFilter({ value, onChange }) {
+  const tenants = useTenants()
+  const accounts = (tenants.data ?? []).filter((t) => !t.internal)
+  return (
+    <div>
+      <label htmlFor="usage-account" className="sr-only">
+        Customer account
+      </label>
+      <select id="usage-account" value={value} onChange={(e) => onChange(e.target.value)} className={selectClass}>
+        <option value="">All customers</option>
+        {accounts.map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
 export default function Usage() {
   const [params, setParams] = useSearchParams()
   const { me, user } = useAuth()
-  const filters = { cycle: params.get('cycle') ?? 'current', businessId: params.get('businessId') ?? '' }
+  const isAdmin = user?.role === 'admin'
+  const filters = { cycle: params.get('cycle') ?? 'current', businessId: params.get('businessId') ?? '', tenantId: isAdmin ? (params.get('tenantId') ?? '') : '' }
   const usage = useUsage(filters)
   const businesses = me?.businesses ?? []
-  const showBusinessFilter = user?.role === 'admin' || businesses.length > 1
+  const showBusinessFilter = !isAdmin && businesses.length > 1
 
   const update = (key, value) => {
     const next = new URLSearchParams(params)
@@ -32,7 +54,7 @@ export default function Usage() {
       <PageHeader
         id="usage-title"
         title="Usage"
-        eyebrow="Dashboard"
+        eyebrow={isAdmin ? 'Admin panel' : 'Dashboard'}
         description="Allowances reset at the start of each billing cycle. Unused minutes and chats do not carry over."
         tint="price-cyan"
         actions={
@@ -52,6 +74,7 @@ export default function Usage() {
             <option value="previous">Previous cycle</option>
           </select>
         </div>
+        {isAdmin && <AccountFilter value={filters.tenantId} onChange={(v) => update('tenantId', v)} />}
         {showBusinessFilter && (
           <div>
             <label htmlFor="usage-business" className="sr-only">
@@ -79,7 +102,7 @@ export default function Usage() {
       ) : usage.data.rows.length === 0 ? (
         <EmptyState title="No usage to show" message="No business matches this filter." />
       ) : (
-        <UsageCards rows={usage.data.rows} />
+        <UsageCards rows={usage.data.rows} capHref={isAdmin ? (r) => `/admin/tenants/${r.tenantId}?tab=channels` : undefined} />
       )}
     </section>
   )

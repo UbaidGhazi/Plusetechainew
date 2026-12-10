@@ -4,6 +4,7 @@ import { planByCode, solutionBySlug } from '@pulse/shared'
 import { PageLoading } from '../components/ui/PageLoading.jsx'
 import { BRAND } from '../features/landing/content.js'
 import { useTitle } from '../lib/useTitle.js'
+import { usePageMeta } from '../lib/seo.js'
 import NotFound from './NotFound.jsx'
 
 // /solutions/:slug/demo: the free demo for one product, each loaded only when opened.
@@ -32,6 +33,7 @@ export default function SolutionDemo() {
   const solution = solutionBySlug(slug)
   const demo = solution && DEMOS[slug]
   useTitle(demo ? `${demo.title} · ${BRAND}` : `Page not found · ${BRAND}`)
+  usePageMeta(`/solutions/${slug}/demo`)
 
   if (!demo) {
     return (

@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ROLE_HOMES } from '@pulse/shared'
 import { api, ApiError, resetCsrfToken } from './apiClient.js'
 
 // Who is signed in comes from GET /api/me (the session is an HTTP-only cookie the code can't read).
@@ -54,4 +55,5 @@ export function signOutLocally(queryClient, reason) {
   queryClient.setQueryData(ME_KEY, null)
 }
 
-export const homeFor = (user) => (user?.role === 'admin' ? '/admin/tenants' : '/app/leads')
+/** Where a signed-in person works: the server's answer (/admin, /leads or /app). */
+export const homeFor = (me) => me?.home ?? ROLE_HOMES[me?.user?.role] ?? '/login'

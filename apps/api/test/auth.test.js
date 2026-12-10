@@ -316,7 +316,7 @@ describe('business scope', () => {
     expect(JSON.stringify(tenant)).not.toMatch(/monthly_rate|monthlyRate|setupFee/)
 
     const admin = await signIn('admin@pulse.test')
-    expect((await request('GET', '/api/tenant', { jar: admin.jar })).statusCode).toBe(404)
+    expect((await request('GET', '/api/tenant', { jar: admin.jar })).statusCode).toBe(403)
   })
 })
 
@@ -328,6 +328,7 @@ describe('auth provider choice', () => {
     expect(authProviderFromEnv({}).name).toBe('dev')
     expect(authProviderFromEnv({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'k' }).name).toBe('supabase')
   })
+
   it('skips the code step only for the dev sign-in with DEV_SKIP_MFA=true', async () => {
     expect(authProviderFromEnv({}).skipMfa).toBe(false)
     expect(authProviderFromEnv({ DEV_SKIP_MFA: 'true' }).skipMfa).toBe(true)

@@ -1,0 +1,41 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '../../lib/apiClient.js'
+
+// Server data for the business dashboard (/api/app/*). The API decides who may see what: a
+// screen outside the plan answers 404, so nothing here filters for permission.
+
+const KEY = 'app'
+
+export const useOverview = () => useQuery({ queryKey: [KEY, 'overview'], queryFn: () => api('/app/overview') })
+
+export function useCalls({ businessId = '', page = 1 }) {
+  const qs = new URLSearchParams()
+  if (businessId) qs.set('businessId', businessId)
+  if (page > 1) qs.set('page', String(page))
+  const s = qs.toString()
+  return useQuery({ queryKey: [KEY, 'calls', s], queryFn: () => api(`/app/calls${s ? `?${s}` : ''}`), placeholderData: keepPreviousData })
+}
+
+export const useChatWidget = () => useQuery({ queryKey: [KEY, 'chat-widget'], queryFn: () => api('/app/chat-widget') })
+export const useBusinesses = () => useQuery({ queryKey: [KEY, 'businesses'], queryFn: () => api('/app/businesses') })
+export const useBusiness = (id) => useQuery({ queryKey: [KEY, 'business', id], queryFn: () => api(`/app/businesses/${id}`) })
+export const useAgents = () => useQuery({ queryKey: [KEY, 'agents'], queryFn: () => api('/app/agents') })
+export const useBilling = () => useQuery({ queryKey: [KEY, 'billing'], queryFn: () => api('/app/billing') })
+export const useTeam = () => useQuery({ queryKey: [KEY, 'team'], queryFn: () => api('/app/team') })
+export const useSettings = () => useQuery({ queryKey: [KEY, 'settings'], queryFn: () => api('/app/settings') })
+
+/** Any change here can show up on several screens, so every dashboard query is refreshed. */
+function useAppMutation(mutationFn) {
+  const queryClient = useQueryClient()
+  return useMutation({ mutationFn, onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }) })
+}
+
+export const useUpdateHours = () => useAppMutation(({ id, ...body }) => api(`/app/businesses/${id}`, { method: 'PATCH', body }))
+export const useChangeRequest = () => useAppMutation((body) => api('/app/change-requests', { method: 'POST', body }))
+export const useInvite = () => useAppMutation((body) => api('/app/team', { method: 'POST', body }))
+export const useRemoveMember = () => useAppMutation((id) => api(`/app/team/${id}`, { method: 'DELETE' }))
+export const useUpdateSettings = () => useAppMutation((body) => api('/app/settings', { method: 'PATCH', body }))
+
+// Setup of a new account (step 6): only while the account is onboarding; otherwise 404.
+export const useSetup = () => useQuery({ queryKey: [KEY, 'setup'], queryFn: () => api('/app/setup') })
+export const useSubmitActivation = () => useAppMutation((body) => api('/app/activation', { method: 'POST', body }))

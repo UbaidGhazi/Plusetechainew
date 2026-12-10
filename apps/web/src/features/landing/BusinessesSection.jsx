@@ -4,6 +4,7 @@ import { buttonClasses } from '../../components/ui/buttonStyles.js'
 import { cx } from '../../lib/cx.js'
 import { BUSINESSES_INTRO } from './content.js'
 import { ScaleToFit } from './ScaleToFit.jsx'
+import { SampleNote } from './SampleLabel.jsx'
 
 // "One dashboard": a business record in the style of the staff app, with a switcher across a few
 // example businesses. It moves to the next business every few seconds while on screen, until the
@@ -154,17 +155,18 @@ export function BusinessesSection() {
   return (
     <section id="businesses" aria-labelledby="businesses-title" className="relative scroll-mt-16 overflow-hidden bg-soft">
       <div aria-hidden="true" className="biz-lines pointer-events-none absolute inset-x-0 top-[38%] h-72" />
-      <div className="relative mx-auto max-w-7xl border-x-[0.5px] border-line-2 px-4 pt-20 pb-20 md:px-10 md:pt-28 md:pb-28">
+      <div className="relative mx-auto max-w-7xl border-x-[0.5px] border-line-2 px-4 pt-14 pb-14 md:px-10 md:pt-28 md:pb-28">
         <div className="mx-auto max-w-4xl text-center">
           <span className="inline-block rounded-control bg-blue-tint px-2.5 py-1 text-sm font-medium text-blue-ink">{BUSINESSES_INTRO.tag}</span>
-          <h2 id="businesses-title" className="mt-6 text-3xl leading-[1.12] font-semibold tracking-[-0.03em] text-balance md:text-5xl">
-            {BUSINESSES_INTRO.headline} <span className="text-text-2">{BUSINESSES_INTRO.sub}</span>
+          <h2 id="businesses-title" className="mt-5 text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.03em] text-balance md:mt-6 md:text-[2.75rem] md:leading-[1.1]">
+            {BUSINESSES_INTRO.headline}
           </h2>
+          <p className="mx-auto mt-3 max-w-3xl text-base leading-[1.55] text-pretty text-text-2 md:mt-4 md:text-xl">{BUSINESSES_INTRO.sub}</p>
           <a href="#demo" className={buttonClasses({ variant: 'secondary', className: 'mt-8' })}>{BUSINESSES_INTRO.cta}</a>
         </div>
 
-        <div ref={ref} className="mx-auto mt-16 max-w-6xl md:mt-24">
-          <div role="group" aria-label="Example businesses" className="mb-4 flex flex-wrap justify-center gap-2">
+        <div ref={ref} className="mx-auto mt-10 max-w-6xl md:mt-24">
+          <div role="group" aria-label="Example businesses" className="flex flex-wrap justify-center gap-2">
             {BUSINESSES.map((x, i) => (
               <button
                 key={x.id}
@@ -176,7 +178,7 @@ export function BusinessesSection() {
                 }}
                 className={cx(
                   'a-colors inline-flex min-h-11 items-center gap-2 rounded-pill border-[0.5px] px-3.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
-                  i === index ? 'border-dark-2 bg-dark-2 text-white' : 'border-line-4 bg-white/70 text-text hover:bg-white',
+                  i === index ? 'border-navy bg-navy text-white' : 'border-line-4 bg-white/70 text-text hover:bg-white',
                 )}
               >
                 <span aria-hidden="true" className={cx('size-2 rounded-pill bg-linear-to-br', x.tone)} />
@@ -184,15 +186,17 @@ export function BusinessesSection() {
               </button>
             ))}
           </div>
+          <SampleNote className="mt-3 mb-4 text-center" />
 
           <div className="relative">
             <div aria-hidden="true" className="biz-glow pointer-events-none absolute -inset-10" />
-            {/* Always the desktop layout; on screens narrower than it, scaled down to fit complete. */}
-            <ScaleToFit width={900}>
+            {/* The desktop layout, scaled down to fit on tablets. Phones (under 640 px wide: 608 px of space) get a
+                stacked layout at full size instead, since the scaled picture is too small to read. */}
+            <ScaleToFit width={900} fluidBelow={608}>
               <article
                 key={b.id}
                 aria-label={`Example business record: ${b.name}`}
-                className="biz-in relative grid grid-cols-[19rem_minmax(0,1fr)] gap-8 rounded-[20px] border-[0.5px] border-white/80 bg-white/80 p-7 shadow-[0_30px_80px_-40px_rgb(76_29_149/0.45)] backdrop-blur-xl"
+                className="biz-in relative grid gap-6 rounded-[20px] border-[0.5px] border-white/80 bg-white/80 p-5 shadow-[0_30px_80px_-40px_rgb(76_29_149/0.45)] backdrop-blur-xl sm:grid-cols-[19rem_minmax(0,1fr)] sm:gap-8 sm:p-7"
               >
                 <Profile b={b} />
                 <Highlights b={b} />
@@ -267,7 +271,7 @@ function Highlights({ b }) {
   return (
     <div className="min-w-0">
       <p className="flex items-center gap-2 font-medium text-text-strong"><Icon d={I.grid} /> Highlights</p>
-      <div className="mt-4 grid grid-cols-3 gap-3">
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Card title="Summary" icon={I.spark} className="biz-summary col-span-2">
           <p className="line-clamp-2 text-[15px] text-text-strong">{b.summary}</p>
         </Card>

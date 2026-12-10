@@ -1,4 +1,4 @@
-import { mkdir } from 'node:fs/promises'
+import { mkdir, rename } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import { createDb, migrate, seed } from '@pulse/db'
@@ -18,9 +18,25 @@ export async function openDatabase(env = process.env) {
   }
   const memory = env.DB_MEMORY === 'true'
   if (!memory) await mkdir(path.dirname(LOCAL_DIR), { recursive: true })
-  const db = await createDb({ url: '', dataDir: memory ? undefined : LOCAL_DIR })
+  const db = memory ? await createDb({ url: '' }) : await openLocal()
   await migrate(db)
   const { rows } = await db.query('select count(*)::int as n from tenants')
   if (rows[0].n === 0) await seed(db)
   return db
+}
+
+/**
+ * The local dev database. A dev API that was killed instead of stopped (the desktop app closing,
+ * a watch restart) can leave .data/pglite unreadable, and then every sign-in fails. In that case
+ * the folder is moved aside (kept, not deleted) and a fresh one is seeded, so dev always starts.
+ */
+async function openLocal() {
+  try {
+    return await createDb({ url: '', dataDir: LOCAL_DIR })
+  } catch (err) {
+    const aside = `${LOCAL_DIR}-damaged-${new Date().toISOString().replace(/[:.]/g, '-')}`
+    await rename(LOCAL_DIR, aside)
+    console.warn(`[db] local database could not be opened (${err.message}); moved to ${aside} and starting fresh`)
+    return createDb({ url: '', dataDir: LOCAL_DIR })
+  }
 }

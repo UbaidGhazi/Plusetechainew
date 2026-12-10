@@ -1,8 +1,10 @@
 import { cycleFor, previousCycle, todayIn, toCsv, USAGE_WARN_RATIO } from '@pulse/shared'
 
-// Usage per business per billing cycle (spec 11, 12). The cycle follows the tenant's billing day,
+// Usage per business per billing cycle (spec 11, 12). The cycle follows the business's billing day,
 // and an event counts on the day it happened in the business's own time zone. Allowances reset
-// every cycle; nothing carries over.
+// every cycle; nothing carries over. The limit is, in order: the channel's own cap (set per business
+// by an admin), the allowance agreed for the account (e.g. a 100-minute pilot), or the allowance of
+// the plan version the business is on. The phone and chat services enforce the same limit.
 
 /** The cycle asked for ('current', 'previous' or any date inside it) for one business. */
 export function cycleOf(spec, { timeZone, billingDay }, now) {
@@ -18,8 +20,11 @@ export function cycleOf(spec, { timeZone, billingDay }, now) {
  */
 export async function usageRows(db, { businessIds = null, cycle = 'current', now = new Date() } = {}) {
   const { rows: businesses } = await db.query(
-    `select b.id, b.name, b.time_zone, t.billing_day, t.allowances
+    `select b.id, b.name, b.tenant_id, b.time_zone, coalesce(s.billing_day, t.billing_day) as billing_day,
+            coalesce(p.allowances, '{}') || t.allowances as allowances
        from businesses b join tenants t on t.id = b.tenant_id
+       left join subscriptions s on s.business_id = b.id
+       left join plans p on p.code = s.plan_code and p.version = s.plan_version
       ${businessIds ? 'where b.id = any($1::uuid[])' : ''}
       order by b.name`,
     businessIds ? [businessIds] : [],
@@ -40,23 +45,26 @@ export async function usageRows(db, { businessIds = null, cycle = 'current', now
     [ids, cycles.map((c) => c.start), cycles.map((c) => c.end)],
   )
   const { rows: channels } = await db.query(
-    `select business_id, kind, state from channels where business_id = any($1::uuid[]) order by kind`,
+    `select business_id, kind, state, monthly_limit from channels where business_id = any($1::uuid[]) order by kind`,
     [ids],
   )
 
   const round = (n) => Math.round(Number(n) * 100) / 100
   return businesses.map((b, i) => {
     const sum = sums.find((s) => s.business_id === b.id) ?? { voice: 0, chat: 0 }
+    const own = channels.filter((c) => c.business_id === b.id)
+    const cap = (kind, allowance) => own.find((c) => c.kind === kind)?.monthly_limit ?? b.allowances?.[allowance] ?? null
     return {
       businessId: b.id,
       businessName: b.name,
+      tenantId: b.tenant_id,
       cycleStart: cycles[i].start,
       cycleEnd: cycles[i].end,
       voiceMinutesUsed: round(sum.voice),
-      voiceMinutesLimit: b.allowances?.voiceMinutes ?? null,
+      voiceMinutesLimit: cap('voice', 'voiceMinutes'),
       chatSessionsUsed: round(sum.chat),
-      chatSessionsLimit: b.allowances?.chatSessions ?? null,
-      channels: channels.filter((c) => c.business_id === b.id).map((c) => ({ kind: c.kind, state: c.state })),
+      chatSessionsLimit: cap('web_chat', 'chatSessions'),
+      channels: own.map((c) => ({ kind: c.kind, state: c.state })),
     }
   })
 }

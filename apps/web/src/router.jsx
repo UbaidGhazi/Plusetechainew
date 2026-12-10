@@ -1,6 +1,8 @@
 import { Navigate } from 'react-router'
 import { PublicLayout } from './layouts/PublicLayout.jsx'
-import { RequireRole, RedirectIfSignedIn } from './lib/guards.jsx'
+import { SUBSCRIBER_ROLES, USER_ROLES } from '@pulse/shared'
+import { RequireOnboarding, RequireRole, RequireScreen, RedirectIfSignedIn } from './lib/guards.jsx'
+import { APP_SCREEN_PATHS } from './lib/screens.js'
 import Subscriptions from './pages/Subscriptions.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { PageLoading } from './components/ui/PageLoading.jsx'
@@ -12,6 +14,15 @@ const page = (load) => ({
   lazy: async () => ({ Component: (await load()).default }),
   hydrateFallbackElement: <PageLoading />,
 })
+
+/** The lead tracker at one base path; a lead opens over the list (a drawer on desktop, a full page on phones). */
+const leadRoutes = (path) => ({
+  path,
+  ...page(() => import('./pages/Leads.jsx')),
+  children: [{ path: ':id', ...page(() => import('./pages/LeadDetail.jsx')) }],
+})
+/** A business dashboard route that shows "not found" unless the person's plan and role open it. */
+const screen = (name, route) => ({ element: <RequireScreen screen={name} />, children: [route] })
 
 // /demo/client-site exists only in dev and staging builds.
 const showDemo = import.meta.env.DEV || import.meta.env.VITE_APP_ENV === 'staging'
@@ -25,6 +36,8 @@ export const routes = [
   { path: '/subscriptions', element: <Subscriptions /> },
   // Pricing: its own page with the landing navbar and footer, loaded on demand.
   { path: '/pricing', ...page(() => import('./pages/Pricing.jsx')) },
+  // Plan request (step 6): no account is created until Deskavo approves it.
+  { path: '/signup', ...page(() => import('./pages/Signup.jsx')) },
   // Solutions: the landing navbar and footer around lazy-loaded product pages.
   {
     lazy: async () => ({ Component: (await import('./layouts/SiteLayout.jsx')).SiteLayout }),
@@ -49,28 +62,52 @@ export const routes = [
       { path: '*', element: <NotFound /> },
     ],
   },
+  // The three dashboards share one layout. Each role has one home: admins /admin, lead staff
+  // /leads, subscribers /app. Anyone opening another role's area is sent to their own home.
   {
-    element: <RequireRole roles={['staff', 'admin']} />,
+    element: <RequireRole roles={USER_ROLES} />,
     children: [
       {
         lazy: async () => ({ Component: (await import('./layouts/DashboardLayout.jsx')).DashboardLayout }),
         hydrateFallbackElement: <PageLoading />,
         children: [
-          { path: '/app', element: <Navigate to="/app/leads" replace /> },
-          {
-            // The lead detail opens over the list (a drawer on desktop, a full page on phones).
-            path: '/app/leads',
-            ...page(() => import('./pages/Leads.jsx')),
-            children: [{ path: ':id', ...page(() => import('./pages/LeadDetail.jsx')) }],
-          },
-          { path: '/app/usage', ...page(() => import('./pages/Usage.jsx')) },
           {
             element: <RequireRole roles={['admin']} />,
             children: [
-              { path: '/admin', element: <Navigate to="/admin/tenants" replace /> },
+              { path: '/admin', ...page(() => import('./pages/admin/Overview.jsx')) },
               { path: '/admin/tenants', ...page(() => import('./pages/Tenants.jsx')) },
               { path: '/admin/tenants/:id', ...page(() => import('./pages/Tenant.jsx')) },
+              leadRoutes('/admin/leads'),
+              { path: '/admin/approvals', ...page(() => import('./pages/admin/Approvals.jsx')) },
+              { path: '/admin/plans', ...page(() => import('./pages/admin/Plans.jsx')) },
+              { path: '/admin/usage', ...page(() => import('./pages/Usage.jsx')) },
+              { path: '/admin/users', ...page(() => import('./pages/admin/Users.jsx')) },
               { path: '/admin/activity', ...page(() => import('./pages/Activity.jsx')) },
+            ],
+          },
+          { element: <RequireRole roles={['lead_staff']} />, children: [leadRoutes('/leads')] },
+          {
+            // Business dashboard: each screen opens only if the plan and role include it.
+            element: <RequireRole roles={SUBSCRIBER_ROLES} />,
+            children: [
+              // A new account sets up first; every other /app page sends it here until it is live.
+              { element: <RequireOnboarding />, children: [{ path: '/app/setup', ...page(() => import('./pages/app/Setup.jsx')) }] },
+              screen('overview', { path: APP_SCREEN_PATHS.overview, ...page(() => import('./pages/app/Overview.jsx')) }),
+              screen('leads', leadRoutes(APP_SCREEN_PATHS.leads)),
+              screen('calls', { path: APP_SCREEN_PATHS.calls, ...page(() => import('./pages/app/Calls.jsx')) }),
+              screen('chat_widget', { path: APP_SCREEN_PATHS.chat_widget, ...page(() => import('./pages/app/ChatWidget.jsx')) }),
+              {
+                element: <RequireScreen screen="businesses" />,
+                children: [
+                  { path: APP_SCREEN_PATHS.businesses, ...page(() => import('./pages/app/Businesses.jsx')) },
+                  { path: `${APP_SCREEN_PATHS.businesses}/:id`, ...page(() => import('./pages/app/BusinessDetail.jsx')) },
+                ],
+              },
+              screen('agents', { path: APP_SCREEN_PATHS.agents, ...page(() => import('./pages/app/Agents.jsx')) }),
+              screen('usage', { path: APP_SCREEN_PATHS.usage, ...page(() => import('./pages/Usage.jsx')) }),
+              screen('billing', { path: APP_SCREEN_PATHS.billing, ...page(() => import('./pages/app/Billing.jsx')) }),
+              screen('team', { path: APP_SCREEN_PATHS.team, ...page(() => import('./pages/app/Team.jsx')) }),
+              screen('settings', { path: APP_SCREEN_PATHS.settings, ...page(() => import('./pages/app/Settings.jsx')) }),
             ],
           },
         ],

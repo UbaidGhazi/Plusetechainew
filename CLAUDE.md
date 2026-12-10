@@ -15,5 +15,6 @@ Build one plan section at a time.
 - Never commit .env or the handoff PDF.
 
 ## Commands
-- `npm run dev` (API on 3001, web on 5173 with /api proxy)
+- `npm run dev` (API on 3001, web on 5173 with /api proxy). The API does not restart on file changes: restart it by hand. `npm run dev:watch -w apps/api` watches, but its restarts can damage the local `.data/pglite` database (the repo is in OneDrive); fix with `npm run db:reset`.
 - `npm run lint`, `npm test`, `npm run build`, `npm run e2e`
+- `npm run check:built` after a build: no API key, secret or C$50 offer text in the built files

@@ -1,6 +1,6 @@
-import { sendError } from '../errors.js'
+import { SUBSCRIBER_ROLES } from '@pulse/shared'
 
-const signedIn = ['staff', 'admin']
+const signedIn = SUBSCRIBER_ROLES
 
 /**
  * GET /api/tenant: the staff member's own company with only the businesses they belong to.
@@ -9,8 +9,7 @@ const signedIn = ['staff', 'admin']
 export default async function scopedRoutes(app) {
   const { db } = app
 
-  app.get('/api/tenant', { config: { access: signedIn } }, async (request, reply) => {
-    if (request.user.role === 'admin') return sendError(reply, 404) // admins have no tenant
+  app.get('/api/tenant', { config: { access: signedIn } }, async (request) => {
     const ids = request.scope.businessIds
     const first = request.businesses[0]
     const { rows: businesses } = await db.query(

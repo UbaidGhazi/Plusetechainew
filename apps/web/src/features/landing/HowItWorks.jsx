@@ -153,7 +153,7 @@ function SceneApprove() {
           <Check /> Approved by Sam · Thursday 10:30 a.m.
         </p>
       </div>
-      <p className="mt-4 text-xs text-text-2">Nothing books itself. A person approves every time.</p>
+      <p className="mt-4 text-xs text-text-2">Your team confirms each appointment based on availability.</p>
     </div>
   )
 }

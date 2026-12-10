@@ -298,7 +298,7 @@ function ContentScene() {
   )
 }
 
-/* ---------- 3. WhatsApp Lead Desk Care: chat + lead record + saved replies ---------- */
+/* ---------- 3. WhatsApp Lead Desk: chat + lead record + saved replies ---------- */
 
 const WA_STAGES = [['New lead', 'blue'], ['Quote sent', 'purple'], ['Follow up', 'amber'], ['Booked', 'green']]
 
@@ -367,7 +367,7 @@ function WhatsAppScene() {
   )
 }
 
-/* ---------- 4. Review Reply Desk: ask box + review list, rating orbit ---------- */
+/* ---------- 4. Review Assistant: ask box + review list, rating orbit ---------- */
 
 const REVIEWS = [
   ['Emma R.', 5, 'Quick, friendly and on time.'],
@@ -424,7 +424,7 @@ function ReviewScene() {
   )
 }
 
-/* ---------- 5. Booking Assist: week calendar + request ---------- */
+/* ---------- 5. Booking Assistant: week calendar + request ---------- */
 
 const DAYS = ['Mon 10', 'Tue 11', 'Wed 12', 'Thu 13', 'Fri 14']
 const HOURS = ['9 am', '11 am', '1 pm', '3 pm']
@@ -638,7 +638,7 @@ function ReceptionistScene() {
   )
 }
 
-/* ---------- 8. Phone + Web Lead Desk: one follow-up list + channel orbit ---------- */
+/* ---------- 8. Unified Lead Desk: one follow-up list + channel orbit ---------- */
 
 const DUE = [
   ['Maya Chen', 'website', 'Saturday availability, due 2 pm'],

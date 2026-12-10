@@ -32,7 +32,7 @@ export function createSessionStore(db, now = () => Date.now()) {
     if (!token) return null
     const { rows } = await db.query(
       `select s.token_hash, s.user_id, s.csrf_token, s.provider_state, s.attempts, s.last_seen_at, s.expires_at,
-              u.email, u.name, u.role, u.status
+              u.email, u.name, u.role, u.status, u.tenant_id
          from auth_sessions s join users u on u.id = s.user_id
         where s.token_hash = $1 and s.kind = $2`,
       [hashToken(token), kind],

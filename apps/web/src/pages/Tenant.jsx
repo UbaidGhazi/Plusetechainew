@@ -6,14 +6,16 @@ import { TENANT_STATUS_CLASSES, TENANT_STATUS_LABELS, planName } from '../featur
 import { TenantTabs } from '../features/admin/TenantTabs.jsx'
 import { PageHeader } from '../layouts/PageHeader.jsx'
 import { AccountPanel, ChannelsPanel, ProfilePanel, RoutingPanel, UsagePanel } from '../features/admin/TenantPanels.jsx'
+import { AccessPanel } from '../features/admin/AccessPanel.jsx'
 
-// /admin/tenants/:id (spec 12): Profile, Routing, Channels, Usage and Account tabs.
+// /admin/tenants/:id (spec 12): Profile, Routing, Channels, Dashboard access, Usage and Account tabs.
 // The chosen tab is in the URL (?tab=channels) so a link can open it directly.
 
 const TABS = [
   { key: 'profile', label: 'Profile', Panel: ProfilePanel },
   { key: 'routing', label: 'Routing', Panel: RoutingPanel },
   { key: 'channels', label: 'Channels', Panel: ChannelsPanel },
+  { key: 'access', label: 'Dashboard access', Panel: AccessPanel },
   { key: 'usage', label: 'Usage', Panel: UsagePanel },
   { key: 'account', label: 'Account', Panel: AccountPanel },
 ]

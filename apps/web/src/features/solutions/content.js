@@ -65,7 +65,7 @@ export const PRODUCTS = {
     ],
   },
   'website-lead-desk': {
-    lead: 'A chat on your website that answers from your approved FAQs and captures every lead.',
+    lead: 'A chat on your website that answers from your approved FAQs and captures customer inquiries.',
     does: [
       'Answers visitor questions from your approved FAQs',
       'Labels every reply as AI',

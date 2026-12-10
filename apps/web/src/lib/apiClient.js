@@ -12,7 +12,7 @@ export class ApiError extends Error {
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 // Sign-in steps and public forms run without a session, so they have no CSRF token.
-const NO_CSRF = ['/auth/login', '/auth/mfa', '/auth/reset', '/inquiries']
+const NO_CSRF = ['/auth/login', '/auth/mfa', '/auth/mfa/setup', '/auth/reset', '/inquiries', '/plan-requests']
 
 let csrfToken = null
 let unauthorizedListener = null

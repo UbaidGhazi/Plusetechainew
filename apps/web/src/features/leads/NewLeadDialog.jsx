@@ -62,7 +62,7 @@ function NewLeadForm({ onDone }) {
       const lead = await create.mutateAsync(values)
       toast({ title: `Lead ${lead.ref} added`, variant: 'success' })
       onDone()
-      navigate(`/app/leads/${lead.id}`)
+      navigate(lead.id) // relative: opens under whichever lead list this dialog is on
     } catch (err) {
       const fields = err instanceof ApiError ? err.body?.error?.fieldErrors : null
       if (fields) {

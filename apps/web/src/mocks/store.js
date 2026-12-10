@@ -3,16 +3,30 @@
 // It follows the rules in docs/api.md (business scope, 404 not 403, versions, idempotency).
 import { buildSeed } from '@pulse/db/seed-data'
 import {
+  AGENT_GUIDES,
+  AGENT_LABELS,
+  APP_SCREENS,
+  APP_SCREEN_LABELS,
+  CHANNEL_KINDS,
+  CLOSABLE_SCREENS,
+  planScreens,
   CHAT_REPLIES_PER_SESSION,
   LEAD_CHANNEL_LABELS,
   LEAD_STATUS_LABELS,
+  MAX_FAQS,
+  PLANS,
+  ROLE_HOMES,
+  SUBSCRIBER_ROLES,
   USAGE_WARN_RATIO,
   chatGreeting,
+  screensFor,
+  unionScreens,
   cycleFor,
   dueDateProblem,
   isOverdue,
   matchFaq,
   nextBusinessDay,
+  planByCode,
   previousCycle,
   toCsv,
   todayIn,
@@ -45,20 +59,42 @@ export function createStore({ now = () => new Date() } = {}) {
     return db.users.find((u) => u.email === email?.toLowerCase()) ?? null
   }
 
-  /** Businesses the user may see: all for admins, memberships for staff. */
-  function scope(u) {
+  // Same rules as businessesFor in apps/api/src/auth/plugin.js.
+  const memberOf = (u) => db.memberships.filter((m) => m.userId === u.id).map((m) => m.businessId)
+  const internal = (businessId) => Boolean(tenantOf(businessId)?.internal)
+  /** Businesses the user can see, before any screen check. */
+  function visible(u) {
     if (u.role === 'admin') return db.businesses.map((b) => b.id)
-    return db.memberships.filter((m) => m.userId === u.id).map((m) => m.businessId)
+    if (u.role === 'lead_staff') return memberOf(u).filter(internal)
+    if (u.role === 'owner') return db.businesses.filter((b) => b.tenantId === u.tenantId && !internal(b.id)).map((b) => b.id)
+    return memberOf(u).filter((id) => business(id).tenantId === u.tenantId && !internal(id))
+  }
+  const subscriptionOf = (businessId) => db.subscriptions.find((s) => s.businessId === businessId) ?? null
+  function screensOf(u, businessId) {
+    if (u.role === 'lead_staff') return ['leads']
+    if (u.role === 'admin') return []
+    if (tenantOf(businessId)?.status === 'onboarding') return [] // only the setup page (step 6)
+    return screensFor(u.role, subscriptionOf(businessId))
+  }
+  /** Businesses the user may reach through one screen (leads by default): all for admins. */
+  function scope(u, screen = 'leads') {
+    if (u.role === 'admin') return db.businesses.map((b) => b.id)
+    return visible(u).filter((id) => screensOf(u, id).includes(screen))
   }
   const inScope = (u, businessId) => scope(u).includes(businessId)
 
   function me(u) {
-    const ids = scope(u)
-    const tenant = u.role === 'admin' ? null : tenantOf(ids[0])
+    const ids = visible(u)
+    const tenant = SUBSCRIBER_ROLES.includes(u.role) ? tenantOf(ids[0]) : null
+    const businesses = ids.map((id) => business(id)).map((b) => ({
+      id: b.id, name: b.name, timeZone: b.timeZone, planCode: subscriptionOf(b.id)?.planCode ?? null, screens: screensOf(u, b.id),
+    }))
     return {
       user: { id: u.id, name: u.name, email: u.email, role: u.role },
+      home: ROLE_HOMES[u.role],
       tenant: tenant ? { id: tenant.id, name: tenant.name, status: tenant.status } : null,
-      businesses: ids.map((id) => business(id)).map((b) => ({ id: b.id, name: b.name, timeZone: b.timeZone })),
+      businesses,
+      screens: SUBSCRIBER_ROLES.includes(u.role) ? unionScreens(businesses.map((b) => b.screens)) : [],
     }
   }
 
@@ -100,6 +136,7 @@ export function createStore({ now = () => new Date() } = {}) {
     id: t.id, name: t.name, status: t.status, planCode: t.planCode, planVersion: t.planVersion,
     setupFeeCents: t.setupFeeCents, monthlyRateCents: t.monthlyRateCents, allowances: t.allowances,
     privateException: t.privateException, activationDate: t.activationDate, billingDay: t.billingDay,
+    setupFeeReceived: Boolean(t.setupFeeReceived), invoiceStatus: t.invoiceStatus ?? 'not_sent', internal: Boolean(t.internal),
     businesses: db.businesses.filter((b) => b.tenantId === t.id).map(businessView),
   })
 
@@ -327,34 +364,45 @@ export function createStore({ now = () => new Date() } = {}) {
   // ---------- usage ----------
 
   function usage(u, query) {
-    const ids = query.businessId ? scope(u).filter((id) => id === query.businessId) : scope(u)
+    let ids = query.businessId ? scope(u, 'usage').filter((id) => id === query.businessId) : scope(u, 'usage')
+    if (query.tenantId) ids = ids.filter((id) => business(id).tenantId === query.tenantId)
+    const rows = usageRowsFor(ids, query.cycle)
+    return { cycle: rows[0] ? { start: rows[0].cycleStart, end: rows[0].cycleEnd } : cycleFor(todayIn('America/Toronto', now()), 1), rows }
+  }
+
+  function usageRowsFor(ids, cycleQuery) {
     let cycle = null
     const rows = ids.map((businessId) => {
       const t = tenantOf(businessId)
       const today = todayFor(businessId)
       const c =
-        query.cycle === 'current' ? cycleFor(today, t.billingDay)
-          : query.cycle === 'previous' ? previousCycle(today, t.billingDay)
-            : cycleFor(query.cycle, t.billingDay)
+        cycleQuery === 'current' ? cycleFor(today, t.billingDay)
+          : cycleQuery === 'previous' ? previousCycle(today, t.billingDay)
+            : cycleFor(cycleQuery, t.billingDay)
       cycle ??= c
       const inCycle = db.usageEvents.filter((e) => {
         const day = e.occurredAt.slice(0, 10)
         return e.businessId === businessId && day >= c.start && day <= c.end
       })
       const sum = (kind) => Math.round(inCycle.filter((e) => e.kind === kind).reduce((n, e) => n + Number(e.quantity), 0) * 100) / 100
+      // Same order as apps/api/src/usage.js: the channel's cap, then the agreed allowance, then the plan's.
+      const s = subscriptionOf(businessId)
+      const allowances = { ...(planVersion(s?.planCode, s?.planVersion)?.allowances ?? {}), ...(t.allowances ?? {}) }
+      const cap = (kind, allowance) => db.channels.find((ch) => ch.businessId === businessId && ch.kind === kind)?.monthlyLimit ?? allowance ?? null
       return {
         businessId,
+        tenantId: t.id,
         businessName: business(businessId).name,
         cycleStart: c.start,
         cycleEnd: c.end,
         voiceMinutesUsed: sum('voice_minutes'),
-        voiceMinutesLimit: t.allowances.voiceMinutes ?? null,
+        voiceMinutesLimit: cap('voice', allowances.voiceMinutes),
         chatSessionsUsed: sum('chat_session'),
-        chatSessionsLimit: t.allowances.chatSessions ?? null,
+        chatSessionsLimit: cap('web_chat', allowances.chatSessions),
         channels: db.channels.filter((ch) => ch.businessId === businessId).map((ch) => ({ kind: ch.kind, state: ch.state })),
       }
     })
-    return { cycle: cycle ?? cycleFor(todayIn('America/Toronto', now()), 1), rows }
+    return rows
   }
 
   const usageCsv = (data) =>
@@ -412,6 +460,7 @@ export function createStore({ now = () => new Date() } = {}) {
       const businessId = newId()
       db.businesses.push({ id: businessId, tenantId: t.id, name: b.name, timeZone: b.timeZone, hours: {}, callbackInbox: null, fallbackDestination: null })
       db.channels.push({ id: newId(), businessId, kind: 'form', state: 'on', monthlyLimit: null, siteKey: null, allowedDomains: [], phoneNumber: null })
+      db.subscriptions.push({ businessId, tenantId: t.id, planCode: t.planCode, planVersion: t.planVersion, activationDate: t.activationDate, billingDay: t.billingDay, closedScreens: [] })
     }
     log({ tenantId: t.id, actorId: u.id, action: 'tenant.created', entityType: 'tenant', entityId: t.id, details: { planCode: t.planCode } })
     return tenantView(t)
@@ -422,6 +471,9 @@ export function createStore({ now = () => new Date() } = {}) {
     const t = byId(db.tenants, id)
     if (!t) return { error: 'not_found' }
     const to = NEXT_STATUS[action]
+    if (t.status === 'onboarding' && to !== 'cancelled') {
+      return { error: 'conflict', message: 'This account is still setting up. Approve its activation request in Approvals, or cancel it.' }
+    }
     if (t.status === to) return { error: 'conflict' }
     const from = t.status
     t.status = to
@@ -485,6 +537,613 @@ export function createStore({ now = () => new Date() } = {}) {
     return { items: items.slice((page - 1) * pageSize, page * pageSize).map(activityView), total: items.length, page, pageSize }
   }
 
+  // ---------- business dashboard (/api/app, same shapes as apps/api/src/routes/business.js) ----------
+
+  const LIVE_PLANS = PLANS.filter((p) => !p.comingSoon)
+  const CALL_OUTCOMES = {
+    callback: 'Callback requested',
+    unclear: 'Caller could not choose a business',
+    voicemail: 'Sent to voicemail',
+    no_fallback: 'No fallback set',
+    hung_up: 'Caller hung up',
+    unavailable: 'Receptionist unavailable',
+    no_number: 'No callback number given',
+  }
+  const planOf = (businessId) => {
+    const s = subscriptionOf(businessId)
+    return s ? planByCode(s.planCode) : null
+  }
+  const channelsOf = (businessId) => db.channels.filter((c) => c.businessId === businessId).map((c) => ({ businessId, kind: c.kind, state: c.state }))
+  function agentsOf(businessId) {
+    const channels = channelsOf(businessId)
+    return (planOf(businessId)?.agents ?? []).map((key) => ({
+      key, label: AGENT_LABELS[key],
+      state: key === 'saved_replies' ? 'manual' : (channels.find((c) => c.kind === key)?.state ?? 'off'),
+    }))
+  }
+  const byName = (ids) => ids.map(business).sort((a, b) => a.name.localeCompare(b.name))
+  const usageById = (ids) => usageRowsFor(ids, 'current')
+  function requestsOf(tenantId, businessId) {
+    return db.changeRequests
+      .filter((r) => r.tenantId === tenantId && (!businessId || r.businessId === businessId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((r) => ({ id: r.id, businessId: r.businessId, kind: r.kind, status: r.status, details: r.details, createdAt: r.createdAt, requestedBy: user(r.requestedBy)?.name ?? null }))
+  }
+
+  function appOverview(u) {
+    const ids = scope(u, 'overview')
+    const leads = db.leads.filter((l) => ids.includes(l.businessId)).map(leadView)
+    return {
+      counts: {
+        new: leads.filter((l) => l.status === 'new').length,
+        followUpDue: leads.filter((l) => l.status === 'follow_up_due').length,
+        overdue: leads.filter((l) => l.overdue).length,
+        booked: leads.filter((l) => l.status === 'booked').length,
+      },
+      businesses: usageById(ids).map((r) => ({ ...r, planName: planOf(r.businessId)?.name ?? null, agents: agentsOf(r.businessId) })),
+    }
+  }
+
+  /** null when the business is outside the calls screen (callers answer 404). */
+  function appCalls(u, { businessId, page = 1 }) {
+    const ids = scope(u, 'calls')
+    if (businessId && !ids.includes(businessId)) return null
+    const ids2 = businessId ? [businessId] : ids
+    const calls = db.voiceCalls.filter((c) => ids2.includes(c.businessId) && c.state === 'ended').sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+    const PAGE = 25
+    return {
+      items: calls.slice((page - 1) * PAGE, page * PAGE).map((c) => {
+        const l = c.leadId ? byId(db.leads, c.leadId) : null
+        return {
+          id: c.id, businessId: c.businessId, businessName: business(c.businessId).name, startedAt: c.startedAt,
+          caller: l?.contactName ?? 'Caller left no details', summary: l?.request ?? CALL_OUTCOMES[c.outcome] ?? 'No summary',
+          outcome: CALL_OUTCOMES[c.outcome] ?? null, minutes: c.aiSeconds == null ? 0 : Math.round((c.aiSeconds / 60) * 10) / 10,
+          leadId: l?.id ?? null, leadRef: l?.ref ?? null,
+        }
+      }),
+      total: calls.length, page, pageSize: PAGE,
+      usage: usageById(ids2).map((r) => ({ businessId: r.businessId, businessName: r.businessName, used: r.voiceMinutesUsed, limit: r.voiceMinutesLimit, cycleStart: r.cycleStart, cycleEnd: r.cycleEnd })),
+    }
+  }
+
+  function appChatWidget(u) {
+    const ids = scope(u, 'chat_widget').filter((id) => planOf(id)?.agents.includes('web_chat'))
+    const usage = usageById(ids)
+    return {
+      items: byName(ids).map((b) => {
+        const chat = db.channels.find((c) => c.businessId === b.id && c.kind === 'web_chat')
+        const form = db.channels.find((c) => c.businessId === b.id && c.kind === 'form')
+        const r = usage.find((x) => x.businessId === b.id)
+        return {
+          businessId: b.id, businessName: b.name, state: chat?.state ?? 'off', greeting: chatGreeting(b.name),
+          faqs: liveFaqs(b.id).live?.items ?? [],
+          fallback: { formState: form?.state ?? 'off', destination: b.fallbackDestination },
+          siteKey: chat?.siteKey ?? null, allowedDomains: chat?.allowedDomains ?? [],
+          sessionsUsed: r?.chatSessionsUsed ?? 0, sessionsLimit: r?.chatSessionsLimit ?? null, cycleEnd: r?.cycleEnd ?? null,
+        }
+      }),
+    }
+  }
+
+  function appBusinesses(u) {
+    const ids = scope(u, 'businesses')
+    return {
+      items: byName(ids).map((b) => ({
+        id: b.id, name: b.name, timeZone: b.timeZone, status: tenantOf(b.id).status,
+        planCode: subscriptionOf(b.id)?.planCode ?? null, planName: planOf(b.id)?.name ?? null, agents: agentsOf(b.id),
+      })),
+      plans: LIVE_PLANS.map(({ code, name }) => ({ code, name })),
+      requests: requestsOf(u.tenantId).filter((r) => r.kind === 'new_business'),
+    }
+  }
+
+  function appBusiness(u, id) {
+    if (!scope(u, 'businesses').includes(id)) return null
+    const b = business(id)
+    const { live } = liveFaqs(id)
+    return {
+      id: b.id, name: b.name, timeZone: b.timeZone, hours: b.hours, callbackInbox: b.callbackInbox, fallbackDestination: b.fallbackDestination,
+      planCode: subscriptionOf(id)?.planCode ?? null, planName: planOf(id)?.name ?? null,
+      faqLimit: planOf(id)?.allowances?.faqs ?? MAX_FAQS,
+      faqs: live,
+      requests: requestsOf(u.tenantId, id),
+    }
+  }
+
+  function appUpdateHours(u, id, input) {
+    if (!scope(u, 'businesses').includes(id)) return { error: 'not_found' }
+    if (!input.hours && !input.timeZone) return { error: 'invalid', fieldErrors: { hours: ['Change the hours or the time zone.'] } }
+    const b = business(id)
+    if (input.hours) b.hours = input.hours
+    if (input.timeZone) b.timeZone = input.timeZone
+    log({ tenantId: b.tenantId, businessId: id, actorId: u.id, action: 'business.updated', entityType: 'business', entityId: id, details: { fields: Object.keys(input) } })
+    return {}
+  }
+
+  /** Returns { request } or { error: 'not_found' | 'invalid' | 'conflict', ... }. Owners only. */
+  function appChangeRequest(u, input) {
+    const needs = ['plan_change', 'cancellation'].includes(input.kind) ? 'billing' : 'businesses'
+    const reachable = scope(u, needs)
+    if (!reachable.length || (input.businessId && !reachable.includes(input.businessId))) return { error: 'not_found' }
+    const bad = (field, msg) => ({ error: 'invalid', fieldErrors: { [field]: [msg] } })
+    if ((input.kind === 'new_business' || input.kind === 'plan_change') && !LIVE_PLANS.some((p) => p.code === input.details.planCode)) {
+      return bad('planCode', 'Choose one of the plans available now.')
+    }
+    if (input.kind === 'plan_change' && subscriptionOf(input.businessId)?.planCode === input.details.planCode) {
+      return bad('planCode', 'This business is already on that plan.')
+    }
+    if (input.kind === 'faqs') {
+      const limit = planOf(input.businessId)?.allowances?.faqs ?? MAX_FAQS
+      if (input.details.items.length > limit) return bad('items', `Your plan includes up to ${limit} FAQs.`)
+    }
+    const waiting = db.changeRequests.some((r) => r.tenantId === u.tenantId && r.kind === input.kind && r.status === 'pending' && r.kind !== 'new_business' && (r.businessId ?? null) === (input.businessId ?? null))
+    if (waiting) return { error: 'conflict' }
+    const r = { id: newId(), tenantId: u.tenantId, businessId: input.businessId ?? null, kind: input.kind, status: 'pending', details: input.details, requestedBy: u.id, createdAt: nowIso() }
+    db.changeRequests.push(r)
+    log({ tenantId: u.tenantId, businessId: r.businessId, actorId: u.id, action: 'change_request.created', entityType: 'change_request', entityId: r.id, details: { kind: r.kind } })
+    return { request: { id: r.id, kind: r.kind, businessId: r.businessId, status: r.status, details: r.details, createdAt: r.createdAt } }
+  }
+
+  function appAgents(u) {
+    return {
+      items: byName(scope(u, 'agents')).map((b) => ({
+        businessId: b.id, businessName: b.name, planName: planOf(b.id)?.name ?? null,
+        agents: agentsOf(b.id).map((a) => ({ ...a, guide: AGENT_GUIDES[a.key] })),
+      })),
+      comingSoon: PLANS.filter((p) => p.comingSoon).map(({ code, name }) => ({ code, name })),
+    }
+  }
+
+  function appBilling(u) {
+    const ids = scope(u, 'billing')
+    const t = byId(db.tenants, u.tenantId)
+    const usage = usageById(ids)
+    return {
+      account: { name: t.name, setupFeeReceived: t.setupFeeReceived, invoiceStatus: t.invoiceStatus },
+      items: byName(ids).map((b) => {
+        const s = subscriptionOf(b.id)
+        const p = planOf(b.id)
+        const r = usage.find((x) => x.businessId === b.id)
+        return {
+          businessId: b.id, businessName: b.name, planCode: s.planCode, planName: p?.name ?? null, planVersion: s.planVersion,
+          monthlyCents: p?.monthlyCents ?? null, setupCents: p?.setupCents ?? null, activationDate: s.activationDate,
+          cycleStart: r?.cycleStart ?? null, cycleEnd: r?.cycleEnd ?? null,
+        }
+      }),
+      plans: LIVE_PLANS.map(({ code, name, monthlyCents, setupCents }) => ({ code, name, monthlyCents, setupCents })),
+      requests: requestsOf(u.tenantId).filter((r) => r.kind === 'plan_change' || r.kind === 'cancellation'),
+    }
+  }
+
+  const teamOf = (tenantId) =>
+    db.users
+      .filter((x) => x.tenantId === tenantId && x.status !== 'removed')
+      .sort((a, b) => b.role.localeCompare(a.role) || a.name.localeCompare(b.name))
+      .map((x) => ({ id: x.id, name: x.name, email: x.email, role: x.role, status: x.status, businessIds: memberOf(x) }))
+
+  const appTeam = (u) => ({ members: teamOf(u.tenantId) })
+
+  function appInvite(u, input) {
+    if (!input.businessIds.every((id) => scope(u, 'team').includes(id))) return { error: 'not_found' }
+    if (userByEmail(input.email)) return { error: 'conflict', fieldErrors: { email: ['Someone already uses this email. Use a different one.'] } }
+    const x = { id: newId(), email: input.email.toLowerCase(), name: input.name, role: 'business_staff', tenantId: u.tenantId, status: 'active', notifyEmail: true }
+    db.users.push(x)
+    for (const businessId of input.businessIds) db.memberships.push({ userId: x.id, businessId })
+    log({ tenantId: u.tenantId, actorId: u.id, action: 'team.invited', entityType: 'user', entityId: x.id, details: { businesses: input.businessIds.length } })
+    return { member: teamOf(u.tenantId).find((m) => m.id === x.id) }
+  }
+
+  function appRemove(u, id) {
+    const x = user(id)
+    if (!x || x.id === u.id || x.tenantId !== u.tenantId || x.role !== 'business_staff' || x.status === 'removed') return false
+    x.status = 'removed'
+    db.memberships = db.memberships.filter((m) => m.userId !== id)
+    log({ tenantId: u.tenantId, actorId: u.id, action: 'team.removed', entityType: 'user', entityId: id })
+    return true
+  }
+
+  const appSettings = (u) => ({ notifyEmail: u.notifyEmail !== false, email: u.email, mfaEnabled: Boolean(u.mfaEnabled) })
+  function appUpdateSettings(u, input) {
+    u.notifyEmail = input.notifyEmail
+    return { notifyEmail: input.notifyEmail }
+  }
+
+  // ---------- admin panel (step 4, same shapes as apps/api/src/routes/adminPanel.js) ----------
+
+  const LIVE_CODES = LIVE_PLANS.map((p) => p.code)
+  db.plans = db.plans.map((p) => ({ createdAt: p.createdAt ?? '2026-12-01T00:00:00.000Z', ...p }))
+  const planVersion = (code, version) => db.plans.find((p) => p.code === code && p.version === version) ?? null
+  const latestPlan = (code) =>
+    db.plans.filter((p) => p.code === code).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.version.localeCompare(a.version))[0] ?? null
+  const nearLimit = (r) =>
+    (r.voiceMinutesLimit && r.voiceMinutesUsed >= r.voiceMinutesLimit * USAGE_WARN_RATIO) ||
+    (r.chatSessionsLimit && r.chatSessionsUsed >= r.chatSessionsLimit * USAGE_WARN_RATIO)
+
+  function adminOverview() {
+    const customers = db.tenants.filter((t) => !t.internal)
+    const count = (status) => customers.filter((t) => t.status === status).length
+    const ids = db.businesses.filter((b) => !tenantOf(b.id).internal).map((b) => b.id)
+    return {
+      accounts: { active: count('active'), onboarding: count('onboarding'), suspended: count('suspended'), cancelled: count('cancelled') },
+      activeBusinesses: ids.filter((id) => tenantOf(id).status === 'active').length,
+      usageWarnings: usageRowsFor(ids, 'current').filter(nearLimit).map((r) => ({ ...r, tenantName: tenantOf(r.businessId).name })),
+      failedDeliveries: 0,
+      recentWarnings: [...db.activity].filter((a) => a.level !== 'info').sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id).slice(0, 5)
+        .map((a) => ({ id: a.id, action: a.action, level: a.level, tenantId: a.tenantId ?? null, businessId: a.businessId ?? null, details: a.details, createdAt: a.createdAt })),
+      pendingApprovals: db.changeRequests.filter((r) => r.status === 'pending').length + db.planRequests.filter((r) => r.status === 'pending').length,
+    }
+  }
+
+  function addPlanChannels(businessId, planCode) {
+    for (const kind of (planByCode(planCode)?.agents ?? []).filter((a) => CHANNEL_KINDS.includes(a))) {
+      if (!db.channels.some((c) => c.businessId === businessId && c.kind === kind)) {
+        db.channels.push({ id: newId(), businessId, kind, state: kind === 'form' ? 'on' : 'off', monthlyLimit: null, siteKey: null, allowedDomains: [], phoneNumber: null })
+      }
+    }
+  }
+
+  /** Returns an error message, or null when done. */
+  function changePlan(u, businessId, planCode) {
+    if (!LIVE_CODES.includes(planCode)) return 'Choose one of the plans available now.'
+    const plan = latestPlan(planCode)
+    if (!plan) return 'That plan has no published version.'
+    const s = subscriptionOf(businessId)
+    if (s.planCode === plan.code && s.planVersion === plan.version) return 'This business is already on that plan.'
+    const from = { code: s.planCode, version: s.planVersion }
+    const opens = planScreens(plan.code)
+    Object.assign(s, { planCode: plan.code, planVersion: plan.version, closedScreens: s.closedScreens.filter((x) => opens.includes(x)) })
+    addPlanChannels(businessId, plan.code)
+    log({ tenantId: s.tenantId, businessId, actorId: u.id, action: 'subscription.plan_changed', entityType: 'business', entityId: businessId, details: { from: from.code, fromVersion: from.version, to: plan.code, toVersion: plan.version } })
+    return null
+  }
+
+  function access(tenantId) {
+    const t = byId(db.tenants, tenantId)
+    if (!t || t.internal) return null
+    return {
+      tenantId,
+      businesses: byName(db.businesses.filter((b) => b.tenantId === tenantId).map((b) => b.id)).map((b) => {
+        const s = subscriptionOf(b.id)
+        const opens = planScreens(s.planCode)
+        return {
+          businessId: b.id, name: b.name, planCode: s.planCode, planVersion: s.planVersion, activationDate: s.activationDate,
+          closedScreens: s.closedScreens, planName: planVersion(s.planCode, s.planVersion)?.name ?? planByCode(s.planCode)?.name ?? null,
+          screens: APP_SCREENS.map((key) => ({
+            key, label: APP_SCREEN_LABELS[key], inPlan: opens.includes(key),
+            closable: CLOSABLE_SCREENS.includes(key) && opens.includes(key), open: opens.includes(key) && !s.closedScreens.includes(key),
+          })),
+          agents: agentsOf(b.id),
+        }
+      }),
+      owners: db.users.filter((x) => x.tenantId === tenantId && x.role === 'owner' && x.status !== 'removed').sort((a, b) => a.name.localeCompare(b.name))
+        .map((x) => ({ id: x.id, name: x.name, email: x.email, status: x.status, mfaEnabled: Boolean(x.mfaEnabled) })),
+      plans: LIVE_CODES.map(latestPlan).filter(Boolean).map((p) => ({ code: p.code, version: p.version, name: p.name })),
+    }
+  }
+
+  /** Returns { view } or { error: 'not_found' | 'invalid', field, message }. */
+  function updateSubscription(u, businessId, input) {
+    const s = subscriptionOf(businessId)
+    if (!s) return { error: 'not_found' }
+    if (input.planCode !== undefined && input.planCode !== s.planCode) {
+      const problem = changePlan(u, businessId, input.planCode)
+      if (problem) return { error: 'invalid', field: 'planCode', message: problem }
+    }
+    if (input.closedScreens !== undefined) {
+      const opens = planScreens(s.planCode)
+      const closed = [...new Set(input.closedScreens)]
+      if (closed.some((x) => !CLOSABLE_SCREENS.includes(x) || !opens.includes(x))) {
+        return { error: 'invalid', field: 'closedScreens', message: 'Only Calls, Chat widget, Agents and Usage can be closed, and only when the plan opens them.' }
+      }
+      const before = s.closedScreens
+      if (closed.length !== before.length || closed.some((x) => !before.includes(x))) {
+        s.closedScreens = closed
+        log({ tenantId: s.tenantId, businessId, actorId: u.id, action: 'subscription.screens_changed', entityType: 'business', entityId: businessId, details: { closed: closed.filter((x) => !before.includes(x)), opened: before.filter((x) => !closed.includes(x)) } })
+      }
+    }
+    return { view: access(s.tenantId) }
+  }
+
+  function billingStatus(u, tenantId, input) {
+    const t = byId(db.tenants, tenantId)
+    if (!t || t.internal) return null
+    if (input.setupFeeReceived !== undefined) t.setupFeeReceived = input.setupFeeReceived
+    if (input.invoiceStatus !== undefined) t.invoiceStatus = input.invoiceStatus
+    log({ tenantId, actorId: u.id, action: 'billing.updated', entityType: 'tenant', entityId: tenantId, level: input.invoiceStatus === 'overdue' ? 'warning' : 'info', details: input })
+    return { setupFeeReceived: Boolean(t.setupFeeReceived), invoiceStatus: t.invoiceStatus }
+  }
+
+  const requestView = (r) => ({
+    id: r.id, kind: r.kind, status: r.status, details: r.details, createdAt: r.createdAt, tenantId: r.tenantId,
+    tenantName: byId(db.tenants, r.tenantId)?.name ?? null, businessId: r.businessId ?? null, businessName: r.businessId ? business(r.businessId)?.name ?? null : null,
+    requestedBy: user(r.requestedBy)?.name ?? null, decidedBy: r.decidedBy ? user(r.decidedBy)?.name ?? null : null,
+    decidedAt: r.decidedAt ?? null, decisionNote: r.decisionNote ?? null,
+  })
+
+  function listRequests(status = 'pending') {
+    const items = db.changeRequests.filter((r) => (status === 'all' ? true : status === 'pending' ? r.status === 'pending' : r.status !== 'pending'))
+    const asc = status === 'pending'
+    items.sort((a, b) => (a.status === 'pending') === (b.status === 'pending') ? (asc ? 1 : -1) * a.createdAt.localeCompare(b.createdAt) : a.status === 'pending' ? -1 : 1)
+    return { items: items.slice(0, 200).map(requestView) }
+  }
+
+  /** Returns an error message, or null when done. */
+  function applyRequest(u, r) {
+    const base = { tenantId: r.tenantId, businessId: r.businessId, actorId: u.id, entityType: 'business', entityId: r.businessId }
+    if (r.kind === 'routing') {
+      Object.assign(business(r.businessId), { callbackInbox: r.details.callbackInbox, fallbackDestination: r.details.fallbackDestination })
+      log({ ...base, action: 'routing.changed', details: { fields: ['callbackInbox', 'fallbackDestination'], requestId: r.id } })
+      return null
+    }
+    if (r.kind === 'faqs') {
+      publishFaqs(u, r.businessId, { approverName: u.name, items: r.details.items })
+      return null
+    }
+    if (r.kind === 'plan_change') return changePlan(u, r.businessId, r.details.planCode)
+    if (r.kind === 'activation') return activate(u, r)
+    if (r.kind === 'cancellation') {
+      const changed = db.channels.filter((c) => c.businessId === r.businessId && c.state !== 'off')
+      for (const c of changed) c.state = 'off'
+      log({ ...base, action: 'business.cancelled', level: 'warning', details: { channelsChanged: changed.length, requestId: r.id } })
+      return null
+    }
+    if (!LIVE_CODES.includes(r.details.planCode)) return 'That plan is no longer available. Reject the request and agree another plan.'
+    const plan = latestPlan(r.details.planCode)
+    const t = byId(db.tenants, r.tenantId)
+    const businessId = newId()
+    db.businesses.push({ id: businessId, tenantId: t.id, name: r.details.name, timeZone: r.details.timeZone, hours: {}, callbackInbox: null, fallbackDestination: null })
+    db.subscriptions.push({ businessId, tenantId: t.id, planCode: plan.code, planVersion: plan.version, activationDate: todayIn(r.details.timeZone, now()), billingDay: t.billingDay, closedScreens: [] })
+    addPlanChannels(businessId, plan.code)
+    r.businessId = businessId
+    log({ tenantId: t.id, businessId, actorId: u.id, action: 'business.created', entityType: 'business', entityId: businessId, details: { planCode: plan.code, planVersion: plan.version, requestId: r.id } })
+    return null
+  }
+
+  /** Returns { request } or { error: 'not_found' | 'conflict' | 'invalid', message }. */
+  function decideRequest(u, id, { decision, note }) {
+    const r = byId(db.changeRequests, id)
+    if (!r) return { error: 'not_found' }
+    if (r.status !== 'pending') return { error: 'conflict' }
+    if (decision === 'approve') {
+      const problem = applyRequest(u, r)
+      if (problem) return { error: 'invalid', message: problem }
+    }
+    Object.assign(r, { status: decision === 'approve' ? 'approved' : 'rejected', decidedBy: u.id, decidedAt: nowIso(), decisionNote: note || null })
+    log({ tenantId: r.tenantId, businessId: r.businessId, actorId: u.id, action: `change_request.${r.status}`, entityType: 'change_request', entityId: r.id, details: { kind: r.kind } })
+    return { request: requestView(r) }
+  }
+
+  // ---------- plan requests and activation (step 6), as apps/api/src/routes/planRequests.js ----------
+
+  db.planRequests ??= []
+  let planRequestSeq = 0
+  const planRequestView = (r) => ({
+    id: r.id, ref: r.ref, planCode: r.planCode, name: r.name, email: r.email, phone: r.phone ?? null, businessName: r.businessName,
+    timeZone: r.timeZone, note: r.note ?? null, status: r.status, createdAt: r.createdAt, tenantId: r.tenantId ?? null,
+    decidedBy: r.decidedBy ? user(r.decidedBy)?.name ?? null : null, decidedAt: r.decidedAt ?? null, decisionNote: r.decisionNote ?? null,
+  })
+
+  function createPlanRequest(input) {
+    const byKey = db.planRequests.find((r) => r.idempotencyKey === input.idempotencyKey)
+    if (byKey) return { status: 200, body: { reference: byKey.ref } }
+    const since = now().getTime() - DAY
+    const duplicate = db.planRequests.find((r) => r.email === input.email && r.planCode === input.planCode && r.status === 'pending' && Date.parse(r.createdAt) >= since)
+    if (duplicate) return { status: 200, body: { reference: duplicate.ref } }
+    const r = {
+      id: newId(), ref: `PR-${String(++planRequestSeq).padStart(6, '0')}`, planCode: input.planCode, name: input.name, email: input.email,
+      phone: input.phone ?? null, businessName: input.businessName, timeZone: input.timeZone, note: input.note ?? null,
+      status: 'pending', idempotencyKey: input.idempotencyKey, createdAt: nowIso(),
+    }
+    db.planRequests.push(r)
+    log({ action: 'plan_request.created', entityType: 'plan_request', entityId: r.id, details: { planCode: r.planCode, ref: r.ref } })
+    return { status: 201, body: { reference: r.ref } }
+  }
+
+  function listPlanRequests(status = 'pending') {
+    const items = db.planRequests.filter((r) => (status === 'all' ? true : status === 'pending' ? r.status === 'pending' : r.status !== 'pending'))
+    const asc = status === 'pending'
+    items.sort((a, b) => (a.status === 'pending') === (b.status === 'pending') ? (asc ? 1 : -1) * a.createdAt.localeCompare(b.createdAt) : a.status === 'pending' ? -1 : 1)
+    return { items: items.slice(0, 200).map(planRequestView) }
+  }
+
+  /** Returns { request } or { error: 'not_found' | 'conflict' | 'invalid', field, message }. */
+  function decidePlanRequest(u, id, input) {
+    const r = byId(db.planRequests, id)
+    if (!r) return { error: 'not_found' }
+    if (r.status !== 'pending') return { error: 'conflict' }
+    if (input.decision === 'reject') {
+      Object.assign(r, { status: 'rejected', decidedBy: u.id, decidedAt: nowIso(), decisionNote: input.note || null })
+      log({ actorId: u.id, action: 'plan_request.rejected', entityType: 'plan_request', entityId: id, details: { planCode: r.planCode, ref: r.ref } })
+      return { request: planRequestView(r) }
+    }
+    if (userByEmail(input.ownerEmail)) return { error: 'invalid', field: 'ownerEmail', message: 'Someone already uses this email. Use a different one.' }
+    const plan = LIVE_CODES.includes(input.planCode) ? latestPlan(input.planCode) : null
+    if (!plan) return { error: 'invalid', field: 'planCode', message: 'Choose one of the plans available now.' }
+    const today = todayIn(input.timeZone, now())
+    const t = {
+      id: newId(), name: input.businessName, status: 'onboarding', planCode: plan.code, planVersion: plan.version,
+      setupFeeCents: plan.setupCents ?? 0, monthlyRateCents: plan.monthlyCents ?? 0, allowances: {}, privateException: false,
+      activationDate: today, billingDay: input.billingDay,
+    }
+    db.tenants.push(t)
+    const businessId = newId()
+    db.businesses.push({ id: businessId, tenantId: t.id, name: input.businessName, timeZone: input.timeZone, hours: {}, callbackInbox: null, fallbackDestination: null })
+    db.subscriptions.push({ businessId, tenantId: t.id, planCode: plan.code, planVersion: plan.version, activationDate: today, billingDay: input.billingDay, closedScreens: [] })
+    for (const kind of (planByCode(plan.code)?.agents ?? []).filter((a) => CHANNEL_KINDS.includes(a))) {
+      db.channels.push({ id: newId(), businessId, kind, state: 'off', monthlyLimit: null, siteKey: null, allowedDomains: [], phoneNumber: null })
+    }
+    const owner = { id: newId(), email: input.ownerEmail, name: input.ownerName, role: 'owner', status: 'active', tenantId: t.id, mfaEnabled: false, notifyEmail: true }
+    db.users.push(owner)
+    Object.assign(r, { status: 'approved', decidedBy: u.id, decidedAt: nowIso(), decisionNote: input.note || null, tenantId: t.id })
+    log({ tenantId: t.id, actorId: u.id, action: 'plan_request.approved', entityType: 'plan_request', entityId: id, details: { planCode: plan.code, ref: r.ref } })
+    log({ tenantId: t.id, actorId: u.id, action: 'tenant.created', entityType: 'tenant', entityId: t.id, details: { planCode: plan.code, planVersion: plan.version } })
+    log({ tenantId: t.id, actorId: u.id, action: 'user.created', entityType: 'user', entityId: owner.id, details: { role: 'owner' } })
+    return { request: planRequestView(r) }
+  }
+
+  const onboardingTenant = (u) => {
+    const t = byId(db.tenants, u.tenantId)
+    return t?.status === 'onboarding' ? t : null
+  }
+  const pendingActivation = (tenantId) => db.changeRequests.find((r) => r.tenantId === tenantId && r.kind === 'activation' && r.status === 'pending') ?? null
+
+  function appSetup(u) {
+    const t = onboardingTenant(u)
+    if (!t) return null
+    return {
+      accountName: t.name,
+      submittedAt: pendingActivation(t.id)?.createdAt ?? null,
+      businesses: byName(db.businesses.filter((b) => b.tenantId === t.id).map((b) => b.id)).map((b) => {
+        const plan = planByCode(subscriptionOf(b.id).planCode)
+        return {
+          id: b.id, name: b.name, timeZone: b.timeZone, hours: b.hours, callbackInbox: b.callbackInbox, fallbackDestination: b.fallbackDestination,
+          planCode: plan?.code ?? null, planName: plan?.name ?? null, faqLimit: plan?.allowances?.faqs ?? MAX_FAQS,
+        }
+      }),
+    }
+  }
+
+  /** Returns { request } or { error: 'not_found' | 'conflict' | 'invalid', field, message }. */
+  function submitActivation(u, input) {
+    const t = onboardingTenant(u)
+    if (!t) return { error: 'not_found' }
+    const ids = db.businesses.filter((b) => b.tenantId === t.id).map((b) => b.id)
+    const sent = input.businesses.map((b) => b.businessId)
+    if (sent.some((id) => !ids.includes(id))) return { error: 'not_found' }
+    if (ids.some((id) => !sent.includes(id))) return { error: 'invalid', field: 'businesses', message: 'Set up every business before you submit.' }
+    for (const b of input.businesses) {
+      const limit = planByCode(subscriptionOf(b.businessId).planCode)?.allowances?.faqs ?? MAX_FAQS
+      if (b.faqs.length > limit) return { error: 'invalid', field: 'faqs', message: `Your plan includes up to ${limit} FAQs.` }
+    }
+    if (pendingActivation(t.id)) return { error: 'conflict' }
+    for (const b of input.businesses) {
+      Object.assign(business(b.businessId), { timeZone: b.timeZone, hours: b.hours, callbackInbox: b.callbackInbox, fallbackDestination: b.fallbackDestination })
+    }
+    const r = {
+      id: newId(), tenantId: t.id, businessId: null, kind: 'activation', status: 'pending', requestedBy: u.id, createdAt: nowIso(),
+      details: { businesses: input.businesses.map((b) => ({ businessId: b.businessId, faqs: b.faqs })) },
+    }
+    db.changeRequests.push(r)
+    log({ tenantId: t.id, actorId: u.id, action: 'change_request.created', entityType: 'change_request', entityId: r.id, details: { kind: 'activation' } })
+    return { request: { id: r.id, kind: 'activation', status: 'pending', createdAt: r.createdAt } }
+  }
+
+  /** Approving an activation: FAQs go live, the plan's channels switch on, the account becomes active. */
+  function activate(u, r) {
+    const t = byId(db.tenants, r.tenantId)
+    if (t?.status !== 'onboarding') return 'This account is no longer setting up. Reject the request.'
+    for (const { businessId, faqs } of r.details.businesses) {
+      if (!business(businessId)) continue
+      publishFaqs(u, businessId, { approverName: u.name, items: faqs })
+      subscriptionOf(businessId).activationDate = todayFor(businessId)
+      for (const c of db.channels.filter((x) => x.businessId === businessId && x.state === 'off')) {
+        c.state = 'on'
+        log({ tenantId: t.id, businessId, actorId: u.id, action: 'channel.state_changed', entityType: 'channel', entityId: c.id, details: { kind: c.kind, from: 'off', to: 'on' } })
+      }
+    }
+    const first = r.details.businesses[0]?.businessId
+    Object.assign(t, { status: 'active', activationDate: first ? todayFor(first) : t.activationDate })
+    log({ tenantId: t.id, actorId: u.id, action: 'tenant.activated', entityType: 'tenant', entityId: t.id, details: { from: 'onboarding', to: 'active', requestId: r.id } })
+    return null
+  }
+
+  const listPlans = () => ({
+    items: PLANS.map((p) => ({
+      code: p.code, name: p.name, comingSoon: Boolean(p.comingSoon), agents: p.agents,
+      versions: db.plans.filter((v) => v.code === p.code).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.version.localeCompare(a.version))
+        .map((v) => ({ ...v, businesses: db.subscriptions.filter((s) => s.planCode === v.code && s.planVersion === v.version).length })),
+    })),
+  })
+
+  function createPlanVersion(u, code, input) {
+    const plan = planByCode(code)
+    if (!plan) return null
+    const month = todayIn('America/Toronto', now()).slice(0, 7)
+    const taken = db.plans.filter((p) => p.code === code)
+    let n = taken.length + 1
+    while (taken.some((p) => p.version === `${month}-v${n}`)) n += 1
+    const version = `${month}-v${n}`
+    db.plans.push({ code, version, name: plan.name, monthlyCents: input.monthlyCents, setupCents: input.setupCents, limitsText: input.limitsText, allowances: input.allowances, createdAt: nowIso() })
+    log({ actorId: u.id, action: 'plan.version_created', entityType: 'plan', details: { code, version, monthlyCents: input.monthlyCents, setupCents: input.setupCents } })
+    return listPlans().items.find((p) => p.code === code)
+  }
+
+  const ROLE_ORDER = ['admin', 'lead_staff', 'owner', 'business_staff']
+  const userView = (x) => ({
+    id: x.id, name: x.name, email: x.email, role: x.role, status: x.status, tenantId: x.tenantId ?? null,
+    tenantName: x.tenantId ? byId(db.tenants, x.tenantId)?.name ?? null : null, mfaEnabled: Boolean(x.mfaEnabled), lastSignInAt: x.lastSignInAt ?? null,
+  })
+
+  function listUsers({ q, role } = {}) {
+    const needle = q?.toLowerCase()
+    const items = db.users
+      .filter((x) => x.status !== 'removed' && (!role || x.role === role))
+      .map(userView)
+      .filter((x) => !needle || [x.name, x.email, x.tenantName].some((v) => v?.toLowerCase().includes(needle)))
+      .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || (a.tenantName ?? '').localeCompare(b.tenantName ?? '') || a.name.localeCompare(b.name))
+    return { items }
+  }
+
+  const joinPulse = (userId) => {
+    for (const b of db.businesses.filter((x) => internal(x.id))) if (!isMember(userId, b.id)) db.memberships.push({ userId, businessId: b.id })
+  }
+
+  /** Returns { user } or { error: 'invalid' | 'conflict', fieldErrors }. */
+  function createUser(u, input) {
+    const tenantId = input.role === 'owner' ? input.tenantId : null
+    if (tenantId) {
+      const t = byId(db.tenants, tenantId)
+      if (!t || t.internal) return { error: 'invalid', fieldErrors: { tenantId: ['Choose a subscriber account.'] } }
+      if (t.status === 'cancelled') return { error: 'invalid', fieldErrors: { tenantId: ['This account is cancelled.'] } }
+    }
+    if (userByEmail(input.email)) return { error: 'conflict', fieldErrors: { email: ['Someone already uses this email. Use a different one.'] } }
+    const x = { id: newId(), email: input.email.toLowerCase(), name: input.name, role: input.role, tenantId, status: 'active', notifyEmail: true, mfaEnabled: false }
+    db.users.push(x)
+    if (x.role === 'lead_staff') joinPulse(x.id)
+    log({ tenantId, actorId: u.id, action: 'user.created', entityType: 'user', entityId: x.id, details: { role: x.role } })
+    return { user: userView(x) }
+  }
+
+  const ROLE_GROUPS = [['admin', 'lead_staff'], ['owner', 'business_staff']]
+  /** Returns { user } or { error: 'not_found' | 'invalid', field, message }. */
+  function updateUser(u, id, input) {
+    if (id === u.id) return { error: 'invalid', field: input.role ? 'role' : 'status', message: 'Ask another admin to change your own account.' }
+    const x = user(id)
+    if (!x || x.status === 'removed') return { error: 'not_found' }
+    if (input.role && input.role !== x.role) {
+      if (!ROLE_GROUPS.some((g) => g.includes(x.role) && g.includes(input.role))) {
+        return { error: 'invalid', field: 'role', message: 'Move people between admin and lead staff, or between owner and business staff.' }
+      }
+      const from = x.role
+      x.role = input.role
+      if (x.role === 'lead_staff') joinPulse(x.id)
+      if (x.role === 'business_staff') {
+        for (const b of db.businesses.filter((b) => b.tenantId === x.tenantId)) if (!isMember(x.id, b.id)) db.memberships.push({ userId: x.id, businessId: b.id })
+      }
+      log({ tenantId: x.tenantId ?? null, actorId: u.id, action: 'user.role_changed', entityType: 'user', entityId: id, details: { from, to: x.role } })
+    }
+    if (input.status && input.status !== x.status) {
+      x.status = input.status
+      log({ tenantId: x.tenantId ?? null, actorId: u.id, action: x.status === 'suspended' ? 'user.suspended' : 'user.activated', entityType: 'user', entityId: id, level: x.status === 'suspended' ? 'warning' : 'info' })
+    }
+    return { user: userView(x) }
+  }
+
+  /** Returns { user } or { error: 'not_found' | 'invalid', message }. */
+  function resetMfa(u, id) {
+    if (id === u.id) return { error: 'invalid', message: 'Ask another admin to reset your own two-step sign-in.' }
+    const x = user(id)
+    if (!x || x.status === 'removed') return { error: 'not_found' }
+    x.mfaEnabled = false
+    log({ tenantId: x.tenantId ?? null, actorId: u.id, action: 'user.mfa_reset', entityType: 'user', entityId: id, level: 'warning' })
+    return { user: userView(x) }
+  }
+
+  function enableMfa(u) {
+    u.mfaEnabled = true
+    log({ tenantId: u.tenantId ?? null, actorId: u.id, action: 'user.mfa_enabled', entityType: 'user', entityId: u.id })
+  }
+
   // ---------- chat widget ----------
 
   const chatChannel = (siteKey) => db.channels.find((c) => c.kind === 'web_chat' && c.siteKey === siteKey) ?? null
@@ -514,5 +1173,10 @@ export function createStore({ now = () => new Date() } = {}) {
     createInquiry, usage, usageCsv,
     staffTenant, listTenants, getTenant, createTenant, changeTenantStatus, updateBusiness, liveFaqs, publishFaqs, updateChannel, listActivity,
     widgetConfig, chat,
+    appOverview, appCalls, appChatWidget, appBusinesses, appBusiness, appUpdateHours, appChangeRequest,
+    appAgents, appBilling, appTeam, appInvite, appRemove, appSettings, appUpdateSettings,
+    adminOverview, access, updateSubscription, billingStatus, listRequests, decideRequest, listPlans, createPlanVersion,
+    listUsers, createUser, updateUser, resetMfa, enableMfa,
+    createPlanRequest, listPlanRequests, decidePlanRequest, appSetup, submitActivation,
   }
 }

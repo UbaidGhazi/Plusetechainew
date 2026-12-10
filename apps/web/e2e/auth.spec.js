@@ -44,9 +44,9 @@ test('wrong details get one generic message', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText(/That email and password do not match/)
 })
 
-test('staff sign in, see their shell, and sign out', async ({ page, context }) => {
+test('business staff sign in, see their shell, and sign out', async ({ page, context }) => {
   await signIn(page, 'a@harbour.test')
-  await expect(page).toHaveURL(/\/app\/leads$/)
+  await expect(page).toHaveURL(/\/app$/)
   await expect(page.getByTestId('workspace-name')).toHaveText('Harbour Business A')
 
   // The session is an HTTP-only cookie that page scripts cannot read.
@@ -65,19 +65,39 @@ test('staff sign in, see their shell, and sign out', async ({ page, context }) =
 
 test('admins enter an MFA code and see the admin pages', async ({ page }) => {
   await signIn(page, 'admin@pulse.test', { mfa: true })
-  await expect(page).toHaveURL(/\/admin\/tenants$/)
+  await expect(page).toHaveURL(/\/admin$/)
   await expect(page.getByTestId('workspace-name')).toHaveText('Deskavo admin')
   if (!isNarrow(page)) {
     const nav = page.getByRole('navigation', { name: 'Dashboard' })
-    await expect(nav.getByRole('link')).toHaveText(['Leads', 'Usage', 'Tenants', 'Activity'])
+    await expect(nav.getByRole('link')).toHaveText(['Overview', 'Businesses', 'Approvals', 'Plans', 'Usage', 'Users', 'Leads', 'Activity'])
   }
 })
 
-test('staff cannot open admin pages, and the API refuses writes without the CSRF token', async ({ page }) => {
+test('lead staff land in the lead panel and cannot open /app or /admin', async ({ page }) => {
+  await signIn(page, 'sales@pulse.test', { mfa: true })
+  await expect(page).toHaveURL(/\/leads$/)
+  await expect(page.getByTestId('workspace-name')).toHaveText('Deskavo lead panel')
+  for (const path of ['/app/leads', '/admin/tenants']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(/\/leads$/)
+  }
+})
+
+test('a Website Lead Desk owner has no Calls screen, and the URL answers "not found"', async ({ page }) => {
+  await signIn(page, 'staff@maplegrove.test')
+  await expect(page).toHaveURL(/\/app$/)
+  await page.goto('/app/calls')
+  await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
+  await expectAccessible(page, 'screen outside the plan')
+})
+
+test('business staff cannot open admin or lead panel pages, and the API refuses writes without the CSRF token', async ({ page }) => {
   await signIn(page, 'a@harbour.test')
-  await expect(page).toHaveURL(/\/app\/leads$/)
+  await expect(page).toHaveURL(/\/app$/)
   await page.goto('/admin/tenants')
-  await expect(page).toHaveURL(/\/app\/leads$/)
+  await expect(page).toHaveURL(/\/app$/)
+  await page.goto('/leads')
+  await expect(page).toHaveURL(/\/app$/)
 
   const statuses = await page.evaluate(async () => {
     const noToken = await fetch('/api/auth/logout', { method: 'POST' })
@@ -95,7 +115,7 @@ test('suspended accounts see the support message', async ({ page }) => {
 test('the mobile drawer works by keyboard', async ({ page }) => {
   test.skip(!isNarrow(page), 'the drawer replaces the sidebar below 768 px')
   await signIn(page, 'a@harbour.test')
-  await expect(page).toHaveURL(/\/app\/leads$/)
+  await expect(page).toHaveURL(/\/app$/)
   const open = page.getByRole('button', { name: 'Open navigation' })
   await open.focus()
   await page.keyboard.press('Enter')

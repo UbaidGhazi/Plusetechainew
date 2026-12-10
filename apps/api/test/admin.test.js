@@ -250,7 +250,7 @@ describe('tenant status', () => {
     const tenant = await createTenant()
     const businessId = tenant.businesses[0].id
     await db.query(`insert into channels (business_id, kind, state) values ($1, 'voice', 'on'), ($1, 'web_chat', 'off')`, [businessId])
-    const { id: userId } = await one(`insert into users (email, name, role) values ('staff@test-account.test', 'Tess Staff', 'staff') returning id`)
+    const { id: userId } = await one(`insert into users (email, name, role, tenant_id) values ('staff@test-account.test', 'Tess Staff', 'business_staff', $1) returning id`, [tenant.id])
     await db.query('insert into memberships (user_id, business_id) values ($1, $2)', [userId, businessId])
     expect((await get('staff@test-account.test', '/api/leads')).statusCode).toBe(200)
 

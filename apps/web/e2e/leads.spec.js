@@ -20,6 +20,9 @@ async function signIn(page, email) {
   // The sign-in page has its own h1, so wait until it has been left before navigating anywhere.
   await expect(page).not.toHaveURL(/\/login/)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  // Lead staff work in /leads; subscribers find their leads in /app/leads.
+  if (!page.url().endsWith('/leads')) await page.goto('/app/leads')
+  await expect(page.getByRole('heading', { level: 1, name: 'Leads' })).toBeVisible()
 }
 
 async function expectAccessible(page, label) {
@@ -113,6 +116,59 @@ test("acceptance 7: another business's lead is not found, and nothing leaks", as
   await expect(page.getByText(lead.ref)).toHaveCount(0)
   const status = await page.evaluate(async (id) => (await fetch(`/api/leads/${id}`)).status, lead.id)
   expect(status).toBe(404)
+})
+
+test('step 5: lead staff export only Deskavo’s own leads', async ({ page }) => {
+  await signIn(page, 'sales@pulse.test')
+  await expect(page.getByText('Deskavo’s own leads', { exact: false })).toBeVisible()
+  await expectAccessible(page, 'lead panel')
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Export CSV' }).click()])
+  const text = await (await download.createReadStream()).toArray().then((chunks) => Buffer.concat(chunks).toString('utf8'))
+  expect(text.trim().split('\r\n').length).toBeGreaterThan(1)
+  expect(text).not.toContain('Harbour Business')
+  expect(text).not.toContain('Maple Grove')
+})
+
+test('step 5: when two people edit one lead, the second save gets a conflict message', async ({ browser, baseURL, page }, info) => {
+  await signIn(page, 'sales@pulse.test')
+  // A lead of its own per test project, since desktop and 360 px share one API.
+  const lead = await page.evaluate(async ({ businessId, name, dueDate }) => {
+    const { token } = await (await fetch('/api/auth/csrf')).json()
+    const res = await fetch('/api/leads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+      body: JSON.stringify({ businessId, name, email: 'conflict@example.test', request: 'Conflict check', dueDate }),
+    })
+    return res.json()
+  }, { businessId: IDS.businesses.pulse, name: `Conflict ${info.project.name}`, dueDate: todayIn('America/Toronto') })
+
+  await page.goto(`/leads/${lead.id}`)
+  const mine = page.getByRole('dialog', { name: `Lead ${lead.ref}` })
+  await expect(mine.getByLabel('Next action')).toBeVisible()
+
+  // An admin saves a change first.
+  const admin = await browser.newContext({ baseURL })
+  const adminPage = await admin.newPage()
+  await adminPage.goto('/login')
+  await adminPage.getByLabel('Email').fill('admin@pulse.test')
+  await adminPage.getByLabel('Password').fill(DEV_AUTH.password)
+  await adminPage.getByRole('button', { name: 'Sign in' }).click()
+  await adminPage.getByLabel('6-digit code').fill(totp(DEV_AUTH.totpSecret))
+  await adminPage.getByRole('button', { name: 'Verify and sign in' }).click()
+  await expect(adminPage).not.toHaveURL(/\/login/)
+  await adminPage.goto(`/admin/leads/${lead.id}`)
+  const theirs = adminPage.getByRole('dialog', { name: `Lead ${lead.ref}` })
+  await theirs.getByLabel('Next action').fill('Admin called them')
+  await theirs.getByRole('button', { name: 'Save changes' }).click()
+  await expect(adminPage.getByText('Lead saved')).toBeVisible()
+  await admin.close()
+
+  // Sam saves from the older version and is told, with nothing lost.
+  await mine.getByLabel('Next action').fill('Sam’s plan')
+  await mine.getByRole('button', { name: 'Save changes' }).click()
+  await expect(mine.getByRole('alert')).toContainText('Someone else changed this lead while you were editing.')
+  await expect(mine.getByLabel('Next action')).toHaveValue('Sam’s plan')
+  await expectAccessible(page, 'conflict message')
 })
 
 test('Export CSV downloads only the leads the user may see', async ({ page }) => {

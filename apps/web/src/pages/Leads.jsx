@@ -10,7 +10,8 @@ import { LEAD_CHANNEL_LABELS, LEAD_STATUS_LABELS, formatDate } from '../features
 import { NewLeadDialog } from '../features/leads/NewLeadDialog.jsx'
 import { PageHeader } from '../layouts/PageHeader.jsx'
 
-// /app/leads (spec 8, 11): summary tiles, tabs, filters, search, the lead table and pagination.
+// /app/leads, /leads and /admin/leads (spec 8, 11): summary tiles, tabs, filters, search, the lead table and pagination.
+// The same screen in each panel; only the heading wording changes. The API decides which leads it holds.
 // Every filter lives in the URL, so a view can be bookmarked or shared and the top-bar search
 // lands here. The lead detail opens over this page through the nested route (<Outlet />).
 
@@ -26,6 +27,12 @@ const TABS = [
   { key: 'mine', label: 'Mine' },
 ]
 const FILTER_KEYS = ['status', 'owner', 'channel', 'businessId', 'q']
+
+const HEADERS = {
+  lead_staff: { eyebrow: 'Lead panel', description: 'Deskavo’s own leads: demo requests and enquiries from the demo agents. Subscribers’ leads are not here.' },
+  admin: { eyebrow: 'Admin panel', description: 'Every lead, Deskavo’s own and each subscriber’s, with who follows up and when.' },
+  default: { eyebrow: 'Dashboard', description: 'Every request from your website, phone line and chat, with who follows up and when.' },
+}
 
 function SummaryTiles({ counts }) {
   return (
@@ -160,6 +167,7 @@ export default function Leads() {
   const businesses = me?.businesses ?? []
   const manyBusinesses = businesses.length > 1
   const filtered = FILTER_KEYS.some((k) => params.get(k)) || tab !== 'all'
+  const header = HEADERS[user?.role] ?? HEADERS.default
   const exportQs = leadQueryString(params, { page: false })
   const listQs = leadQueryString(params)
 
@@ -221,8 +229,8 @@ export default function Leads() {
       <PageHeader
         id="leads-title"
         title="Leads"
-        eyebrow="Dashboard"
-        description="Every request from your website, phone line and chat, with who follows up and when."
+        eyebrow={header.eyebrow}
+        description={header.description}
         tint="price-blue"
         actions={
           <>

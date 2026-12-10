@@ -8,25 +8,47 @@ import { verifyTotp } from './totp.js'
  *
  * Interface:
  *   name
+ *   mfaStateInApi                   true when users.mfa_enabled decides whether to ask for a code
  *   verifyPassword(email, password) -> null | { authUserId, mfa: null | { state } }
  *   verifyMfa(state, code)          -> boolean
+ *   startMfaSetup({ email })        -> { secret, uri, state }: what the person adds to their app
+ *   confirmMfaSetup(state, code)    -> boolean
+ *   resetMfa({ email, authUserId }) -> void: removes the person's MFA so they set it up again
  *   sendResetLink(email)            -> void (must not reveal whether the email exists)
  */
 
-/** Dev and test only: seeded users, one shared demo password, codes from a fixed secret. */
+/** Standard otpauth:// link an authenticator app reads (typed in, or opened on the phone). */
+export const otpauthUri = (email, secret) =>
+  `otpauth://totp/Deskavo:${encodeURIComponent(email)}?secret=${secret}&issuer=Deskavo&digits=6&period=30`
+
+/**
+ * Dev and test only: seeded users, one shared demo password, codes from a fixed secret. Whether a
+ * person uses MFA is users.mfa_enabled, so an admin can reset it and the person sets it up again.
+ */
 export function createDevAuthProvider({ log = () => {}, skipMfa = false } = {}) {
   const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
   return {
     name: 'dev',
     // Local dev only (DEV_SKIP_MFA=true): sign in without the 6-digit code step.
     skipMfa,
+    mfaStateInApi: true,
     async verifyPassword(email, password) {
       if (!same(String(password), DEV_AUTH.password)) return null
       // Any email passes the password step here; the API then requires a matching users row.
-      return { authUserId: null, mfa: DEV_AUTH.mfaEmails.includes(email) ? { state: {} } : null }
+      return { authUserId: null, mfa: { state: {} } }
     },
     async verifyMfa(state, code) {
       return verifyTotp(DEV_AUTH.totpSecret, code)
+    },
+    async startMfaSetup({ email }) {
+      // Every dev account shares the demo secret, so seeded codes keep working after a reset.
+      return { secret: DEV_AUTH.totpSecret, uri: otpauthUri(email, DEV_AUTH.totpSecret), state: {} }
+    },
+    async confirmMfaSetup(state, code) {
+      return verifyTotp(DEV_AUTH.totpSecret, code)
+    },
+    async resetMfa() {
+      // Nothing held here: clearing users.mfa_enabled is the reset.
     },
     async sendResetLink() {
       // No email is sent in dev, and the address is not logged (no personal data in logs).
@@ -48,8 +70,15 @@ export function createSupabaseAuthProvider({ url, anonKey, resetRedirectTo, fetc
     })
     return { ok: res.ok, status: res.status, data: await res.json().catch(() => null) }
   }
+  const notYet = () => {
+    throw new Error('MFA setup and reset through Supabase need its admin API; not built until a project exists.')
+  }
   return {
     name: 'supabase',
+    mfaStateInApi: false,
+    startMfaSetup: notYet,
+    confirmMfaSetup: notYet,
+    resetMfa: notYet,
     async verifyPassword(email, password) {
       const res = await call('/token?grant_type=password', { body: { email, password } })
       if (!res.ok) {

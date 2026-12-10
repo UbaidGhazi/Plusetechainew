@@ -26,6 +26,8 @@ export async function seed(db, { now = new Date() } = {}) {
       ['setup_fee_cents', (r) => r.setupFeeCents], ['monthly_rate_cents', (r) => r.monthlyRateCents],
       ['allowances', (r) => json(r.allowances)], ['private_exception', (r) => r.privateException],
       ['activation_date', (r) => r.activationDate], ['billing_day', (r) => r.billingDay],
+      ['internal', (r) => r.internal], ['setup_fee_received', (r) => r.setupFeeReceived],
+      ['invoice_status', (r) => r.invoiceStatus],
     ], s.tenants)
 
     await insert('businesses', [
@@ -34,9 +36,16 @@ export async function seed(db, { now = new Date() } = {}) {
       ['callback_inbox', (r) => r.callbackInbox], ['fallback_destination', (r) => r.fallbackDestination],
     ], s.businesses)
 
+    await insert('subscriptions', [
+      ['business_id', (r) => r.businessId], ['tenant_id', (r) => r.tenantId], ['plan_code', (r) => r.planCode],
+      ['plan_version', (r) => r.planVersion], ['activation_date', (r) => r.activationDate],
+      ['billing_day', (r) => r.billingDay], ['closed_screens', (r) => r.closedScreens],
+    ], s.subscriptions)
+
     await insert('users', [
       ['id', (r) => r.id], ['email', (r) => r.email], ['name', (r) => r.name],
-      ['role', (r) => r.role], ['status', (r) => r.status],
+      ['role', (r) => r.role], ['status', (r) => r.status], ['tenant_id', (r) => r.tenantId],
+      ['mfa_enabled', (r) => r.mfaEnabled],
     ], s.users)
 
     await insert('memberships', [['user_id', (r) => r.userId], ['business_id', (r) => r.businessId]], s.memberships)
@@ -66,6 +75,20 @@ export async function seed(db, { now = new Date() } = {}) {
     ], s.leads)
     // Continue lead references after the seeded ones.
     await tx.query(`select setval('lead_ref_seq', $1)`, [s.leads.length + 1000])
+
+    await insert('voice_calls', [
+      ['id', (r) => r.id], ['phone_number', (r) => r.phoneNumber], ['tenant_id', (r) => r.tenantId],
+      ['business_id', (r) => r.businessId], ['channel_id', (r) => r.channelId], ['state', (r) => r.state],
+      ['outcome', (r) => r.outcome], ['lead_id', (r) => r.leadId], ['ai_seconds', (r) => r.aiSeconds],
+      ['ai_started_at', (r) => r.aiStartedAt], ['ai_ended_at', (r) => r.aiEndedAt],
+      ['started_at', (r) => r.startedAt], ['ended_at', (r) => r.endedAt],
+    ], s.voiceCalls)
+
+    await insert('change_requests', [
+      ['id', (r) => r.id], ['tenant_id', (r) => r.tenantId], ['business_id', (r) => r.businessId],
+      ['kind', (r) => r.kind], ['status', (r) => r.status], ['details', (r) => json(r.details)],
+      ['requested_by', (r) => r.requestedBy], ['created_at', (r) => r.createdAt],
+    ], s.changeRequests)
 
     await insert('notes', [
       ['id', (r) => r.id], ['lead_id', (r) => r.leadId], ['author_id', (r) => r.authorId],

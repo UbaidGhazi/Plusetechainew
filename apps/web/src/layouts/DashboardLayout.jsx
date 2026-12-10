@@ -2,31 +2,65 @@ import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import * as Dialog from '@radix-ui/react-dialog'
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { useAuth, useSignOut } from '../lib/auth.jsx'
+import { APP_SCREEN_LABELS } from '@pulse/shared'
+import { homeFor, useAuth, useSignOut } from '../lib/auth.jsx'
+import { APP_SCREEN_PATHS } from '../lib/screens.js'
 import { cx } from '../lib/cx.js'
 import { buttonClasses } from '../components/ui/buttonStyles.js'
 import { PageLoading } from '../components/ui/PageLoading.jsx'
 import { BrandLogo, BRAND_NAME } from '../components/BrandLogo.jsx'
 
-// Signed-in shell (spec 8): top bar (business name, search, account menu), sidebar that becomes
-// a drawer below 768 px, and an app footer. Admin links are shown to admins only; the API still
-// refuses admin endpoints to everyone else.
+// Signed-in shell shared by the three dashboards (spec 8): top bar (business name, search, account
+// menu), sidebar that becomes a drawer below 768 px, and an app footer. The sidebar comes from the
+// role, and in /app from the screens the plan opens (me.screens). The API checks all of it again.
 
 // Each section has its own pastel (index.css accent-*), matching its page header.
 const ICONS = {
+  overview: 'M3.5 3.5h5.5v5.5H3.5zM11 3.5h5.5v5.5H11zM3.5 11h5.5v5.5H3.5zM11 11h5.5v5.5H11z',
   leads: 'M3 5.5h14M3 10h14M3 14.5h9',
+  calls: 'M5 3.5h3l1.5 4-2 1.5a9 9 0 0 0 3.5 3.5l1.5-2 4 1.5v3a1.5 1.5 0 0 1-1.5 1.5A13 13 0 0 1 3.5 5 1.5 1.5 0 0 1 5 3.5z',
+  chat_widget: 'M3.5 4.5h13v9h-7l-4 3v-3h-2z',
+  businesses: 'M3.5 16.5V6l6.5-3 6.5 3v10.5M7.5 16.5v-4h5v4',
+  agents: 'M10 3v2.5M5.5 7.5h9v7h-9zM8 11h.01M12 11h.01M3.5 10.5v2M16.5 10.5v2',
   usage: 'M4 16V10M8.5 16V5M13 16v-4M17 16V8',
+  billing: 'M3 5.5h14v9H3zM3 8.5h14M6 12h3',
+  team: 'M7 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM2.5 16a4.5 4.5 0 0 1 9 0M13 9a2 2 0 1 0 0-4M14.5 16h3a3.5 3.5 0 0 0-3.5-4',
+  settings: 'M10 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4',
   tenants: 'M3.5 16.5V6l6.5-3 6.5 3v10.5M7.5 16.5v-4h5v4',
   activity: 'M2.5 10h3.5l2-5 4 10 2-5h3.5',
+  approvals: 'M4 3.5h12v13H4zM7 10l2 2 4-4',
+  plans: 'M3.5 4.5h6l7 7-5 5-7-7zM7 8h.01',
+  users: 'M10 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 16.5a6 6 0 0 1 12 0',
 }
-const STAFF_LINKS = [
-  { to: '/app/leads', label: 'Leads', icon: ICONS.leads, accent: 'accent-blue' },
-  { to: '/app/usage', label: 'Usage', icon: ICONS.usage, accent: 'accent-cyan' },
-]
+const ACCENTS = ['accent-blue', 'accent-cyan', 'accent-lilac', 'accent-peach']
+const link = (to, label, icon, i, extra = {}) => ({ to, label, icon: ICONS[icon], accent: ACCENTS[i % ACCENTS.length], ...extra })
+
 const ADMIN_LINKS = [
-  { to: '/admin/tenants', label: 'Tenants', icon: ICONS.tenants, accent: 'accent-peach' },
-  { to: '/admin/activity', label: 'Activity', icon: ICONS.activity, accent: 'accent-lilac' },
+  link('/admin', 'Overview', 'overview', 0, { end: true }),
+  link('/admin/tenants', 'Businesses', 'tenants', 1),
+  link('/admin/approvals', 'Approvals', 'approvals', 2),
+  link('/admin/plans', 'Plans', 'plans', 3),
+  link('/admin/usage', 'Usage', 'usage', 0),
+  link('/admin/users', 'Users', 'users', 1),
+  link('/admin/leads', 'Leads', 'leads', 2),
+  link('/admin/activity', 'Activity', 'activity', 3),
 ]
+const LEAD_LINKS = [link('/leads', 'Leads', 'leads', 0)]
+
+/** The sidebar for one person: a title and the links their role (and in /app, their plan) opens. */
+function navFor(me) {
+  const role = me?.user.role
+  if (role === 'admin') return { title: 'Admin panel', links: ADMIN_LINKS, leads: '/admin/leads' }
+  if (role === 'lead_staff') return { title: 'Lead panel', links: LEAD_LINKS, leads: '/leads' }
+  // An account still setting up has no screens yet: only its setup page (step 6).
+  if (me?.tenant?.status === 'onboarding' && role === 'owner') return { title: 'Dashboard', links: [link('/app/setup', 'Set up', 'settings', 0)], leads: null }
+  const screens = me?.screens ?? []
+  return {
+    title: 'Dashboard',
+    links: screens.map((s, i) => link(APP_SCREEN_PATHS[s], APP_SCREEN_LABELS[s], s, i, { end: s === 'overview' })),
+    leads: screens.includes('leads') ? APP_SCREEN_PATHS.leads : null,
+  }
+}
 const ITEM_H = 44 // px; keeps the sliding highlight in step with the links
 
 const ENV_LABEL = import.meta.env.VITE_APP_ENV === 'staging' ? 'Staging' : import.meta.env.DEV ? 'Development' : null
@@ -36,6 +70,7 @@ const SUPPORT_EMAIL = import.meta.env.VITE_SUPPORT_EMAIL
 function workspaceName(me) {
   if (!me) return ''
   if (me.user.role === 'admin') return 'Deskavo admin'
+  if (me.user.role === 'lead_staff') return 'Deskavo lead panel'
   return me.businesses.length === 1 ? me.businesses[0].name : (me.tenant?.name ?? 'Your businesses')
 }
 
@@ -49,7 +84,7 @@ const initials = (name = '') =>
 
 function NavLinks({ links, onNavigate }) {
   const { pathname } = useLocation()
-  const active = links.findIndex((l) => pathname === l.to || pathname.startsWith(`${l.to}/`))
+  const active = links.findIndex((l) => pathname === l.to || (!l.end && pathname.startsWith(`${l.to}/`)))
   return (
     <div className="relative">
       {active >= 0 && (
@@ -64,6 +99,7 @@ function NavLinks({ links, onNavigate }) {
           <li key={l.to} className={cx('relative', l.accent)}>
             <NavLink
               to={l.to}
+              end={l.end}
               onClick={onNavigate}
               style={{ height: ITEM_H }}
               className={({ isActive }) =>
@@ -87,21 +123,13 @@ function NavLinks({ links, onNavigate }) {
   )
 }
 
-/** Sidebar groups: the team pages for everyone, the admin panel for admins. */
+/** The sidebar: one group per dashboard. */
 function NavGroups({ me, onNavigate }) {
-  const admin = me?.user.role === 'admin'
+  const { title, links } = navFor(me)
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="mb-2 px-3 text-[11px] font-semibold tracking-wide text-muted uppercase">Dashboard</p>
-        <NavLinks links={STAFF_LINKS} onNavigate={onNavigate} />
-      </div>
-      {admin && (
-        <div>
-          <p className="mb-2 px-3 text-[11px] font-semibold tracking-wide text-muted uppercase">Admin panel</p>
-          <NavLinks links={ADMIN_LINKS} onNavigate={onNavigate} />
-        </div>
-      )}
+    <div>
+      <p className="mb-2 px-3 text-[11px] font-semibold tracking-wide text-muted uppercase">{title}</p>
+      <NavLinks links={links} onNavigate={onNavigate} />
     </div>
   )
 }
@@ -114,7 +142,8 @@ function BackToSite() {
   )
 }
 
-function SearchForm({ id, onSearch }) {
+/** Lead search; goes to this person's lead list. */
+function SearchForm({ id, to, onSearch }) {
   const navigate = useNavigate()
   return (
     <form
@@ -122,7 +151,7 @@ function SearchForm({ id, onSearch }) {
       onSubmit={(e) => {
         e.preventDefault()
         const q = new FormData(e.currentTarget).get('q').toString().trim()
-        navigate(q ? `/app/leads?q=${encodeURIComponent(q)}` : '/app/leads')
+        navigate(q ? `${to}?q=${encodeURIComponent(q)}` : to)
         onSearch?.()
       }}
     >
@@ -179,6 +208,7 @@ function AccountMenu({ me }) {
 }
 
 function MobileNav({ me }) {
+  const nav = navFor(me)
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   return (
@@ -202,7 +232,7 @@ function MobileNav({ me }) {
             </Dialog.Close>
           </div>
           <Dialog.Description className="sr-only">Dashboard pages and lead search</Dialog.Description>
-          <SearchForm id="drawer-search" onSearch={close} />
+          {nav.leads && <SearchForm id="drawer-search" to={nav.leads} onSearch={close} />}
           <nav aria-label="Dashboard">
             <NavGroups me={me} onNavigate={close} />
           </nav>
@@ -217,7 +247,8 @@ function MobileNav({ me }) {
 
 export function DashboardLayout() {
   const { me } = useAuth()
-  const home = me?.user.role === 'admin' ? ADMIN_LINKS[0].to : STAFF_LINKS[0].to
+  const home = homeFor(me)
+  const nav = navFor(me)
 
   return (
     <div className="dash-shell flex min-h-dvh flex-col">
@@ -234,7 +265,7 @@ export function DashboardLayout() {
             </span>
           </Link>
           <div className="ml-auto hidden w-full max-w-xs md:block">
-            <SearchForm id="top-search" />
+            {nav.leads && <SearchForm id="top-search" to={nav.leads} />}
           </div>
           <div className="ml-auto flex items-center gap-1 md:ml-0">
             {me && <AccountMenu me={me} />}

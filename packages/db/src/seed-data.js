@@ -35,7 +35,8 @@ export const IDS = {
 export const DEV_AUTH = Object.freeze({
   password: 'demo',
   totpSecret: 'JBSWY3DPEHPK3PXP',
-  mfaEmails: Object.freeze(['admin@pulse.test', 'both@harbour.test']),
+  // Admins and lead staff must use MFA; Omar (an owner) has chosen to.
+  mfaEmails: Object.freeze(['admin@pulse.test', 'sales@pulse.test', 'both@harbour.test']),
 })
 
 // Small seeded PRNG (mulberry32) so "random" data is repeatable.
@@ -108,21 +109,25 @@ export function buildSeed({ now = new Date() } = {}) {
   const tenants = [
     {
       id: T.pulse, name: 'Pulse Tech AI', status: 'active', planCode: 'website_lead_desk', planVersion,
-      setupFeeCents: 0, monthlyRateCents: 0, allowances: {}, privateException: true,
+      setupFeeCents: 0, monthlyRateCents: 0, allowances: {}, privateException: true, internal: true,
+      setupFeeReceived: true, invoiceStatus: 'not_sent',
       activationDate: '2026-11-01', billingDay: 1,
     },
     {
       id: T.harbour, name: 'Harbour Group', status: 'active', planCode: 'ai_receptionist', planVersion,
       setupFeeCents: 14900, monthlyRateCents: 7900, allowances: { voiceMinutes: 100 }, privateException: false,
+      setupFeeReceived: true, invoiceStatus: 'paid',
       activationDate: '2026-11-01', billingDay: 1,
     },
     {
       id: T.maple, name: 'Maple Grove Realty', status: 'active', planCode: 'website_lead_desk', planVersion,
       setupFeeCents: 19900, monthlyRateCents: 6900, allowances: { chatSessions: 200 }, privateException: false,
+      setupFeeReceived: true, invoiceStatus: 'sent',
       activationDate: '2026-10-15', billingDay: 15,
     },
   ]
   const tenantById = Object.fromEntries(tenants.map((t) => [t.id, t]))
+  for (const t of tenants) t.internal ??= false
 
   const businesses = [
     { id: B.pulse, tenantId: T.pulse, name: 'Pulse Tech AI Sales', callbackInbox: 'sales@pulse.test', fallbackDestination: 'sales@pulse.test' },
@@ -132,14 +137,14 @@ export function buildSeed({ now = new Date() } = {}) {
   ].map((b) => ({ timeZone: TZ, hours: HOURS, ...b }))
 
   const users = [
-    { id: U.admin, email: 'admin@pulse.test', name: 'Ava Admin', role: 'admin', status: 'active' },
-    { id: U.pulseSales, email: 'sales@pulse.test', name: 'Sam Sales', role: 'staff', status: 'active' },
-    { id: U.harbourA, email: 'a@harbour.test', name: 'Hana Lee', role: 'staff', status: 'active' },
-    { id: U.harbourBoth, email: 'both@harbour.test', name: 'Omar Diaz', role: 'staff', status: 'active' },
-    { id: U.harbourB, email: 'b@harbour.test', name: 'Priya Shah', role: 'staff', status: 'active' },
-    { id: U.maple, email: 'staff@maplegrove.test', name: 'Mia Tran', role: 'staff', status: 'active' },
-    { id: U.mapleSuspended, email: 'leo@maplegrove.test', name: 'Leo Gray', role: 'staff', status: 'suspended' },
-  ]
+    { id: U.admin, email: 'admin@pulse.test', name: 'Ava Admin', role: 'admin', tenantId: null, status: 'active' },
+    { id: U.pulseSales, email: 'sales@pulse.test', name: 'Sam Sales', role: 'lead_staff', tenantId: null, status: 'active' },
+    { id: U.harbourA, email: 'a@harbour.test', name: 'Hana Lee', role: 'business_staff', tenantId: T.harbour, status: 'active' },
+    { id: U.harbourBoth, email: 'both@harbour.test', name: 'Omar Diaz', role: 'owner', tenantId: T.harbour, status: 'active' },
+    { id: U.harbourB, email: 'b@harbour.test', name: 'Priya Shah', role: 'business_staff', tenantId: T.harbour, status: 'active' },
+    { id: U.maple, email: 'staff@maplegrove.test', name: 'Mia Tran', role: 'owner', tenantId: T.maple, status: 'active' },
+    { id: U.mapleSuspended, email: 'leo@maplegrove.test', name: 'Leo Gray', role: 'business_staff', tenantId: T.maple, status: 'suspended' },
+  ].map((u) => ({ ...u, mfaEnabled: DEV_AUTH.mfaEmails.includes(u.email) }))
   const userName = Object.fromEntries(users.map((u) => [u.id, u.name]))
 
   const memberships = [
@@ -265,6 +270,38 @@ export function buildSeed({ now = new Date() } = {}) {
 
   // Usage: current and previous cycle per metered business. Sizes chosen to show the
   // 80% warning (Harbour A, Maple) and a capped past cycle (Maple).
+  // Calls the phone receptionist handled for Harbour (the Calls screen). The caller's details live
+  // on the lead; the call keeps only times, minutes and the outcome. Deterministic: no random().
+  const voiceCalls = []
+  for (const businessId of [B.harbourA, B.harbourB]) {
+    const voice = channels.find((c) => c.businessId === businessId && c.kind === 'voice')
+    const phoneLeads = leads.filter((l) => l.businessId === businessId && l.channel === 'phone').slice(0, 8)
+    phoneLeads.forEach((l, i) => {
+      const seconds = 75 + ((i * 53) % 220)
+      const end = new Date(l.createdAt).getTime()
+      voiceCalls.push({
+        id: `seed-call-${voiceCalls.length + 1}`, phoneNumber: HARBOUR_NUMBER.replace(/\D/g, ''), tenantId: T.harbour,
+        businessId, channelId: voice.id, state: 'ended', outcome: 'callback', leadId: l.id, aiSeconds: seconds,
+        aiStartedAt: iso(end - seconds * 1000), aiEndedAt: iso(end), startedAt: iso(end - seconds * 1000 - 20_000), endedAt: iso(end),
+      })
+    })
+  }
+  voiceCalls.push({
+    id: `seed-call-${voiceCalls.length + 1}`, phoneNumber: HARBOUR_NUMBER.replace(/\D/g, ''), tenantId: T.harbour,
+    businessId: B.harbourB, channelId: channels.find((c) => c.businessId === B.harbourB && c.kind === 'voice').id,
+    state: 'ended', outcome: 'voicemail', leadId: null, aiSeconds: null, aiStartedAt: null, aiEndedAt: null,
+    startedAt: hoursAgo(20), endedAt: hoursAgo(19.95),
+  })
+
+  // One request Harbour's owner has sent and Pulse has not answered yet.
+  const changeRequests = [
+    {
+      id: uid('r', 1), tenantId: T.harbour, businessId: B.harbourB, kind: 'routing', status: 'pending',
+      details: { callbackInbox: 'b.team@harbour.test', fallbackDestination: 'Voicemail box B' },
+      requestedBy: U.harbourBoth, createdAt: hoursAgo(26),
+    },
+  ]
+
   const usageEvents = []
   const addUsage = (businessId, channelKind, kind, total, chunk, cycle, label) => {
     const end = cycle.end < today ? cycle.end : today
@@ -308,5 +345,13 @@ export function buildSeed({ now = new Date() } = {}) {
 
   activity.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 
-  return { today, plans, tenants, businesses, users, memberships, channels, faqSets, faqs, leads, notes, usageEvents, activity }
+  // One subscription per subscriber business; Pulse's own business has none.
+  const subscriptions = businesses
+    .filter((b) => !tenantById[b.tenantId].internal)
+    .map((b) => {
+      const t = tenantById[b.tenantId]
+      return { businessId: b.id, tenantId: t.id, planCode: t.planCode, planVersion: t.planVersion, activationDate: t.activationDate, billingDay: t.billingDay, closedScreens: [] }
+    })
+
+  return { today, plans, tenants, businesses, subscriptions, voiceCalls, changeRequests, users, memberships, channels, faqSets, faqs, leads, notes, usageEvents, activity }
 }

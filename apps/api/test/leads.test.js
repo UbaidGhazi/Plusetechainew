@@ -297,6 +297,18 @@ describe('GET /api/leads/export', () => {
     expect(res.body).toContain(`"'=HYPERLINK(""http://x"")"`)
   })
 
+  it('gives lead staff only Deskavo’s own leads (brief: lead staff CSV export)', async () => {
+    const res = await get('sales@pulse.test', '/api/leads/export')
+    expect(res.statusCode).toBe(200)
+    const own = await count('select count(*)::int as n from leads l join businesses b on b.id = l.business_id join tenants t on t.id = b.tenant_id where t.internal')
+    expect(own).toBeGreaterThan(0)
+    expect(res.body.trim().split('\r\n').length - 1).toBe(own)
+    expect(res.body).not.toContain('Harbour Business')
+    expect(res.body).not.toContain('Maple Grove')
+    const other = await firstLead(B.harbourA)
+    expect((await get('sales@pulse.test', `/api/leads/${other}`)).statusCode).toBe(404)
+  })
+
   it('applies the same filters as the list', async () => {
     const res = await get(HANA, '/api/leads/export?tab=overdue')
     const list = (await get(HANA, '/api/leads?tab=overdue')).json()

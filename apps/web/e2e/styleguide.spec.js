@@ -22,6 +22,9 @@ async function expectNoAxeViolations(page, label) {
   expect(summary, `axe violations (${label})`).toEqual([])
 }
 
+// The toast region; the page also has other live regions (the assistant's typing indicator).
+const toasts = (page, text) => page.getByRole('status').filter({ hasText: text })
+
 const tableState = (page, name) =>
   page.getByRole('group', { name: 'Table state' }).getByRole('button', { name, exact: true }).click()
 
@@ -76,15 +79,15 @@ test('dialog works by keyboard, fits at 360 px and passes axe', async ({ page })
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Turn off', exact: true }).focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('status')).toContainText('WhatsApp turned off')
+  await expect(toasts(page, 'WhatsApp turned off')).toBeVisible()
   await expect(dialog).toBeHidden()
 })
 
 test('toasts stay on screen at every width and pass axe', async ({ page }) => {
   await page.getByRole('button', { name: 'Error toast' }).click()
-  const toast = page.getByRole('status').getByText('Could not save')
+  const toast = toasts(page, 'Could not save').getByText('Could not save')
   await expect(toast).toBeVisible()
-  const box = await page.getByRole('status').boundingBox()
+  const box = await toasts(page, 'Could not save').boundingBox()
   expect(box.x).toBeGreaterThanOrEqual(0)
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width)
   await expectNoAxeViolations(page, 'toast')
@@ -131,7 +134,7 @@ test('keyboard focus is visible as a blue ring', async ({ page }) => {
   })
   expect(outline.style).toBe('solid')
   expect(outline.width).toBe('2px')
-  expect(outline.color).toBe('rgb(38, 109, 240)') // --color-blue
+  expect(outline.color).toBe('rgb(55, 101, 235)') // --color-blue (brand accent #3765EB)
 })
 
 test('touch targets are at least 44 px', async ({ page }) => {

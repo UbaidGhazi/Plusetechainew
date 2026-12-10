@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { APP_SCREENS } from './access.js'
 import {
   ACTIVITY_LEVELS,
   CHANNEL_KINDS,
@@ -14,8 +15,9 @@ import {
   TENANT_STATUSES,
   USER_ROLES,
   USAGE_KINDS,
+  INVOICE_STATUSES,
 } from './constants.js'
-import { PLAN_CODES } from './plans.js'
+import { PLAN_CODES, PLANS } from './plans.js'
 import { isValidTimeZone } from './dates.js'
 
 // Shared by the web forms and the API. Messages are written for the people filling in the form.
@@ -88,6 +90,26 @@ export const chatContactSchema = z
     consent: z.literal(true, 'Tick the box so we can contact you.'),
   })
   .refine(...requireEmailOrPhone)
+
+// ---------- plan request (/signup, step 6) ----------
+
+const LIVE_PLAN_CODES = PLANS.filter((p) => !p.comingSoon).map((p) => p.code)
+
+/** What a visitor fills in at /signup. No account is made from it until an admin approves. */
+export const planRequestFormSchema = z.object({
+  planCode: z.enum(LIVE_PLAN_CODES, 'Choose one of the plans available now.'),
+  name: contactName,
+  email: z.string().trim().toLowerCase().max(254, 'Enter your work email.').pipe(z.email('Enter your work email.')),
+  phone: contactPhone,
+  businessName: z.string().trim().min(1, 'Enter your business name.').max(120, 'Keep it under 120 characters.'),
+  timeZone: z.string().refine(isValidTimeZone, 'Choose your time zone.'),
+  note: blankToUndefined(z.string().trim().max(1000, 'Keep it under 1,000 characters.')),
+  consent: z.literal(true, 'Tick the box so we can contact you.'),
+  website: z.string().optional(), // spam trap
+})
+
+export const planRequestSchema = planRequestFormSchema.and(z.object({ idempotencyKey: id }))
+export const planRequestResponseSchema = z.object({ reference: z.string() })
 
 export const isSpamTrapFilled = (body) => typeof body?.website === 'string' && body.website.trim() !== ''
 
@@ -224,8 +246,13 @@ export const resetRequestSchema = z.object({
 
 export const meSchema = z.object({
   user: z.object({ id, name: z.string(), email: z.string(), role: userRoleSchema }),
+  home: z.enum(['/admin', '/leads', '/app']),
   tenant: z.object({ id, name: z.string(), status: z.enum(TENANT_STATUSES) }).nullable(),
-  businesses: z.array(z.object({ id, name: z.string(), timeZone: z.string() })),
+  businesses: z.array(
+    z.object({ id, name: z.string(), timeZone: z.string(), planCode: z.string().nullable(), screens: z.array(z.enum(APP_SCREENS)) }),
+  ),
+  /** /app screens across the person's businesses (empty for admin and lead staff). */
+  screens: z.array(z.enum(APP_SCREENS)),
 })
 
 // ---------- tenants, businesses, channels (spec 12) ----------
@@ -280,9 +307,131 @@ export const faqSetSchema = z.object({
     .max(MAX_FAQS, `Up to ${MAX_FAQS} FAQs.`),
 })
 
+// ---------- business dashboard (/app) ----------
+
+/** Owners change hours and time zone directly; everything else goes to Pulse as a change request. */
+export const businessHoursPatchSchema = businessProfileSchema.pick({ timeZone: true, hours: true })
+
+const requestNote = z.string().trim().max(500, 'Keep the note under 500 characters.').optional()
+
 export const routingSchema = z.object({
   callbackInbox: z.string().trim().toLowerCase().pipe(z.email('Enter the inbox email address.')),
   fallbackDestination: z.string().trim().min(1, 'Enter where calls and chats go when AI is off.').max(200),
+})
+
+const faqItem = z.object({
+  question: z.string().trim().min(1, 'Enter the question.').max(200, 'Keep questions under 200 characters.'),
+  answer: z.string().trim().min(1, 'Enter the answer.').max(1000, 'Keep answers under 1,000 characters.'),
+})
+
+export const changeRequestCreateSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('new_business'),
+    details: z.object({
+      name: z.string().trim().min(1, 'Enter the business or location name.').max(120),
+      planCode: z.string().min(1, 'Choose a plan.'),
+      timeZone,
+      note: requestNote,
+    }),
+  }),
+  z.object({ kind: z.literal('routing'), businessId: id, details: routingSchema.extend({ note: requestNote }) }),
+  z.object({ kind: z.literal('faqs'), businessId: id, details: z.object({ items: z.array(faqItem).min(1, 'Add at least one FAQ.').max(MAX_FAQS) }) }),
+  z.object({ kind: z.literal('plan_change'), businessId: id, details: z.object({ planCode: z.string().min(1, 'Choose a plan.'), note: requestNote }) }),
+  z.object({ kind: z.literal('cancellation'), businessId: id, details: z.object({ note: requestNote }) }),
+])
+
+export const teamInviteSchema = z.object({
+  name: z.string().trim().min(1, 'Enter their name.').max(120),
+  email: z.string().trim().toLowerCase().max(254).pipe(z.email('Enter their work email.')),
+  businessIds: z.array(id).min(1, 'Choose at least one business.'),
+})
+
+export const appSettingsSchema = z.object({ notifyEmail: z.boolean() })
+
+// ---------- admin panel (step 4) ----------
+
+/** Dashboard access: move a business to another live plan, or close screens the plan opens. */
+export const subscriptionUpdateSchema = z
+  .object({
+    planCode: z.string().min(1, 'Choose a plan.'),
+    closedScreens: z.array(z.enum(APP_SCREENS)).max(APP_SCREENS.length),
+  })
+  .partial()
+  .refine((v) => v.planCode !== undefined || v.closedScreens !== undefined, { message: 'Change the plan or the screens.', path: ['planCode'] })
+
+/** Approving a plan request: the admin confirms the plan, the business and the owner. */
+export const planRequestDecisionSchema = z.discriminatedUnion('decision', [
+  z.object({
+    decision: z.literal('approve'),
+    planCode: z.enum(LIVE_PLAN_CODES, 'Choose one of the plans available now.'),
+    businessName: z.string().trim().min(1, 'Enter the business name.').max(120),
+    timeZone: z.string().refine(isValidTimeZone, 'Choose a valid time zone.'),
+    ownerName: z.string().trim().min(1, 'Enter the owner’s name.').max(120),
+    ownerEmail: z.string().trim().toLowerCase().max(254).pipe(z.email('Enter the owner’s email.')),
+    billingDay: z.coerce.number().int().min(1, 'Use a day from 1 to 28.').max(28, 'Use a day from 1 to 28.'),
+    note: z.string().trim().max(500, 'Keep the note under 500 characters.').optional(),
+  }),
+  z.object({ decision: z.literal('reject'), note: z.string().trim().max(500, 'Keep the note under 500 characters.').optional() }),
+])
+
+/** The owner's setup, sent with "Submit for activation": every business of the account. */
+export const activationRequestSchema = z.object({
+  businesses: z
+    .array(
+      z.object({
+        businessId: id,
+        timeZone: z.string().refine(isValidTimeZone, 'Choose a valid time zone.'),
+        hours: hoursSchema,
+        callbackInbox: z.string().trim().toLowerCase().pipe(z.email('Enter the inbox email address.')),
+        fallbackDestination: z.string().trim().min(1, 'Enter where calls and chats go when AI is off.').max(200),
+        faqs: z.array(faqItem).min(1, 'Add at least one FAQ.').max(MAX_FAQS, `Up to ${MAX_FAQS} FAQs.`),
+      }),
+    )
+    .min(1)
+    .max(10),
+})
+
+export const changeRequestDecisionSchema = z.object({
+  decision: z.enum(['approve', 'reject']),
+  note: z.string().trim().max(500, 'Keep the note under 500 characters.').optional(),
+})
+
+export const changeRequestListQuerySchema = z.object({
+  status: z.enum(['pending', 'decided', 'all']).default('pending'),
+})
+
+/** A new version of a plan: the old version stays for the businesses on it. */
+export const planVersionCreateSchema = z.object({
+  monthlyCents: cents,
+  setupCents: cents,
+  limitsText: z.string().trim().min(1, 'Describe the limits.').max(200),
+  allowances: z.record(z.string().regex(/^[a-zA-Z]+$/), z.number().int().min(0)),
+})
+
+export const billingStatusSchema = z
+  .object({ setupFeeReceived: z.boolean(), invoiceStatus: z.enum(INVOICE_STATUSES) })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: 'Change the setup fee or the invoice status.', path: ['invoiceStatus'] })
+
+/** Admins create admin, lead staff and owner accounts. Business staff are invited by their owner. */
+export const ADMIN_CREATABLE_ROLES = Object.freeze(['admin', 'lead_staff', 'owner'])
+export const adminUserCreateSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Enter their name.').max(120),
+    email: z.string().trim().toLowerCase().max(254).pipe(z.email('Enter their work email.')),
+    role: z.enum(ADMIN_CREATABLE_ROLES, 'Choose a role.'),
+    tenantId: blankToUndefined(id),
+  })
+  .refine((v) => v.role !== 'owner' || v.tenantId, { message: 'Choose the account this owner runs.', path: ['tenantId'] })
+
+export const adminUserPatchSchema = z
+  .object({ role: userRoleSchema, status: z.enum(['active', 'suspended']) })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: 'Change the role or the status.', path: ['role'] })
+
+export const adminUserListQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
+  role: blankToUndefined(userRoleSchema),
 })
 
 export const channelUpdateSchema = z
@@ -343,12 +492,15 @@ export const tenantListItemSchema = z.object({
 export const usageQuerySchema = z.object({
   cycle: z.union([z.literal('current'), z.literal('previous'), date]).default('current'),
   businessId: blankToUndefined(id),
+  /** Admins only: one customer's businesses (export by customer). */
+  tenantId: blankToUndefined(id),
   format: z.enum(['json', 'csv']).default('json'),
 })
 
 export const usageRowSchema = z.object({
   businessId: id,
   businessName: z.string(),
+  tenantId: id,
   cycleStart: date,
   cycleEnd: date,
   voiceMinutesUsed: z.number(),
@@ -428,6 +580,7 @@ export const ERROR_CODES = Object.freeze({
 export const SPECIFIC_ERROR_CODES = Object.freeze({
   accountSuspended: 'account_suspended', // 403 at sign-in or on any request
   csrfFailed: 'csrf_failed', // 403 when the CSRF token or Origin check fails
+  mfaSetupRequired: 'mfa_setup_required', // 403 at sign-in: this role needs MFA and it is not set up
 })
 
 export const errorResponseSchema = z.object({

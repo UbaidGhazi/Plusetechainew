@@ -4,16 +4,23 @@ import { usageCsv, usageRows } from '../usage.js'
 
 /**
  * GET /api/usage: minutes and chat sessions against the allowance, per business, for one cycle.
- * Staff see their own businesses; admins see all of them or one (businessId). format=csv exports.
+ * Owners and business staff see their own businesses (where the plan opens Usage); admins see all of
+ * them, one account (tenantId) or one business (businessId). format=csv exports.
  */
 export default async function usageRoutes(app, { now = () => Date.now() }) {
-  app.get('/api/usage', { config: { access: ['staff', 'admin'] } }, async (request, reply) => {
+  app.get('/api/usage', { config: { access: ['admin', 'owner', 'business_staff'], screen: 'usage' } }, async (request, reply) => {
     const parsed = usageQuerySchema.safeParse(request.query ?? {})
     if (!parsed.success) return sendError(reply, 400, { fieldErrors: fieldErrors(parsed.error) })
     const query = parsed.data
     if (query.businessId && !request.inScope(query.businessId)) return sendError(reply, 404)
+    // Export by customer is an admin view; anyone else asking for an account gets "not found".
+    if (query.tenantId && request.user.role !== 'admin') return sendError(reply, 404)
 
-    const businessIds = query.businessId ? [query.businessId] : request.scope.all ? null : request.scope.businessIds
+    let businessIds = query.businessId ? [query.businessId] : request.scope.all ? null : request.scope.businessIds
+    if (query.tenantId && !query.businessId) {
+      const { rows: owned } = await app.db.query('select id from businesses where tenant_id = $1', [query.tenantId])
+      businessIds = owned.map((b) => b.id)
+    }
     const rows = await usageRows(app.db, { businessIds, cycle: query.cycle, now: new Date(now()) })
     const cycle = rows[0] ? { start: rows[0].cycleStart, end: rows[0].cycleEnd } : cycleFor(todayIn('America/Toronto', new Date(now())), 1)
 

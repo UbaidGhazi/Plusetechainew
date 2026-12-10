@@ -57,7 +57,7 @@ export default async function adminRoutes(app, { now = () => Date.now() }) {
       `select id, name, status, plan_code as "planCode", plan_version as "planVersion",
               setup_fee_cents as "setupFeeCents", monthly_rate_cents as "monthlyRateCents", allowances,
               private_exception as "privateException", activation_date::text as "activationDate",
-              billing_day as "billingDay"
+              billing_day as "billingDay", setup_fee_received as "setupFeeReceived", invoice_status as "invoiceStatus", internal
          from tenants where id = $1`,
       [id],
     )
@@ -128,6 +128,12 @@ export default async function adminRoutes(app, { now = () => Date.now() }) {
         )
         // Every business starts with the web form on; voice and chat are added when set up.
         await tx.query(`insert into channels (business_id, kind, state) values ($1, 'form', 'on')`, [created[0].id])
+        // The plan the subscriber bought decides which /app screens this business opens.
+        await tx.query(
+          `insert into subscriptions (business_id, tenant_id, plan_code, plan_version, activation_date, billing_day)
+           values ($1, $2, $3, $4, $5, $6)`,
+          [created[0].id, tenantId, input.planCode, input.planVersion, input.activationDate, input.billingDay],
+        )
       }
       await log(tx, request, {
         tenantId, action: 'tenant.created', entityType: 'tenant', entityId: tenantId,
@@ -155,6 +161,8 @@ export default async function adminRoutes(app, { now = () => Date.now() }) {
       const tenant = rows[0]
       if (!tenant) return { status: 404 }
       if (tenant.status === to) return { status: 409 }
+      // A new account is activated by approving its setup in Approvals, which also switches its channels on.
+      if (tenant.status === 'onboarding' && to !== 'cancelled') return { status: 409, message: 'This account is still setting up. Approve its activation request in Approvals, or cancel it.' }
 
       await tx.query('update tenants set status = $2 where id = $1', [tenant.id, to])
       // Suspending sends live channels to the fallback destination; cancelling turns them all off.
@@ -179,7 +187,7 @@ export default async function adminRoutes(app, { now = () => Date.now() }) {
     })
 
     if (result.status === 404) return sendError(reply, 404)
-    if (result.status === 409) return sendError(reply, 409, { message: 'The account is already in that state.' })
+    if (result.status === 409) return sendError(reply, 409, { message: result.message ?? 'The account is already in that state.' })
     return result.tenant
   })
 

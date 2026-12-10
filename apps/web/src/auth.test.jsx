@@ -58,6 +58,18 @@ describe('/login', () => {
     expect(screen.getByRole('region', { name: 'Sign in' }).parentElement).toHaveClass('a-error')
   })
 
+  it('changes only the wording with the entry labels; the account decides the dashboard', async () => {
+    const user = userEvent.setup()
+    const router = renderApp('/login?as=admin')
+    expect(await screen.findByText(/Sign in to the admin panel/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Lead staff' }))
+    expect(screen.getByText(/Sign in to the lead panel/)).toBeInTheDocument()
+    await signIn(user, 'a@harbour.test')
+    expect(await h1('Overview')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/app')
+  })
+
   it('checks the fields before sending', async () => {
     const user = userEvent.setup()
     renderApp('/login')
@@ -66,12 +78,12 @@ describe('/login', () => {
     expect(screen.getByText('Enter your password.')).toBeInTheDocument()
   })
 
-  it('signs staff in without MFA and opens their leads', async () => {
+  it('signs business staff in without MFA and opens their dashboard', async () => {
     const user = userEvent.setup()
     const router = renderApp('/login')
     await signIn(user, 'a@harbour.test')
-    expect(await h1('Leads')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/app/leads')
+    expect(await h1('Overview')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/app')
     expect(screen.getByTestId('workspace-name')).toHaveTextContent('Harbour Business A')
   })
 
@@ -89,8 +101,8 @@ describe('/login', () => {
     await user.clear(screen.getByLabelText('6-digit code'))
     await user.type(screen.getByLabelText('6-digit code'), '123456')
     await user.click(screen.getByRole('button', { name: 'Verify and sign in' }))
-    expect(await h1('Tenants')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/admin/tenants')
+    expect(await h1('Overview')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin')
     expect(screen.getByTestId('workspace-name')).toHaveTextContent('Deskavo admin')
   })
 
@@ -122,12 +134,21 @@ describe('/login', () => {
     expect(router.state.location.pathname).toBe('/app/usage')
   })
 
-  it('sends staff who ask for an admin page to their own home after signing in', async () => {
+  it('sends business staff who ask for an admin page to their own home after signing in', async () => {
     const user = userEvent.setup()
     const router = renderApp('/admin/tenants')
     await signIn(user, 'a@harbour.test')
+    expect(await h1('Overview')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/app')
+  })
+
+  it('signs lead staff in to the lead panel, and keeps them out of /app', async () => {
+    const user = userEvent.setup()
+    const router = renderApp('/app/usage')
+    await signIn(user, 'sales@pulse.test', { code: '123456' })
     expect(await h1('Leads')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/app/leads')
+    expect(router.state.location.pathname).toBe('/leads')
+    expect(screen.getByTestId('workspace-name')).toHaveTextContent('Deskavo lead panel')
   })
 })
 
@@ -136,7 +157,7 @@ describe('expired sessions', () => {
     const user = userEvent.setup()
     const router = renderApp('/login')
     await signIn(user, 'a@harbour.test')
-    await h1('Leads')
+    await h1('Overview')
 
     server.use(http.get('*/api/leads', () => HttpResponse.json({ error: { code: 'sign_in_required', message: 'Please sign in.' } }, { status: 401 })))
     await expect(api('/leads')).rejects.toMatchObject({ status: 401 })
@@ -148,23 +169,42 @@ describe('expired sessions', () => {
 })
 
 describe('dashboard shell', () => {
-  it('shows staff Leads and Usage only', async () => {
+  const navLinks = () => within(screen.getByRole('navigation', { name: 'Dashboard' })).getAllByRole('link').map((a) => a.textContent)
+
+  it('shows business staff the day-to-day screens of their plan only', async () => {
     const user = userEvent.setup()
     renderApp('/login')
     await signIn(user, 'a@harbour.test')
-    await h1('Leads')
+    await h1('Overview')
+    expect(navLinks()).toEqual(['Overview', 'Leads', 'Calls', 'Agents', 'Usage', 'Settings'])
     const nav = screen.getByRole('navigation', { name: 'Dashboard' })
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Leads', 'Usage'])
-    expect(within(nav).getByRole('link', { name: 'Leads' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('shows admins Tenants and Activity too', async () => {
+  it('shows an AI Receptionist owner Calls, Plan and billing and Team, but no Chat widget', async () => {
+    const user = userEvent.setup()
+    renderApp('/login')
+    await signIn(user, 'both@harbour.test', { code: '123456' })
+    await h1('Overview')
+    expect(navLinks()).toEqual(['Overview', 'Leads', 'Calls', 'Businesses', 'Agents', 'Usage', 'Plan and billing', 'Team', 'Settings'])
+  })
+
+  it('shows a Website Lead Desk owner Chat widget but no Calls, and "not found" at /app/calls', async () => {
+    const user = userEvent.setup()
+    const router = renderApp('/app/calls')
+    await signIn(user, 'staff@maplegrove.test')
+    expect(await h1('Page not found')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/app/calls')
+    expect(navLinks()).toContain('Chat widget')
+    expect(navLinks()).not.toContain('Calls')
+  })
+
+  it('shows admins the admin panel links', async () => {
     const user = userEvent.setup()
     renderApp('/login')
     await signIn(user, 'admin@pulse.test', { code: '123456' })
-    await h1('Tenants')
-    const nav = screen.getByRole('navigation', { name: 'Dashboard' })
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Leads', 'Usage', 'Tenants', 'Activity'])
+    await h1('Overview')
+    expect(navLinks()).toEqual(['Overview', 'Businesses', 'Approvals', 'Plans', 'Usage', 'Users', 'Leads', 'Activity'])
   })
 
   it('signs out from the account menu, sending the CSRF token', async () => {
@@ -175,7 +215,7 @@ describe('dashboard shell', () => {
     const user = userEvent.setup()
     const router = renderApp('/login')
     await signIn(user, 'a@harbour.test')
-    await h1('Leads')
+    await h1('Overview')
     await user.click(screen.getByRole('button', { name: /^Hana Lee\s*, account menu$/ }))
     expect(await screen.findByText('a@harbour.test')).toBeInTheDocument()
     await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
@@ -189,7 +229,7 @@ describe('dashboard shell', () => {
     const user = userEvent.setup()
     renderApp('/login')
     await signIn(user, 'a@harbour.test')
-    await h1('Leads')
+    await h1('Overview')
     const open = screen.getByRole('button', { name: 'Open navigation' })
     await user.click(open)
     const drawer = await screen.findByRole('dialog', { name: 'Menu' })
@@ -203,9 +243,10 @@ describe('dashboard shell', () => {
     const user = userEvent.setup()
     const router = renderApp('/login')
     await signIn(user, 'a@harbour.test')
-    await h1('Leads')
+    await h1('Overview')
     await user.type(screen.getAllByRole('searchbox', { name: 'Search leads' })[0], 'roof{Enter}')
     await waitFor(() => expect(router.state.location.search).toBe('?q=roof'))
+    expect(router.state.location.pathname).toBe('/app/leads')
   })
 })
 

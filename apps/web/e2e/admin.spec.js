@@ -84,10 +84,151 @@ test('acceptance 8: admin turns one channel off; the others stay and staff still
   const staff = await browser.newContext({ baseURL })
   const staffPage = await staff.newPage()
   await signIn(staffPage, 'a@harbour.test')
-  await expect(staffPage.getByRole('heading', { level: 1, name: 'Leads' })).toBeVisible()
+  await expect(staffPage.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
   const total = await staffPage.evaluate(async () => (await (await fetch('/api/leads')).json()).total)
   expect(total).toBeGreaterThan(0)
   await staff.close()
+})
+
+test('step 4: the admin panel screens are reachable by keyboard and pass axe', async ({ page }) => {
+  await signIn(page, 'admin@pulse.test')
+  await expect(page).toHaveURL(/\/admin$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Pending approvals/ })).toBeVisible()
+  await expectAccessible(page, 'admin overview')
+
+  // Keyboard: the approvals tile opens Approvals.
+  await page.getByRole('link', { name: /^Pending approvals/ }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: 'Approvals' })).toBeVisible()
+  await expectAccessible(page, 'approvals')
+
+  for (const [path, title] of [['/admin/plans', 'Plans and pricing'], ['/admin/usage', 'Usage'], ['/admin/users', 'Users']]) {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+    await expectAccessible(page, title)
+  }
+
+  await page.goto(`/admin/tenants/${IDS.tenants.harbour}?tab=access`)
+  await expect(page.getByRole('heading', { level: 2, name: 'Harbour Business A' })).toBeVisible()
+  await expectAccessible(page, 'dashboard access tab')
+  await page.goto(`/admin/tenants/${IDS.tenants.harbour}?tab=account`)
+  await expect(page.getByRole('heading', { level: 2, name: 'Billing status' })).toBeVisible()
+  await expectAccessible(page, 'account tab with billing status')
+})
+
+test('step 4: new lead staff set up two-step sign-in at their first sign-in', async ({ browser, baseURL, page }, info) => {
+  await signIn(page, 'admin@pulse.test')
+  await page.goto('/admin/users')
+  const email = `new-${info.project.name}-${Date.now()}@pulse.test`
+  await page.getByRole('button', { name: 'Create account' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Create an account' })
+  await dialog.getByLabel('Name').fill('Nova Reed')
+  await dialog.getByLabel('Work email').fill(email)
+  await dialog.getByLabel('Role').selectOption('lead_staff')
+  await dialog.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByText('Account created')).toBeVisible()
+
+  const next = await browser.newContext({ baseURL })
+  const p = await next.newPage()
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await p.goto('/login')
+  await p.getByLabel('Email').fill(email)
+  await p.getByLabel('Password').fill(DEV_AUTH.password)
+  await p.getByRole('button', { name: 'Sign in' }).click()
+  await expect(p.getByRole('heading', { level: 1, name: 'Set up two-step sign-in' })).toBeVisible()
+  await expectAccessible(p, 'two-step setup')
+  await p.getByLabel('6-digit code').fill(totp(DEV_AUTH.totpSecret))
+  await p.getByRole('button', { name: 'Turn on and sign in' }).click()
+  await expect(p).toHaveURL(/\/leads$/)
+  await next.close()
+})
+
+test('step 6: a plan request becomes a live account only after two admin approvals', async ({ browser, baseURL, page }, info) => {
+  const stamp = `${info.project.name}-${Date.now()}`
+  const business = `North Bakery ${stamp}`
+  const email = `owner-${stamp}@northbakery.test`
+  const newPage = async () => {
+    const context = await browser.newContext({ baseURL })
+    const p = await context.newPage()
+    await p.emulateMedia({ reducedMotion: 'reduce' })
+    return { context, p }
+  }
+
+  // 1. A visitor chooses a plan on /pricing and sends the request: no account yet.
+  const visitor = await newPage()
+  const v = visitor.p
+  await v.goto('/pricing')
+  await v.getByRole('link', { name: 'Choose this plan: Website Lead Desk' }).click()
+  await expect(v).toHaveURL(/\/signup\?plan=website_lead_desk$/)
+  await expect(v.getByRole('heading', { level: 1, name: 'Choose a plan' })).toBeVisible()
+  await expect(v.getByLabel(/^Plan/)).toHaveValue('website_lead_desk')
+  await v.getByLabel(/^Your name/).fill('Nora North')
+  await v.getByLabel(/^Work email/).fill(email)
+  await v.getByLabel(/^Business name/).fill(business)
+  await v.getByLabel(/^Time zone/).selectOption('America/Halifax')
+  await v.getByRole('checkbox', { name: /Deskavo may contact me/ }).check()
+  await expectAccessible(v, 'signup form')
+  await v.getByRole('button', { name: 'Send plan request' }).click()
+  await expect(v.getByRole('heading', { level: 1, name: 'Request received' })).toBeVisible()
+  await expect(v.getByTestId('plan-request-reference')).toHaveText(/^PR-\d{6}$/)
+  await expectAccessible(v, 'signup done')
+
+  const tryOwner = await newPage()
+  await tryOwner.p.goto('/login')
+  await tryOwner.p.getByLabel('Email').fill(email)
+  await tryOwner.p.getByLabel('Password').fill(DEV_AUTH.password)
+  await tryOwner.p.getByRole('button', { name: 'Sign in' }).click()
+  await expect(tryOwner.p.getByRole('alert')).toBeVisible()
+  await expect(tryOwner.p).toHaveURL(/\/login/)
+  await tryOwner.context.close()
+  await visitor.context.close()
+
+  // 2. The admin approves it: the account is created and the owner invited.
+  await signIn(page, 'admin@pulse.test')
+  await page.goto('/admin/approvals')
+  const request = page.getByRole('listitem').filter({ hasText: `Website Lead Desk for ${business}` })
+  await expect(request).toBeVisible()
+  await expectAccessible(page, 'approvals with a plan request')
+  await request.getByRole('button', { name: 'Approve' }).click()
+  const dialog = page.getByRole('dialog', { name: /Approve plan request PR-/ })
+  await expect(dialog.getByLabel(/^Owner email/)).toHaveValue(email)
+  await expectAccessible(page, 'approve plan request dialog')
+  await dialog.getByRole('button', { name: 'Create the account' }).click()
+  await expect(page.getByText('Account created')).toBeVisible()
+
+  // 3. The owner signs in, lands on setup and submits it for activation.
+  const owner = await newPage()
+  const o = owner.p
+  await o.goto('/login')
+  await o.getByLabel('Email').fill(email)
+  await o.getByLabel('Password').fill(DEV_AUTH.password)
+  await o.getByRole('button', { name: 'Sign in' }).click()
+  await expect(o).toHaveURL(/\/app\/setup$/)
+  await expect(o.getByRole('heading', { level: 1, name: 'Set up your account' })).toBeVisible()
+  await o.getByLabel(/^Callback inbox/).fill(`callbacks-${stamp}@northbakery.test`)
+  await o.getByLabel(/^Fallback destination/).fill('+1 902 555 0100')
+  await o.getByLabel(/^Question/).fill('Are you open on Sundays?')
+  await o.getByLabel(/^Answer/).fill('No, we are closed on Sundays.')
+  await expectAccessible(o, 'setup form')
+  await o.getByRole('button', { name: 'Submit for activation' }).click()
+  await expect(o.getByRole('heading', { name: 'Sent for activation' })).toBeVisible()
+  await o.goto('/app/leads')
+  await expect(o).toHaveURL(/\/app\/setup$/)
+
+  // 4. The admin approves the activation; the owner's dashboard opens.
+  await page.goto('/admin/approvals')
+  const activation = page.getByRole('listitem').filter({ hasText: business }).filter({ hasText: 'Activation' })
+  await activation.getByRole('button', { name: 'Approve' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Approve and apply' }).click()
+  await expect(page.getByText('Request approved')).toBeVisible()
+
+  await o.goto('/app/setup')
+  await expect(o).toHaveURL(/\/app$/)
+  await expect(o.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+  await expectAccessible(o, 'owner overview after activation')
+  await owner.context.close()
 })
 
 test('staff see usage for their business and export it', async ({ page }) => {

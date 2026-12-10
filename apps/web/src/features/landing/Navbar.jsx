@@ -7,10 +7,15 @@ import { BrandLogo, BRAND_NAME } from '../../components/BrandLogo.jsx'
 import { SOLUTION_COPY } from './content.js'
 
 // Full paths, so the bar works on /pricing too; on the landing page they just scroll.
+// Website review: logo, Products, Pricing, Demos, Sign in (Usage limits and How it works are in the footer).
 const LINKS = [
   { href: '/pricing', label: 'Pricing' },
-  { href: '/pricing#limits', label: 'Usage limits' },
-  { href: '/subscriptions#how', label: 'How it works' },
+  { href: '/subscriptions#demos', label: 'Demos' },
+]
+// After the three products with their own pages: the full list of eight, and the Solutions overview.
+const MORE_PRODUCT_LINKS = [
+  { href: '/subscriptions#agents', label: 'All eight assistants' },
+  { href: '/solutions', label: 'All solutions' },
 ]
 const DEMO = '/subscriptions#demo'
 const SOLUTION_LINKS = SOLUTIONS.map((s) => ({
@@ -21,12 +26,12 @@ const SOLUTION_LINKS = SOLUTIONS.map((s) => ({
 const linkClass =
   'a-colors inline-flex min-h-11 items-center rounded-control px-3 text-[15px] whitespace-nowrap text-text hover:text-text-2 focus-visible:outline-2 focus-visible:outline-blue'
 
-/** Desktop "Solutions" dropdown (Radix menu): the three products and a link to /solutions. */
+/** Desktop "Products" dropdown (Radix menu): the three products with pages, then the full list and /solutions. */
 function SolutionsMenu() {
   return (
     <Menu.Root modal={false}>
       <Menu.Trigger className={cx(linkClass, 'group gap-1 data-[state=open]:text-text-2')}>
-        Solutions
+        Products
         <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180">
           <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -46,11 +51,13 @@ function SolutionsMenu() {
             </Menu.Item>
           ))}
           <Menu.Separator className="my-1 h-px bg-line-1" />
-          <Menu.Item asChild>
-            <a href="/solutions" className="flex min-h-11 items-center rounded-[10px] px-3 text-sm font-medium text-blue-ink outline-none data-[highlighted]:bg-soft-2">
-              All solutions →
-            </a>
-          </Menu.Item>
+          {MORE_PRODUCT_LINKS.map((l) => (
+            <Menu.Item key={l.href} asChild>
+              <a href={l.href} className="flex min-h-11 items-center rounded-[10px] px-3 text-sm font-medium text-blue-ink outline-none data-[highlighted]:bg-soft-2">
+                {l.label} →
+              </a>
+            </Menu.Item>
+          ))}
         </Menu.Content>
       </Menu.Portal>
     </Menu.Root>
@@ -165,10 +172,10 @@ export function Navbar() {
           <ul className="flex flex-col gap-1 pt-2">
             <li>
               <p id="mobile-solutions" className="px-3 pt-2 pb-1 text-xs font-semibold tracking-wide text-text-2 uppercase">
-                Solutions
+                Products
               </p>
               <ul aria-labelledby="mobile-solutions" className="border-b border-line-1 pb-2">
-                {[...SOLUTION_LINKS, { href: '/solutions', label: 'All solutions' }].map((l) => (
+                {[...SOLUTION_LINKS, ...MORE_PRODUCT_LINKS].map((l) => (
                   <li key={l.href}>
                     <a href={l.href} onClick={() => setOpen(false)} className="a-colors flex min-h-11 items-center rounded-control px-3 text-text hover:bg-soft-2 focus-visible:outline-2 focus-visible:outline-blue">
                       {l.label}

@@ -9,7 +9,7 @@ const DEV = 5174
 const API = 3101 // real API with an in-memory database, behind the preview server's /api proxy
 const API_BROKEN = 3102 // second API with its own database and a broken chat provider (acceptance test 5)
 const mobile360 = { ...devices['Desktop Chrome'], viewport: { width: 360, height: 740 }, hasTouch: true }
-const APP_TESTS = /(smoke|landing|auth|leads|admin|solutions|assistant)\.spec\.js/
+const APP_TESTS = /(smoke|landing|auth|leads|admin|app|solutions|assistant)\.spec\.js/
 // Firefox and WebKit run when installed (npx playwright install firefox webkit); otherwise the
 // suite says so and runs Chromium only.
 const installed = (browser) => {

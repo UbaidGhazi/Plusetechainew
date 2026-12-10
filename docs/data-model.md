@@ -28,13 +28,16 @@ plans ──< tenants ──< businesses ──< leads ──< notes
 
 | Table | Purpose | Key rules |
 |---|---|---|
-| `plans` | The 8 packages from `packages/shared/plans.js` | Primary key `(code, version)`; a price change is a new version |
-| `tenants` | Customer account: status, plan and version, setup fee, monthly rate, allowances, private-exception flag, activation date, billing day | Status `active` / `suspended` / `cancelled`; billing day 1-28; no card data |
+| `plans` | The 8 packages from `packages/shared/plans.js`, plus versions an admin publishes (`created_at`, migration `009`) | Primary key `(code, version)`; a price change is a new version; the newest is used for plan changes |
+| `tenants` | Customer account: status, plan and version, setup fee, monthly rate, allowances, private-exception flag, activation date, billing day, setup fee received and latest invoice status (`not_sent` / `sent` / `paid` / `overdue`, migration `008`) | Status `active` / `suspended` / `cancelled` / `onboarding` (setting up, migration `010`); billing day 1-28; no card data |
 | `businesses` | Name, time zone, hours, callback inbox, fallback destination | Time zone decides "today" for overdue checks |
-| `users` | Email, name, role (`staff` / `admin`), status, `auth_user_id` (Supabase) | No passwords stored; email unique and lowercase |
+| `subscriptions` | One per subscriber business (migration `007`): plan code and version, activation date, billing day, screens an admin closed | The plan decides the `/app` screens (`screensFor` in `packages/shared/access.js`); Pulse's own business (`tenants.internal`) has none |
+| `change_requests` | Owner requests to Deskavo (migration `008`): tenant, business (null for a new business), kind (`new_business` / `routing` / `faqs` / `plan_change` / `cancellation` / `activation`, migration `010`), details, status (`pending` / `approved` / `rejected` / `withdrawn`), who asked, who decided and when, and the admin's note (`decision_note`, migration `009`) | One pending request per kind and business (checked by the API); nothing changes until an admin approves |
+| `plan_requests` | A visitor's plan request from `/signup` (migration `010`): reference `PR-000001`, plan, contact name, email and phone, business name, time zone, note, status (`pending` / `approved` / `rejected`), idempotency key, the account created (`tenant_id`), who decided and when, and the admin's note | No account exists until an admin approves; contact details are not copied to the activity log |
+| `users` | Email, name, role (`admin` / `lead_staff` / `owner` / `business_staff`, migration `007`), tenant, status (`removed` added in `008`), lead email alerts `notify_email` (`008`), `auth_user_id` (Supabase), `mfa_enabled` (`009`) | No passwords stored; email unique and lowercase; owners and business staff must have a tenant, admins and lead staff must not |
 | `memberships` | User ↔ business | Primary key `(user_id, business_id)` |
 | `notifications` | Alerts to staff (migration `003`, Section 6): recipient, kind (`lead.assigned`, `lead.new`), lead, business, status (`pending` / `sent` / `failed`), attempts, next attempt, short error code | No message text or addresses stored; built from the lead when sent |
-| `auth_sessions` | Sign-in sessions and MFA challenges (migration `002`, Section 5): SHA-256 of the cookie token, user, CSRF token, provider state, wrong-code count, last seen, expiry | Never the token itself; no passwords or MFA secrets |
+| `auth_sessions` | Sign-in sessions, MFA challenges and MFA setup (`mfa_setup`, migration `009`) (migration `002`, Section 5): SHA-256 of the cookie token, user, CSRF token, provider state, wrong-code count, last seen, expiry | Never the token itself; no passwords or MFA secrets |
 | `channels` | One row per business and kind (`voice`, `web_chat`, `form`) | State `on` / `off` / `fallback`, switched independently; web chat `site_key` is public and unique, with `allowed_domains` |
 | `faq_sets`, `faqs` | Versioned approved answers, with approver name and date | Highest version is live; at most 25 per set (position 1-25) |
 | `leads` | Spec 13 lead, plus `ref` (`PL-001001`) and `idempotency_key`; channel `phone`, `web_form`, `chat`, `manual` or `whatsapp` (migration `006`) | Email or phone required; 5 statuses; next action ≤ 200; **due date required unless Booked or Closed**; `version` for 409 conflicts; unique `idempotency_key` = one lead per submission |
@@ -64,9 +67,9 @@ Synthetic and deterministic, with dates relative to today:
 
 | Tenant | Businesses | Staff | Leads | Usage |
 |---|---|---|---|---|
-| Pulse Tech AI (sales) | Pulse Tech AI Sales | Sam Sales | 8 | none |
-| Harbour Group | Business A, Business B (shared voice number; B's web form is off) | Hana Lee (A), Omar Diaz (A + B), Priya Shah (B) | 30 + 25 | A: 84 of 100 min (warning); B: 41 of 100 |
-| Maple Grove Realty | Maple Grove Realty (web chat + form) | Mia Tran; Leo Gray (suspended) | 30 | 165 of 200 chats (warning); previous cycle capped at 200 |
+| Pulse Tech AI (sales, internal) | Pulse Tech AI Sales | Sam Sales (lead staff) | 8 | none |
+| Harbour Group | Business A, Business B (shared voice number; B's web form is off) | Omar Diaz (owner, A + B); Hana Lee (staff, A), Priya Shah (staff, B) | 30 + 25 | A: 84 of 100 min (warning); B: 41 of 100 |
+| Maple Grove Realty | Maple Grove Realty (web chat + form) | Mia Tran (owner); Leo Gray (staff, suspended) | 30 | 165 of 200 chats (warning); previous cycle capped at 200 |
 
 Plus one admin (Ava Admin). Sign-in emails use the reserved `.test` domain. Every non-done business always has overdue leads, and the activity log includes warnings, a fallback, a failed delivery with a retry, a channel turned off, and FAQ versions.
 

@@ -54,7 +54,20 @@ export async function prerenderLanding({ distDir, outDir = distDir }) {
     await page.goto(`http://127.0.0.1:${server.address().port}${LANDING_PATH}`, { waitUntil: 'networkidle' })
     await page.getByRole('heading', { level: 1 }).waitFor()
     const markup = await page.locator('#root').innerHTML()
-    const html = template.replace('<div id="root"></div>', `<div id="root" data-prerendered="">${markup}</div>`)
+    // The page's title, description, canonical link and preview tags (src/lib/seo.js), so search
+    // engines and link previews see them without running JavaScript.
+    const head = await page.evaluate(() => ({
+      title: globalThis.document.title, // runs in the page
+      tags: [...globalThis.document.head.querySelectorAll('[data-page-meta]')].map((el) => el.outerHTML),
+    }))
+    let html = template.replace('<div id="root"></div>', `<div id="root" data-prerendered="">${markup}</div>`)
+    html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${head.title.replace(/[<&]/g, (c) => (c === '<' ? '&lt;' : '&amp;'))}</title>`)
+    for (const tag of head.tags) {
+      const key = tag.match(/^<(meta|link)\s[^>]*?(name|property|rel)="([^"]+)"/)
+      if (!key) continue
+      const existing = new RegExp(`\\s*<${key[1]}\\s[^>]*${key[2]}="${key[3]}"[^>]*>`)
+      html = html.replace(existing, '').replace('</head>', () => `  ${tag}\n  </head>`)
+    }
     // Both forms, so /subscriptions works on hosts with "clean URLs" (subscriptions.html, also what
     // vite preview serves) and on hosts that serve folder indexes (subscriptions/index.html).
     const file = path.join(outDir, `${LANDING_PATH.slice(1)}.html`)

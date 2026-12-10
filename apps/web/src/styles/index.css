@@ -6,12 +6,21 @@
 @import "@fontsource-variable/inter/opsz.css";
 @import "@fontsource-variable/jetbrains-mono/index.css";
 @import "@fontsource/sora/700.css";
+@import "@fontsource-variable/manrope/index.css";
 
 /* Map the theme's font tokens to the npm family names, keeping the spec's fallbacks. */
 @theme {
-  --font-display: "Inter Display", "Inter Variable", "Inter", system-ui, sans-serif;
+  /* Headings in Manrope, body in Inter (website review, 09 Dec 2026). */
+  --font-display: "Manrope Variable", "Manrope", "Inter Variable", "Inter", system-ui, sans-serif;
   --font-sans: "Inter Variable", "Inter", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+
+  /* Brand colours from the website review: navy and purple instead of near-black buttons,
+     accent blue, and a soft page background. */
+  --color-navy: #141342;
+  --color-violet: #5125dc;
+  --color-blue: #3765eb;
+  --color-soft: #f7f7fa;
 }
 
 /* Landing hero (features/landing/Hero.jsx). */
@@ -212,7 +221,7 @@
 .brand-word-light { color: #fff; }
 
 /* Dark call to action and footer (DemoCta.jsx, Footer.jsx): near-black, thin type. */
-.cta-dark { background: #1a1a1a; }
+.cta-dark { background: var(--color-navy); }
 /* Short rules either side of the soft second line, as in the brand reference. */
 .cta-rule { position: relative; }
 @media (min-width: 1024px) {

@@ -6,10 +6,11 @@ import { LEAD_STATUSES } from '@pulse/shared'
 import { Button, Field, Skeleton, StatusBadge, useToast } from '../components/ui/index.js'
 import { buttonClasses } from '../components/ui/buttonStyles.js'
 import { ApiError } from '../lib/apiClient.js'
+import { useAuth } from '../lib/auth.jsx'
 import { useAddNote, useHistory, useLead, useMembers, useNotes, usePatchLead } from '../features/leads/api.js'
 import { LEAD_CHANNEL_LABELS, LEAD_STATUS_LABELS, describeActivity, formatDateTime } from '../features/leads/labels.js'
 
-// /app/leads/:id (spec 8, 11): a drawer over the list on desktop, a full page on phones.
+// /app/leads/:id, /leads/:id and /admin/leads/:id (spec 8, 11): a drawer over the list on desktop, a full page on phones.
 // System fields are read-only; owner, status, next action, due date, contact and request can
 // be edited. A stale edit gets a conflict message instead of overwriting someone else's change.
 
@@ -45,7 +46,8 @@ export default function LeadDetail() {
   const navigate = useNavigate()
   const { search } = useLocation()
   const lead = useLead(id)
-  const close = () => navigate(`/app/leads${search}`)
+  // Back to the list this lead opened from (/app/leads, /leads or /admin/leads).
+  const close = () => navigate({ pathname: '..', search })
 
   return (
     <Dialog.Root open onOpenChange={(open) => !open && close()}>
@@ -144,6 +146,7 @@ function LeadEditor({ initial }) {
   const save = usePatchLead(initial.id)
   const members = useMembers()
   const toast = useToast()
+  const { user } = useAuth()
   const form = useForm({ defaultValues: formValues(initial) })
   const { errors, isSubmitting, isDirty } = useFormState({ control: form.control })
   const owners = (members.data ?? []).filter((m) => m.businessIds.includes(initial.businessId))
@@ -156,7 +159,9 @@ function LeadEditor({ initial }) {
       setBase(updated)
       setConflict(null)
       form.reset(formValues(updated))
-      toast({ title: 'Lead saved', variant: 'success' })
+      // The API queues an email alert (simulated) when someone else becomes the owner.
+      const alerted = changed.includes('ownerId') && updated.ownerId && updated.ownerId !== user?.id
+      toast({ title: 'Lead saved', description: alerted ? `${updated.ownerName} gets an email alert.` : undefined, variant: 'success' })
     } catch (err) {
       if (!(err instanceof ApiError)) return form.setError('root', { message: 'We could not save. Check your connection and try again.' })
       if (err.status === 409) return setConflict(err.body.error.current)

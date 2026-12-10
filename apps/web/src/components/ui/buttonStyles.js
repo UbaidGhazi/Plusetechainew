@@ -1,7 +1,7 @@
 import { cx } from '../../lib/cx.js'
 
 const VARIANT = {
-  primary: 'bg-dark-2 text-white hover:bg-dark-3 active:bg-dark-4',
+  primary: 'bg-navy text-white hover:bg-violet active:bg-violet/90',
   secondary: 'bg-page text-text border border-line-2 hover:bg-soft-2 active:bg-line-1',
   danger: 'bg-danger text-white hover:bg-danger/90 active:bg-danger/80',
 }

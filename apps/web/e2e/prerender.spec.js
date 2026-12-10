@@ -21,6 +21,12 @@ test('writes the landing page as ready-made HTML and leaves the app shell alone'
   expect(html).toMatch(/<h1[^>]*>[^<]*Stop losing customers/)
   expect(html).not.toMatch(PRIVATE_OFFER)
   expect(html).toMatch(/<script type="module"[^>]*src="\/assets\/index-/) // the app still loads and takes over
+  // Search and link previews read the head without JavaScript (src/lib/seo.js, website review step 9).
+  expect(html).toContain('<title>Deskavo · AI assistants for service businesses</title>')
+  expect(html).toMatch(/<link rel="canonical" href="https:\/\/deskavo\.ca\/subscriptions"/)
+  expect(html).toMatch(/<meta property="og:url" content="https:\/\/deskavo\.ca\/subscriptions"/)
+  expect(html).toMatch(/<meta property="og:image" content="https:\/\/deskavo\.ca\/og-image\.png"/)
+  expect(html.match(/<meta name="description"/g)).toHaveLength(1) // replaced, not added twice
   // Every other route keeps the empty shell, so app pages never flash landing content.
   expect(await readFile(path.join(copy, 'index.html'), 'utf8')).toContain('<div id="root"></div>')
 
@@ -29,7 +35,7 @@ test('writes the landing page as ready-made HTML and leaves the app shell alone'
   const page = await context.newPage()
   await page.setContent(html.replace(/<script[^>]*>[\s\S]*?<\/script>/g, ''))
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Stop losing customers')
-  await expect(page.getByRole('link', { name: 'View pricing' })).toHaveAttribute('href', '/pricing')
+  await expect(page.getByRole('link', { name: 'Explore plans' })).toHaveAttribute('href', '/pricing')
   await expect(page.locator('#why .opacity-0')).toHaveCount(0) // nothing left hidden for a scroll animation
   await context.close()
 })

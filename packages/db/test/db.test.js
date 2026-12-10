@@ -1,4 +1,4 @@
-﻿import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { createDb, migrate, seed, IDS } from '@pulse/db'
 
 // Fresh in-memory PGlite per file: real Postgres, no install needed.
@@ -33,7 +33,7 @@ const insertLead = (row) => {
 describe('migrations', () => {
   it('records each migration and changes nothing on a second run', async () => {
     const { rows } = await db.query('select name from schema_migrations order by name')
-    expect(rows.map((r) => r.name)).toEqual(['001_init.sql', '002_sessions.sql', '003_notifications.sql', '004_chat_sessions.sql', '005_voice.sql', '006_whatsapp_leads.sql'])
+    expect(rows.map((r) => r.name)).toEqual(['001_init.sql', '002_sessions.sql', '003_notifications.sql', '004_chat_sessions.sql', '005_voice.sql', '006_whatsapp_leads.sql', '007_dashboards.sql', '008_business_dashboard.sql', '009_admin_panel.sql', '010_plan_requests.sql', '011_product_names.sql'])
     expect(await migrate(db)).toEqual([])
   })
 })
@@ -153,7 +153,25 @@ describe('constraints', () => {
 
   it('stores emails in lowercase only', async () => {
     await expect(
-      db.query(`insert into users (email, name, role) values ('Upper@Example.test', 'X', 'staff')`),
+      db.query(`insert into users (email, name, role) values ('Upper@Example.test', 'X', 'lead_staff')`),
+    ).rejects.toThrow(/check/)
+  })
+
+  it('gives each subscriber business a plan, and Pulse’s own business none', async () => {
+    const { rows } = await db.query('select business_id, plan_code from subscriptions order by plan_code')
+    expect(rows.map((r) => r.plan_code)).toEqual(['ai_receptionist', 'ai_receptionist', 'website_lead_desk'])
+    expect(rows.map((r) => r.business_id)).not.toContain(IDS.businesses.pulse)
+  })
+
+  it('ties subscriber roles to a tenant and keeps Pulse roles without one', async () => {
+    await expect(
+      db.query(`insert into users (email, name, role) values ('o@example.test', 'O', 'owner')`),
+    ).rejects.toThrow(/check/)
+    await expect(
+      db.query(`insert into users (email, name, role, tenant_id) values ('l@example.test', 'L', 'lead_staff', $1)`, [IDS.tenants.maple]),
+    ).rejects.toThrow(/check/)
+    await expect(
+      db.query(`insert into users (email, name, role) values ('s@example.test', 'S', 'staff')`),
     ).rejects.toThrow(/check/)
   })
 })

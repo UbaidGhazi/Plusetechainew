@@ -45,8 +45,10 @@ export default async function widgetRoutes(app, { provider, rateLimit, widgetDir
   async function channelFor(q, siteKey, { lock = false } = {}) {
     const { rows } = await q.query(
       `select c.id, c.state, c.monthly_limit, c.allowed_domains, b.id as business_id, b.name as business_name,
-              b.tenant_id, t.status as tenant_status, t.allowances
+              b.tenant_id, t.status as tenant_status, coalesce(p.allowances, '{}') || t.allowances as allowances
          from channels c join businesses b on b.id = c.business_id join tenants t on t.id = b.tenant_id
+         left join subscriptions s on s.business_id = b.id
+         left join plans p on p.code = s.plan_code and p.version = s.plan_version
         where c.kind = 'web_chat' and c.site_key = $1 ${lock ? 'for update of c' : ''}`,
       [siteKey],
     )

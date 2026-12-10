@@ -1,74 +1,84 @@
 // The one versioned source of package prices and limits (spec 9). CAD, before tax, in cents.
 // Change prices by adding a new version; tenants keep the version they signed up on.
 // The private founding-client offer is deliberately not here and must never be shown.
+// agents: what the plan switches on (voice, web_chat, form, saved_replies). Plans marked
+// comingSoon (January) are shown as Coming soon and can never be switched on.
 
 export const PLANS_VERSION = '2026-12-v1'
 
 export const PLANS = Object.freeze([
   {
     code: 'reply_studio',
+    agents: [], comingSoon: true,
     name: 'Reply Studio',
     monthlyCents: 2500,
     setupCents: 0,
-    limitsText: '1 seat and brand; 100 reply drafts/month',
+    limitsText: '1 user, 1 brand and 100 AI-generated reply drafts',
     allowances: { replyDrafts: 100 },
   },
   {
     code: 'content_studio',
+    agents: [], comingSoon: true,
     name: 'Content Studio',
     monthlyCents: 3500,
     setupCents: 0,
-    limitsText: '12 text drafts, 4 short-video scripts/month',
+    limitsText: '12 social media post drafts and 4 short-form video scripts',
     allowances: { textDrafts: 12, videoScripts: 4 },
   },
   {
     code: 'whatsapp_lead_desk_care',
-    name: 'WhatsApp Lead Desk Care',
+    agents: ['saved_replies'],
+    name: 'WhatsApp Lead Desk',
     monthlyCents: 3900,
     setupCents: 0,
     fullSetupCents: 50000,
     setupNote: 'C$0 if ready; C$500 full setup',
-    limitsText: '4 saved-reply updates, 1 greeting or away refresh/month',
+    limitsText: '4 saved-reply updates and 1 greeting or away-message update',
     allowances: { savedReplyUpdates: 4, greetingRefreshes: 1 },
   },
   {
     code: 'review_reply_desk',
-    name: 'Review Reply Desk',
+    agents: [], comingSoon: true,
+    name: 'Review Assistant',
     monthlyCents: 4900,
     setupCents: 0,
-    limitsText: '1 location; 40 drafts, monthly theme summary',
+    limitsText: '1 business location, 40 review response drafts and 1 customer feedback summary',
     allowances: { locations: 1, reviewDrafts: 40 },
   },
   {
     code: 'booking_assist',
-    name: 'Booking Assist',
+    agents: [], comingSoon: true,
+    name: 'Booking Assistant',
     monthlyCents: 5900,
     setupCents: 14900,
-    limitsText: '1 page and calendar; 3 types; 100 requests/month',
+    limitsText: '1 booking page, 1 calendar, 3 appointment types and 100 booking requests',
     allowances: { bookingRequests: 100 },
   },
   {
     code: 'website_lead_desk',
+    agents: ['web_chat', 'form'],
     name: 'Website Lead Desk',
     monthlyCents: 6900,
     setupCents: 19900,
-    limitsText: '1 site; 25 FAQs; 200 chats/month',
+    limitsText: '1 website, 25 approved FAQs and 200 chat sessions',
     allowances: { sites: 1, faqs: 25, chatSessions: 200 },
   },
   {
     code: 'ai_receptionist',
+    agents: ['voice'],
     name: 'AI Receptionist',
     monthlyCents: 7900,
     setupCents: 14900,
-    limitsText: '1 number; 200 minutes/month; 15 FAQs',
+    limitsText: '1 telephone number, 200 call minutes and 15 approved FAQs',
     allowances: { numbers: 1, voiceMinutes: 200, faqs: 15 },
   },
   {
     code: 'phone_web_lead_desk',
-    name: 'Phone + Web Lead Desk',
+    agents: ['voice', 'web_chat'],
+    name: 'Unified Lead Desk',
     monthlyCents: 9900,
     setupCents: 29900,
-    limitsText: '1 number and site; 200 minutes, 150 chats/month',
+    limitsText: '1 telephone number, 1 website, 200 call minutes and 150 chat sessions',
     allowances: { numbers: 1, sites: 1, voiceMinutes: 200, chatSessions: 150 },
   },
 ].map((p) => Object.freeze({ ...p, version: PLANS_VERSION })))

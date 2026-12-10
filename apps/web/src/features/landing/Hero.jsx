@@ -7,6 +7,7 @@ import { Reveal } from './Reveal.jsx'
 import { AgentCards, MacWindow } from './AgentCards.jsx'
 import { useLoop } from './useLoop.js'
 import { ScaleToFit } from './ScaleToFit.jsx'
+import { SampleNote } from './SampleLabel.jsx'
 
 const clamp = (n) => Math.min(1, Math.max(0, n))
 
@@ -69,11 +70,11 @@ export function Hero() {
             as="h1"
             index={1}
             id="hero-title"
-            className="mt-8 max-w-4xl text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.04em] text-balance sm:text-6xl lg:text-[4.25rem]"
+            className="mt-8 max-w-4xl text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.04em] text-balance sm:text-6xl"
           >
             {HERO.headline}
           </Reveal>
-          <Reveal as="p" index={2} className="mt-6 max-w-2xl text-lg text-pretty text-text-2 md:text-xl">
+          <Reveal as="p" index={2} className="mt-5 max-w-2xl text-base leading-[1.55] text-pretty text-text-2 sm:mt-6 sm:text-lg md:text-xl">
             {HERO.offer}
           </Reveal>
           <Reveal index={3} className="mt-8 flex flex-wrap justify-center gap-3">
@@ -85,7 +86,7 @@ export function Hero() {
               href={HERO.sampleCallHref}
               className="a-colors group inline-flex min-h-11 items-center gap-2.5 rounded-pill px-3 text-sm font-medium text-text-strong hover:text-text-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
             >
-              <span aria-hidden="true" className="grid size-8 place-items-center rounded-pill bg-dark-1 text-white transition-transform duration-200 group-hover:scale-105">
+              <span aria-hidden="true" className="grid size-8 place-items-center rounded-pill bg-navy text-white transition-transform duration-200 group-hover:scale-105">
                 <svg viewBox="0 0 16 16" className="ml-0.5 size-3" fill="currentColor">
                   <path d="M4 2.5v11l9-5.5z" />
                 </svg>
@@ -104,9 +105,15 @@ export function Hero() {
             </Reveal>
             <Reveal index={4} className="relative z-10 lg:hidden">
               <MobileWindow />
+              <p className="mt-3 text-center">
+                <SampleNote as="span" className="inline-block rounded-pill bg-page/85 px-3 py-1" />
+              </p>
             </Reveal>
             <AgentCards />
           </div>
+          <p className="relative z-10 mt-4 hidden text-center lg:block">
+            <SampleNote as="span" className="inline-block rounded-pill bg-page/85 px-3 py-1" />
+          </p>
         </div>
       </div>
     </section>

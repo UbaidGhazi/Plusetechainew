@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CHANNEL_STATES, MAX_FAQS, faqSetSchema, formatCad, routingSchema } from '@pulse/shared'
+import { CHANNEL_STATES, INVOICE_STATUSES, INVOICE_STATUS_LABELS, MAX_FAQS, faqSetSchema, formatCad, routingSchema } from '@pulse/shared'
 import { Button, ConfirmDialog, EmptyState, ErrorState, Field, Skeleton, useToast } from '../../components/ui/index.js'
 import { ApiError } from '../../lib/apiClient.js'
 import { cx } from '../../lib/cx.js'
 import { formatDate, formatDateTime } from '../leads/labels.js'
-import { useFaqs, usePublishFaqs, useTenantStatus, useUpdateBusiness, useUpdateChannel, useUpdateRouting, useUsage } from './api.js'
+import { useBillingStatus, useFaqs, usePublishFaqs, useTenantStatus, useUpdateBusiness, useUpdateChannel, useUpdateRouting, useUsage } from './api.js'
 import {
   CHANNEL_KIND_LABELS,
   CHANNEL_STATE_HELP,
@@ -373,10 +373,53 @@ export function UsagePanel({ tenant }) {
 
 // ---------- Account: package, billing and status ----------
 
+/** Billing status, kept by hand: setup fee received and the latest invoice (no card data). */
+function BillingStatus({ tenant }) {
+  const save = useBillingStatus(tenant.id)
+  const toast = useToast()
+  const [fee, setFee] = useState(Boolean(tenant.setupFeeReceived))
+  const [invoice, setInvoice] = useState(tenant.invoiceStatus ?? 'not_sent')
+  const changed = fee !== Boolean(tenant.setupFeeReceived) || invoice !== tenant.invoiceStatus
+
+  async function submit(e) {
+    e.preventDefault()
+    try {
+      await save.mutateAsync({ setupFeeReceived: fee, invoiceStatus: invoice })
+      toast({ title: 'Billing status saved', variant: 'success' })
+    } catch (err) {
+      toast({ title: errorMessage(err, 'We could not save the billing status. Try again.'), variant: 'error' })
+    }
+  }
+
+  return (
+    <form onSubmit={submit} aria-labelledby="billing-status-title" className="space-y-4 rounded-card border border-line-1 bg-page p-4 sm:p-5">
+      <h2 id="billing-status-title" className="font-display text-lg font-semibold text-text-strong">
+        Billing status
+      </h2>
+      <label className="flex min-h-11 items-center gap-2 text-sm text-text">
+        <input type="checkbox" checked={fee} onChange={(e) => setFee(e.target.checked)} className="size-4" />
+        Setup fee received
+      </label>
+      <Field id="invoice-status" label="Latest invoice" as="select" value={invoice} onChange={(e) => setInvoice(e.target.value)}>
+        {INVOICE_STATUSES.map((s) => (
+          <option key={s} value={s}>
+            {INVOICE_STATUS_LABELS[s]}
+          </option>
+        ))}
+      </Field>
+      <Button type="submit" variant="secondary" disabled={!changed} loading={save.isPending}>
+        Save billing status
+      </Button>
+    </form>
+  )
+}
+
 const ACTIONS = {
   active: ['suspend', 'cancel'],
   suspended: ['activate', 'cancel'],
   cancelled: ['activate'],
+  // A new account goes live only through its activation request in Approvals.
+  onboarding: ['cancel'],
 }
 const ACTION_COPY = {
   suspend: {
@@ -442,6 +485,10 @@ export function AccountPanel({ tenant }) {
           </div>
         ))}
       </dl>
+      {!tenant.internal && tenant.invoiceStatus && <BillingStatus key={`${tenant.setupFeeReceived}-${tenant.invoiceStatus}`} tenant={tenant} />}
+      {tenant.status === 'onboarding' && (
+        <p className="text-sm text-text-2">This account is still setting up. It goes live when you approve its activation request in Approvals.</p>
+      )}
       <div className="flex flex-wrap gap-2">
         {ACTIONS[tenant.status].map((a) => (
           <Button key={a} variant={ACTION_COPY[a].variant === 'danger' ? 'secondary' : 'primary'} onClick={() => setAction(a)}>

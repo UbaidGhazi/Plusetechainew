@@ -152,6 +152,110 @@ test('admin pages', async ({ page }) => {
   await check(page, 'activity')
 })
 
+// ---------- Step 7 of the dashboards brief: "Keyboard-only and 360 px pass on every screen" ----------
+
+/** Opens a page and waits until it has its h1 and nothing is loading any more. */
+async function open(page, path, h1) {
+  await page.goto(path)
+  await expect(page.getByRole('heading', { level: 1, ...(h1 ? { name: h1 } : {}) })).toBeVisible()
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+}
+
+async function sweep(page, pages) {
+  for (const [path, h1] of pages) {
+    await open(page, path, h1)
+    await check(page, path)
+  }
+}
+
+test('public plan pages', async ({ page }) => {
+  test.setTimeout(120_000)
+  await sweep(page, [['/pricing'], ['/signup?plan=website_lead_desk', 'Choose a plan']])
+})
+
+test('business dashboard: every screen of an AI Receptionist owner', async ({ page }) => {
+  test.setTimeout(240_000)
+  await signIn(page, 'both@harbour.test')
+  await sweep(page, [
+    ['/app', 'Overview'],
+    ['/app/calls', 'Calls'],
+    ['/app/businesses', 'Businesses'],
+    [`/app/businesses/${IDS.businesses.harbourA}`, 'Harbour Business A'],
+    ['/app/agents', 'Agents'],
+    ['/app/billing'],
+    ['/app/team', 'Team'],
+    ['/app/settings', 'Settings'],
+  ])
+})
+
+test('business dashboard: Website Lead Desk owner and business staff', async ({ page, browser, baseURL }) => {
+  test.setTimeout(180_000)
+  await signIn(page, 'staff@maplegrove.test')
+  await sweep(page, [['/app', 'Overview'], ['/app/chat-widget']])
+
+  const staff = await browser.newContext({ baseURL })
+  const p = await staff.newPage()
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await signIn(p, 'a@harbour.test')
+  await sweep(p, [['/app', 'Overview'], ['/app/calls', 'Calls'], ['/app/agents', 'Agents'], ['/app/settings', 'Settings']])
+  await staff.close()
+})
+
+test('lead panel', async ({ page }) => {
+  test.setTimeout(120_000)
+  await signIn(page, 'sales@pulse.test')
+  await open(page, '/leads', 'Leads')
+  await check(page, 'lead panel')
+  await page.getByRole('link', { name: /PL-\d+/ }).first().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await check(page, 'lead panel: lead detail')
+})
+
+test('admin panel: the step 4 screens and Dashboard access', async ({ page }) => {
+  test.setTimeout(240_000)
+  await signIn(page, 'admin@pulse.test')
+  await sweep(page, [
+    ['/admin', 'Overview'],
+    ['/admin/approvals', 'Approvals'],
+    ['/admin/plans'],
+    ['/admin/usage'],
+    ['/admin/users'],
+    ['/admin/leads', 'Leads'],
+  ])
+  await open(page, `/admin/tenants/${IDS.tenants.harbour}?tab=access`, 'Harbour Group')
+  await check(page, 'tenant: Dashboard access')
+})
+
+test('plan request approval and the new owner’s setup page', async ({ page, browser, baseURL }, info) => {
+  test.setTimeout(180_000)
+  const stamp = `${info.project.name}-${Date.now()}`
+  const email = `sweep-${stamp}@northbakery.test`
+  const sent = await page.request.post('/api/plan-requests', {
+    data: {
+      planCode: 'ai_receptionist', name: 'Sweep Owner', email, businessName: `Sweep Bakery ${stamp}`, timeZone: 'America/Halifax',
+      consent: true, website: '', idempotencyKey: crypto.randomUUID(),
+    },
+  })
+  expect(sent.status()).toBe(201)
+
+  await signIn(page, 'admin@pulse.test')
+  await open(page, '/admin/approvals', 'Approvals')
+  const request = page.getByRole('listitem').filter({ hasText: `Sweep Bakery ${stamp}` })
+  await request.getByRole('button', { name: 'Approve' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await check(page, 'approve plan request dialog')
+  await page.getByRole('dialog').getByRole('button', { name: 'Create the account' }).click()
+  await expect(page.getByText('Account created')).toBeVisible()
+
+  const owner = await browser.newContext({ baseURL })
+  const p = await owner.newPage()
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await signIn(p, email)
+  await open(p, '/app/setup', 'Set up your account')
+  await check(p, 'setup')
+  await owner.close()
+})
+
 test('client site with the chat widget', async ({ page }) => {
   await page.goto(`${STAGING}/demo/client-site`)
   await expect(page.getByRole('button', { name: 'Open chat' })).toBeVisible()

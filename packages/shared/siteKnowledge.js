@@ -11,17 +11,17 @@ const PLAN_FACTS = {
   content_studio: { does: 'Monthly text post drafts and short-video scripts written for your business, ready for you to edit and publish.', atLimit: 'Drafting pauses until the next monthly cycle.' },
   whatsapp_lead_desk_care: { does: 'Sets up your own WhatsApp Business app: greeting and away messages, 8 saved replies, chat labels, a lead tracker and a click-to-chat link with QR code. It is not a chatbot: staff read and answer every chat, and there is no WhatsApp API connection. You keep your account, phone and codes.', atLimit: 'Further updates wait until the next monthly cycle.' },
   review_reply_desk: { does: 'Draft replies for new reviews, plus a monthly summary of what customers mention most. Your team posts every reply.', atLimit: 'Drafting pauses until the next monthly cycle.' },
-  booking_assist: { does: 'A booking page with up to 3 service types. Customers pick a service and a preferred time; the request lands in your calendar and your staff confirm it. Nothing books itself.', atLimit: 'Requests still reach your team; the assistant pauses until the next cycle.' },
+  booking_assist: { does: 'A booking page with up to 3 service types. Customers pick a service and a preferred time; the request lands in your calendar and your staff confirm it based on availability.', atLimit: 'Requests still reach your team; the assistant pauses until the next cycle.' },
   website_lead_desk: { does: 'A chat on your website that answers only from your approved FAQs, labels every reply as AI, captures the visitor’s details as a lead with a status, next action and due time, and shows a contact form when it can’t help. Price, availability and unknown questions go to your team. After 10 AI replies in one chat, the contact form takes over.', atLimit: 'Visitors see a contact form instead of AI replies.' },
   ai_receptionist: { does: 'Answers inbound calls on one business number, says it is an AI at the start of every call, answers from your approved FAQs, takes the caller’s name, callback number and reason, and sends a callback summary to your inbox. It never books appointments, transfers calls live, quotes prices, gives advice or promises availability.', atLimit: 'Calls go to voicemail and the callback inbox.' },
-  phone_web_lead_desk: { does: 'The AI Receptionist and the Website Lead Desk together: phone and website inquiries land in one list, each with an owner and a due time. Staff confirm every booking.', atLimit: 'Calls go to voicemail; website visitors see a contact form.' },
+  phone_web_lead_desk: { does: 'The AI Receptionist and the Website Lead Desk together: phone and website inquiries land in one list, each with an owner and a due time, so your team can track every follow-up.', atLimit: 'Calls go to voicemail; website visitors see a contact form.' },
 }
 
 const GENERAL = [
   'Deskavo sells AI front-desk subscriptions for service businesses such as realtors, dental clinics, trades and other businesses that take calls, chats and messages.',
   'It captures website, phone and WhatsApp inquiries in one place, then the business’s team follows up and confirms. Every inquiry becomes a lead with an owner and a due time.',
   'Customers’ assistants answer only from wording the business approves. Prices, advice and anything new go to the business’s team.',
-  'Nothing books itself: staff confirm every appointment, callback and follow-up.',
+  'Your team stays in control: staff confirm appointments, callbacks and follow-ups.',
   'Each business’s records are kept apart and checked on every request. No personal data goes in links or logs.',
   'One dashboard shows leads, calls, chats and usage for each business a customer runs.',
   'Each plan has a monthly allowance. Deskavo alerts the customer at 80%. Nothing is charged automatically, and unused allowance does not roll over.',

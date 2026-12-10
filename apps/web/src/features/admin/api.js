@@ -5,9 +5,10 @@ import { api } from '../../lib/apiClient.js'
 // The API decides who may see what; nothing here filters for permission.
 
 /** Query string for GET /api/usage; `format` is added by the export link. */
-export function usageQueryString({ cycle = 'current', businessId = '' } = {}, extra = {}) {
+export function usageQueryString({ cycle = 'current', businessId = '', tenantId = '' } = {}, extra = {}) {
   const qs = new URLSearchParams()
   if (cycle && cycle !== 'current') qs.set('cycle', cycle)
+  if (tenantId) qs.set('tenantId', tenantId)
   if (businessId) qs.set('businessId', businessId)
   for (const [k, v] of Object.entries(extra)) qs.set(k, v)
   return qs.toString()
@@ -39,6 +40,11 @@ function useAdminMutation(mutationFn, tenantId) {
     mutationFn,
     onSuccess: () => {
       if (tenantId) queryClient.invalidateQueries({ queryKey: ['admin', 'tenant', tenantId] })
+      if (tenantId) queryClient.invalidateQueries({ queryKey: ['admin', 'access', tenantId] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'overview'] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'requests'] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
+      queryClient.invalidateQueries({ queryKey: ['admin', 'plans'] })
       queryClient.invalidateQueries({ queryKey: ['admin', 'tenants'] })
       queryClient.invalidateQueries({ queryKey: ['admin', 'activity'] })
       queryClient.invalidateQueries({ queryKey: ['usage'] })
@@ -55,6 +61,35 @@ export const useUpdateRouting = (tenantId) =>
   useAdminMutation(({ id, ...body }) => api(`/admin/businesses/${id}/routing`, { method: 'PATCH', body }), tenantId)
 export const useUpdateChannel = (tenantId) =>
   useAdminMutation(({ id, ...body }) => api(`/admin/channels/${id}`, { method: 'PATCH', body }), tenantId)
+
+// ---------- step 4: overview, dashboard access, approvals, plans, billing status, users ----------
+
+export const useAdminOverview = () => useQuery({ queryKey: ['admin', 'overview'], queryFn: () => api('/admin/overview') })
+export const useAccess = (tenantId) => useQuery({ queryKey: ['admin', 'access', tenantId], queryFn: () => api(`/admin/tenants/${tenantId}/access`) })
+export const useUpdateSubscription = (tenantId) =>
+  useAdminMutation(({ businessId, ...body }) => api(`/admin/businesses/${businessId}/subscription`, { method: 'PATCH', body }), tenantId)
+export const useBillingStatus = (tenantId) => useAdminMutation((body) => api(`/admin/tenants/${tenantId}/billing`, { method: 'PATCH', body }), tenantId)
+
+export const usePlanRequests = (status = 'pending') =>
+  useQuery({ queryKey: ['admin', 'requests', 'plan', status], queryFn: () => api(`/admin/plan-requests?status=${status}`), placeholderData: keepPreviousData })
+export const useDecidePlanRequest = () => useAdminMutation(({ id, ...body }) => api(`/admin/plan-requests/${id}/decision`, { method: 'POST', body }))
+export const useChangeRequests = (status = 'pending') =>
+  useQuery({ queryKey: ['admin', 'requests', status], queryFn: () => api(`/admin/change-requests?status=${status}`), placeholderData: keepPreviousData })
+export const useDecideRequest = () => useAdminMutation(({ id, ...body }) => api(`/admin/change-requests/${id}/decision`, { method: 'POST', body }))
+
+export const usePlans = () => useQuery({ queryKey: ['admin', 'plans'], queryFn: () => api('/admin/plans') })
+export const useCreatePlanVersion = () => useAdminMutation(({ code, ...body }) => api(`/admin/plans/${code}/versions`, { method: 'POST', body }))
+
+export function useUsers({ q = '', role = '' } = {}) {
+  const qs = new URLSearchParams()
+  if (q) qs.set('q', q)
+  if (role) qs.set('role', role)
+  const s = qs.toString()
+  return useQuery({ queryKey: ['admin', 'users', s], queryFn: () => api(`/admin/users${s ? `?${s}` : ''}`), placeholderData: keepPreviousData })
+}
+export const useCreateUser = () => useAdminMutation((body) => api('/admin/users', { method: 'POST', body }))
+export const useUpdateUser = () => useAdminMutation(({ id, ...body }) => api(`/admin/users/${id}`, { method: 'PATCH', body }))
+export const useResetMfa = () => useAdminMutation((id) => api(`/admin/users/${id}/reset-mfa`, { method: 'POST' }))
 
 export function usePublishFaqs(businessId) {
   const queryClient = useQueryClient()

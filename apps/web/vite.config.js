@@ -3,22 +3,54 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { msw } from 'msw/vite'
 
+// Public pages listed in the production sitemap (the same pages have titles in src/lib/seo.js).
+const PUBLIC_PATHS = [
+  '/subscriptions',
+  '/pricing',
+  '/solutions',
+  '/solutions/ai-receptionist',
+  '/solutions/website-lead-desk',
+  '/solutions/whatsapp-lead-desk',
+  '/solutions/ai-receptionist/demo',
+  '/solutions/website-lead-desk/demo',
+  '/solutions/whatsapp-lead-desk/demo',
+  '/signup',
+]
+
 /**
  * Search visibility (spec 9): every build except VITE_APP_ENV=production keeps
  * <meta name="robots" content="noindex, nofollow"> and ships a robots.txt that disallows all.
  * Staging hosts should also send an `X-Robots-Tag: noindex` header (see README, Deploying).
+ * Production also gets sitemap.xml, listed in robots.txt. siteUrl (VITE_SITE_URL, default
+ * https://deskavo.ca) fills in the social preview image address in index.html.
  */
-function searchVisibility(appEnv) {
+function searchVisibility(appEnv, siteUrl) {
   const isPublic = appEnv === 'production'
   return {
     name: 'pulse-search-visibility',
-    transformIndexHtml: (html) => (isPublic ? html.replace(/\s*<meta name="robots"[^>]*>/, '') : html),
+    // 'pre': fill in the site address before Vite rewrites asset links, which would otherwise
+    // treat "__SITE_URL__/og-image.png" as a local path and prefix it with "/".
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) => {
+        const withSite = html.replaceAll('__SITE_URL__', siteUrl)
+        return isPublic ? withSite.replace(/\s*<meta name="robots"[^>]*>/, '') : withSite
+      },
+    },
     generateBundle() {
       this.emitFile({
         type: 'asset',
         fileName: 'robots.txt',
-        source: isPublic ? 'User-agent: *\nAllow: /\n' : 'User-agent: *\nDisallow: /\n',
+        source: isPublic ? `User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n',
       })
+      if (isPublic) {
+        const urls = PUBLIC_PATHS.map((p) => `  <url><loc>${siteUrl}${p}</loc></url>`).join('\n')
+        this.emitFile({
+          type: 'asset',
+          fileName: 'sitemap.xml',
+          source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`,
+        })
+      }
     },
   }
 }
@@ -34,7 +66,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       tailwindcss(),
-      searchVisibility(env.VITE_APP_ENV),
+      searchVisibility(env.VITE_APP_ENV, (env.VITE_SITE_URL || 'https://deskavo.ca').replace(/\/$/, '')),
       // Mock API worker script (src/mocks): dev server only, so it never ships in a build.
       command === 'serve' && msw({ mode: 'worker-only' }),
     ].filter(Boolean),

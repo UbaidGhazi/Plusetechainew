@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { loginSchema, mfaSchema, resetRequestSchema } from '@pulse/shared'
@@ -7,10 +7,19 @@ import { Button, Field } from '../components/ui/index.js'
 import { api, ApiError } from '../lib/apiClient.js'
 import { useSignedIn } from '../lib/auth.jsx'
 import { cx } from '../lib/cx.js'
+import { MfaSecret } from '../features/mfa/MfaSecret.jsx'
 
-// /login (spec 7, 11): email and password, then the MFA code for enrolled users, and a reset link.
-// Wrong credentials get one generic message and the card shakes once. After sign-in the route
-// guard sends the user back to the page they asked for, or to their home page.
+// /login (spec 7, 11): one form for everyone. Email and password, then the MFA code for enrolled
+// users (or, for an admin or lead staff account without MFA, setting it up first), and a reset link. Wrong credentials get one generic message and the card shakes once.
+// The server decides the role; after sign-in the route guard sends the user back to the page they
+// asked for, or to their home (/admin, /leads or /app). The entry labels below change wording only.
+
+/** Entry labels (?as=business|lead|admin). They never decide where anyone lands. */
+const ENTRIES = [
+  { key: 'business', label: 'Business', intro: 'Sign in to see your leads, calls and usage.' },
+  { key: 'lead', label: 'Lead staff', intro: 'Sign in to the lead panel to follow up demo requests and enquiries.' },
+  { key: 'admin', label: 'Admin', intro: 'Sign in to the admin panel. You will be asked for a code from your authenticator app.' },
+]
 
 const COPY = {
   expired: 'Your session ended. Sign in again to continue.',
@@ -40,8 +49,11 @@ function Alert({ tone = 'danger', children }) {
 
 export default function Login() {
   const location = useLocation()
+  const [params, setParams] = useSearchParams()
+  const entry = ENTRIES.find((e) => e.key === params.get('as')) ?? ENTRIES[0]
   const signedIn = useSignedIn()
-  const [step, setStep] = useState('password') // password | mfa | reset | resetSent
+  const [step, setStep] = useState('password') // password | mfa | setup | reset | resetSent
+  const [setup, setSetup] = useState(null) // { secret, uri } while setting up MFA
   const [notice, setNotice] = useState(() => {
     const reason = location.state?.reason
     return reason ? { tone: reason === 'suspended' ? 'danger' : 'info', text: COPY[reason] } : null
@@ -59,6 +71,7 @@ export default function Login() {
   useEffect(() => {
     const id = setTimeout(() => {
       if (step === 'mfa') mfaForm.setFocus('code')
+      else if (step === 'setup') headingRef.current?.focus()
       else if (step === 'reset') resetForm.setFocus('email')
       else if (step === 'resetSent') headingRef.current?.focus()
     })
@@ -81,6 +94,10 @@ export default function Login() {
       if (result.mfaRequired) {
         passwordForm.resetField('password')
         setStep('mfa')
+      } else if (result.mfaSetup) {
+        passwordForm.resetField('password')
+        setSetup(result.mfaSetup)
+        setStep('setup')
       } else signedIn(result)
     } catch (err) {
       setNotice({ tone: 'danger', text: messageFor(err) })
@@ -94,8 +111,14 @@ export default function Login() {
   const submitCode = mfaForm.handleSubmit(async (values) => {
     setNotice(null)
     try {
-      signedIn(await api('/auth/mfa', { method: 'POST', body: values }))
+      signedIn(await api(step === 'setup' ? '/auth/mfa/setup' : '/auth/mfa', { method: 'POST', body: values }))
     } catch (err) {
+      const fieldError = err instanceof ApiError ? err.body?.error?.fieldErrors?.code?.[0] : null
+      if (fieldError) {
+        mfaForm.resetField('code')
+        mfaForm.setError('code', { message: fieldError }, { shouldFocus: true })
+        return
+      }
       const message = messageFor(err)
       if (err.status === 401 && /timed out/i.test(message)) {
         // The challenge is used up or expired: start again from the password.
@@ -126,7 +149,7 @@ export default function Login() {
     if (next === 'password') setTimeout(() => passwordForm.setFocus('email'))
   }
 
-  const titles = { password: 'Sign in', mfa: 'Enter your code', reset: 'Reset your password', resetSent: 'Check your email' }
+  const titles = { password: 'Sign in', mfa: 'Enter your code', setup: 'Set up two-step sign-in', reset: 'Reset your password', resetSent: 'Check your email' }
   const pe = passwordForm.formState.errors
   const busy =
     passwordForm.formState.isSubmitting || mfaForm.formState.isSubmitting || resetForm.formState.isSubmitting
@@ -150,10 +173,30 @@ export default function Login() {
             {titles[step]}
           </h1>
           <div className="relative mt-2 mb-6 text-sm text-text-2">
-            {step === 'password' && 'Sign in to Deskavo to see and follow up your leads.'}
+            {step === 'password' && entry.intro}
             {step === 'mfa' && 'Enter the 6-digit code from your authenticator app.'}
+            {step === 'setup' && 'Your account needs a code from an authenticator app each time you sign in. Set it up once now.'}
             {step === 'reset' && 'Enter your email and we will send you a link to choose a new password.'}
           </div>
+
+          {step === 'password' && (
+            <div role="group" aria-label="Signing in as" className="relative mb-5 grid grid-cols-3 gap-1 rounded-control bg-soft-2 p-1">
+              {ENTRIES.map((e) => (
+                <button
+                  key={e.key}
+                  type="button"
+                  aria-pressed={e.key === entry.key}
+                  onClick={() => setParams(e.key === 'business' ? {} : { as: e.key }, { replace: true, state: location.state })}
+                  className={cx(
+                    'a-colors min-h-11 rounded-[8px] px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-blue sm:text-sm',
+                    e.key === entry.key ? 'bg-page text-text-strong shadow-[0_1px_2px_rgb(16_17_18/0.08)]' : 'text-text-2 hover:text-text',
+                  )}
+                >
+                  {e.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
 
@@ -174,24 +217,15 @@ export default function Login() {
               <button type="button" onClick={() => goTo('reset')} className="min-h-11 text-sm font-medium text-blue-ink underline-offset-4 hover:underline">
                 Forgot your password?
               </button>
-              <div className="border-t border-line-1 pt-4">
-                <p className="text-xs text-text-2">One sign-in for everyone. You land on your own dashboard:</p>
-                <ul className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                  <li className="dash-tile price-blue rounded-[10px] px-3 py-2">
-                    <span className="block font-semibold text-text-strong">Business team</span>
-                    <span className="text-text-2">Leads and usage</span>
-                  </li>
-                  <li className="dash-tile price-lilac rounded-[10px] px-3 py-2">
-                    <span className="block font-semibold text-text-strong">Deskavo admin</span>
-                    <span className="text-text-2">Tenants and activity</span>
-                  </li>
-                </ul>
-              </div>
+              <p className="border-t border-line-1 pt-4 text-xs text-text-2">
+                One sign-in for everyone. Your account decides which dashboard opens.
+              </p>
             </form>
           )}
 
-          {step === 'mfa' && (
+          {(step === 'mfa' || step === 'setup') && (
             <form noValidate onSubmit={submitCode} className="a-menu space-y-4">
+              {step === 'setup' && setup && <MfaSecret secret={setup.secret} uri={setup.uri} />}
               <Field
                 id="login-code"
                 label="6-digit code"
@@ -203,7 +237,7 @@ export default function Login() {
                 {...mfaForm.register('code')}
               />
               <Button type="submit" loading={mfaForm.formState.isSubmitting} className="w-full justify-center">
-                {mfaForm.formState.isSubmitting ? 'Checking…' : 'Verify and sign in'}
+                {mfaForm.formState.isSubmitting ? 'Checking…' : step === 'setup' ? 'Turn on and sign in' : 'Verify and sign in'}
               </Button>
               <button type="button" onClick={() => goTo('password')} disabled={busy} className="min-h-11 text-sm font-medium text-blue-ink underline-offset-4 hover:underline">
                 Use a different account

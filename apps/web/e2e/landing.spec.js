@@ -82,6 +82,17 @@ test('never shows the private C$50 offer, in the page or the build', async ({ pa
   expect(leaks).toEqual([])
 })
 
+test('public pages carry their own title, description, canonical link and preview image', async ({ page, request }) => {
+  await page.goto('/pricing')
+  await expect(page).toHaveTitle('Pricing and plans · Deskavo')
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://deskavo.ca/pricing')
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /Canadian dollars/)
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', 'https://deskavo.ca/og-image.png')
+  const image = await request.get('/og-image.png')
+  expect(image.ok()).toBe(true)
+  expect(image.headers()['content-type']).toContain('image/png')
+})
+
 test('robots.txt blocks crawlers outside production', async ({ request }) => {
   const res = await request.get('/robots.txt')
   expect(res.ok()).toBe(true)

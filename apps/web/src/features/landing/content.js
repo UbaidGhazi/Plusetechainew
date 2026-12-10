@@ -5,12 +5,12 @@
 export const BRAND = 'Deskavo'
 
 export const HERO = {
-  eyebrow: 'AI subscriptions for service businesses',
+  eyebrow: 'AI-powered assistants for service businesses',
   headline: 'Stop losing customers to missed calls and slow replies.',
-  offer: 'Capture website, phone and WhatsApp inquiries in one place, then let your team follow up and confirm.',
+  offer: 'Capture customer inquiries across phone, website and WhatsApp. Automate routine responses, organize leads and help your team turn more inquiries into customers.',
   primary: 'Request a demo',
-  secondary: 'View pricing',
-  sampleCall: 'Hear a sample call',
+  secondary: 'Explore plans',
+  sampleCall: 'Hear our AI Receptionist (sample call)',
   sampleCallHref: '/solutions/ai-receptionist/demo',
 }
 
@@ -80,27 +80,48 @@ export const EXAMPLES = [
 /** The agents section after the hero: one panel per package, in the plans order. */
 export const AGENTS_INTRO = {
   tag: 'Agents',
-  headline: 'Eight assistants. One calm front desk.',
-  sub: 'They answer, draft and sort around the clock, and your team makes every final call.',
+  headline: 'Eight intelligent assistants. One connected business platform.',
+  sub: 'Simplify customer communication, capture leads, create content and automate routine tasks while keeping your team in control.',
 }
 
-/** lead + text: at most 3 lines and about 20 words each, as Pulse asked. */
+/** lead + text: the approved wording from the management review (09 Dec 2026), word for word. */
 export const AGENTS = [
-  { code: 'reply_studio', lead: 'Replies in your voice.', text: 'Paste any message and get a ready reply in your brand’s tone. You check it before it goes.' },
-  { code: 'content_studio', lead: 'Posts planned, not rushed.', text: 'Monthly text drafts and short-video scripts written for your business, ready for you to edit.' },
-  { code: 'whatsapp_lead_desk_care', lead: 'Your WhatsApp, kept tidy.', text: 'Saved replies, greetings and away messages stay current, and every chat is labelled as a lead.' },
-  { code: 'review_reply_desk', lead: 'Every review answered.', text: 'Draft replies for new reviews, plus a monthly summary of what customers mention most.' },
-  { code: 'booking_assist', lead: 'Requests in, staff confirm.', text: 'Visitors pick a service and a time they prefer. Your team confirms every booking; nothing books itself.' },
-  { code: 'website_lead_desk', lead: 'Questions answered, leads captured.', text: 'A chat on your site answers from approved FAQs and hands anything else to your team.' },
-  { code: 'ai_receptionist', lead: 'Every call picked up.', text: 'Answers common questions, takes callback details and sends staff a summary of each call.' },
-  { code: 'phone_web_lead_desk', lead: 'Calls and chats, one inbox.', text: 'Phone and website inquiries land in one list, each with an owner and a due time.' },
+  { code: 'reply_studio', lead: 'Professional replies. Your brand’s voice.', text: 'Generate personalized, professional responses to customer inquiries in seconds. Review, edit and approve each response before sending.' },
+  { code: 'content_studio', lead: 'Create consistent content. Grow your brand.', text: 'Generate social media post drafts and short-form video scripts tailored to your business, audience and brand identity. Review and customize your content before publishing.' },
+  { code: 'whatsapp_lead_desk_care', lead: 'Turn WhatsApp conversations into business opportunities.', text: 'Keep your business communication organized with professional greetings, saved replies, away messages and structured lead management. Help your team identify customer inquiries and follow up effectively.' },
+  { code: 'review_reply_desk', lead: 'Respond professionally. Build customer trust.', text: 'Generate personalized responses to customer reviews and identify recurring feedback trends through monthly summaries. Review and approve responses before publishing.' },
+  { code: 'booking_assist', lead: 'Simplify appointment scheduling. Stay in control.', text: 'Allow customers to select services and request their preferred appointment times through a dedicated booking page. Your team receives organized booking requests and confirms appointments based on availability.' },
+  { code: 'website_lead_desk', lead: 'Turn website visitors into qualified leads.', text: 'Engage visitors with an intelligent website assistant that answers common questions using your approved business information, captures customer inquiries and escalates complex requests to your team.' },
+  { code: 'ai_receptionist', lead: 'Your intelligent business receptionist.', text: 'Reduce missed calls with an AI-powered receptionist that answers routine customer inquiries, captures callback details and delivers organized call summaries to your team, including outside normal business hours.' },
+  { code: 'phone_web_lead_desk', lead: 'Every customer inquiry. One connected inbox.', text: 'Bring telephone calls and website conversations into a centralized lead management dashboard. Assign inquiries to team members, monitor follow-up deadlines and track customer opportunities from initial contact to resolution.' },
 ]
+
+/**
+ * Under each assistant's allowance: whether it is live (from `comingSoon` in plans.js) and where to
+ * go next. A live plan can be chosen straight away; a coming-soon plan offers a demo instead.
+ */
+export const AGENT_ACTIONS = {
+  live: 'Available now',
+  soon: 'Coming soon',
+  choose: 'Choose this plan',
+  demo: 'Request a demo',
+  view: 'View plan',
+}
+
+/**
+ * Labels for pictures that show made-up businesses, people and figures (website review: label
+ * simulated dashboard figures and sample companies as illustrative).
+ */
+export const SAMPLE = {
+  badge: 'Sample data',
+  note: 'Sample data: the businesses, people and figures shown are illustrative.',
+}
 
 /** The business dashboard section after the agents. */
 export const BUSINESSES_INTRO = {
   tag: 'One dashboard',
-  headline: 'Every business, one view.',
-  sub: 'Leads, calls, chats and usage for each business you run, side by side and always current.',
+  headline: 'Multiple businesses. One powerful dashboard.',
+  sub: 'Manage customer inquiries, calls, conversations, appointments and subscription usage across your businesses from one centralized workspace. Monitor performance, assign responsibilities and track outstanding customer requests while keeping each business’s information organized and separate.',
   cta: 'Request a demo',
 }
 
@@ -117,7 +138,7 @@ export const WHY_INTRO = {
 export const WHY_POINTS = [
   { icon: 'shield', lead: 'Your data stays yours.', text: 'Each business’s records are kept apart and checked on every request. No personal data in links or logs.' },
   { icon: 'check', lead: 'Only answers you approved.', text: 'The assistant replies from your approved FAQs. Prices, advice and anything new go to your team.' },
-  { icon: 'people', lead: 'Your team makes the call.', text: 'Nothing books itself. Staff confirm every appointment, callback and follow-up.' },
+  { icon: 'people', lead: 'Your team stays in control.', text: 'Booking requests, callbacks and follow-ups go to your staff, who confirm them based on availability.' },
   { icon: 'inbox', lead: 'Every channel, one inbox.', text: 'Calls, website chats and WhatsApp land in one list, each with an owner and a due time.' },
   { icon: 'meter', lead: 'No surprise bills.', text: 'A clear monthly allowance, an alert at 80%, and nothing charged automatically.' },
 ]
@@ -128,7 +149,7 @@ export const WHY_POINTS = [
  */
 export const PROMISE = {
   // At most 20 words. `fade` is shown in grey at the end.
-  text: 'Every call, chat and message answered, so your team spends the day with customers, not',
+  text: 'Calls, chats and messages captured and organized, so your team spends the day with customers, not',
   fade: 'chasing leads.',
   by: 'Deskavo',
   for: 'For realtors, dental clinics, trades and other service businesses',
@@ -141,12 +162,12 @@ export const PROMISE = {
 export const GROWTH = {
   tag: 'Built to grow',
   headline: 'Grow without missing a lead.',
-  sub: 'Every inquiry captured, followed up and confirmed by your team.',
+  sub: 'Inquiries captured, organized and followed up by your team.',
   stats: [
-    { value: '24/7', label: 'calls and chats answered' },
+    { value: '8', label: 'assistants on one platform' },
     { value: '1 inbox', label: 'for phone, website and WhatsApp' },
     { value: '80%', label: 'usage alert, well before any limit' },
-    { value: '0', label: 'bookings made without your staff' },
+    { value: '1 dashboard', label: 'for every business you run' },
   ],
 }
 
@@ -163,27 +184,27 @@ export const PRICING = {
   reply_studio: { group: 'Messages', pitch: 'Ready replies to any message, in your voice.', tag: ['No setup fee', 'green'], points: ['Paste a message, get a draft', 'Your brand’s tone', 'You approve every reply'] },
   content_studio: { group: 'Content', pitch: 'Monthly post drafts and short-video scripts.', tag: ['No setup fee', 'green'], points: ['Text drafts for your channels', '30-second video scripts', 'Edit before you publish'] },
   whatsapp_lead_desk_care: { group: 'Messages', pitch: 'Your WhatsApp replies, kept current.', tag: ['C$0 if ready', 'green'], points: ['Saved replies refreshed', 'Greeting and away messages', 'Chats labelled as leads'] },
-  review_reply_desk: { group: 'Messages', pitch: 'Draft replies for every new review.', tag: ['Monthly summary', 'amber'], points: ['A draft for each review', 'What customers mention most', 'Your team posts every reply'] },
-  booking_assist: { group: 'Bookings', pitch: 'Booking requests in, your staff confirm.', tag: ['Calendar included', 'purple'], points: ['Booking page, 3 service types', 'Requests land in your calendar', 'Nothing books itself'] },
+  review_reply_desk: { group: 'Messages', pitch: 'Professional draft replies to customer reviews.', tag: ['Monthly summary', 'amber'], points: ['Review response drafts', 'Monthly customer feedback summary', 'You approve before publishing'] },
+  booking_assist: { group: 'Bookings', pitch: 'Organized booking requests for your team.', tag: ['Calendar included', 'purple'], points: ['Booking page, 3 appointment types', 'Requests land in your calendar', 'Your team confirms each appointment'] },
   website_lead_desk: { group: 'Website', pitch: 'Website chat that answers from your FAQs.', tag: ['Approved answers only', 'blue'], points: ['Answers from approved FAQs', 'Leads with an owner and due time', 'Contact form when unsure'] },
-  ai_receptionist: { group: 'Phone', pitch: 'Picks up calls and takes callback details.', tag: ['Callback summaries', 'purple'], points: ['One phone number', 'A summary of each call', 'Voicemail at the limit'] },
-  phone_web_lead_desk: { group: 'Phone', pitch: 'Phone and website leads in one list.', tag: ['Phone + website', 'dark'], featured: true, points: ['One number and one site', 'Owners and due times', 'Staff confirm every booking'] },
+  ai_receptionist: { group: 'Phone', pitch: 'Answers routine calls and captures callback details.', tag: ['Callback summaries', 'purple'], points: ['One phone number', 'A summary of each call', 'Voicemail at the limit'] },
+  phone_web_lead_desk: { group: 'Phone', pitch: 'Phone and website leads in one list.', tag: ['Phone + website', 'dark'], featured: true, points: ['One number and one site', 'Owners and due times', 'Follow-up deadlines tracked'] },
 }
 
 /** Words for the monthly allowances in plans.js: [one, many]. */
 export const ALLOWANCE_LABELS = {
   replyDrafts: ['reply draft', 'reply drafts'],
-  textDrafts: ['text draft', 'text drafts'],
-  videoScripts: ['short-video script', 'short-video scripts'],
+  textDrafts: ['social media post draft', 'social media post drafts'],
+  videoScripts: ['short-form video script', 'short-form video scripts'],
   savedReplyUpdates: ['saved-reply update', 'saved-reply updates'],
-  greetingRefreshes: ['greeting or away refresh', 'greeting or away refreshes'],
-  locations: ['location', 'locations'],
-  reviewDrafts: ['review draft', 'review drafts'],
+  greetingRefreshes: ['greeting or away-message update', 'greeting or away-message updates'],
+  locations: ['business location', 'business locations'],
+  reviewDrafts: ['review response draft', 'review response drafts'],
   bookingRequests: ['booking request', 'booking requests'],
   sites: ['website', 'websites'],
   faqs: ['FAQ', 'FAQs'],
-  chatSessions: ['chat', 'chats'],
-  numbers: ['phone number', 'phone numbers'],
+  chatSessions: ['chat session', 'chat sessions'],
+  numbers: ['telephone number', 'telephone numbers'],
   voiceMinutes: ['call minute', 'call minutes'],
 }
 
@@ -194,7 +215,7 @@ export const COMPARE = {
   // What each plan does: which packages include it.
   features: [
     ['Drafts replies to messages', ['reply_studio']],
-    ['Post drafts and video scripts', ['content_studio']],
+    ['Social media post drafts and video scripts', ['content_studio']],
     ['WhatsApp saved replies and greetings', ['whatsapp_lead_desk_care']],
     ['Draft replies to reviews', ['review_reply_desk']],
     ['Booking page and calendar', ['booking_assist']],
@@ -243,8 +264,113 @@ export const HOW = {
     { key: 'in', title: 'A request comes in', text: 'A customer calls, chats on your website or messages you on WhatsApp, even at 9:40 p.m.', agents: ['ai_receptionist', 'website_lead_desk', 'whatsapp_lead_desk_care'] },
     { key: 'answer', title: 'AI answers and records it', text: 'The assistant answers common questions from your approved answers, and records the request as a lead.', agents: ['ai_receptionist', 'website_lead_desk'] },
     { key: 'route', title: 'Routed to your team', text: 'The lead lands in one inbox with an owner and a due time, so nothing slips.', agents: ['phone_web_lead_desk'] },
-    { key: 'approve', title: 'Your staff approve', text: 'The customer asks for a time. Your staff check it and approve it. Nothing books itself.', agents: ['booking_assist'] },
+    { key: 'approve', title: 'Your staff confirm', text: 'The customer asks for a time. Your staff check availability and confirm the appointment.', agents: ['booking_assist'] },
     { key: 'schedule', title: 'Scheduled and followed up', text: 'The visit goes in your calendar. A confirmation and, later, a review reply are drafted for your team to send.', agents: ['booking_assist', 'reply_studio', 'review_reply_desk'] },
+  ],
+}
+
+/** "Try the demos" (website review page order: interactive demos), after the eight assistants. */
+export const DEMOS = {
+  tag: 'Demos',
+  headline: 'Try the assistants yourself.',
+  sub: 'Working demos with sample businesses and sample data.',
+  cta: 'Try the demo',
+  items: {
+    'ai-receptionist': 'Call a sample line, ask a question and leave a callback request. Watch it reach the right business’s inbox.',
+    'website-lead-desk': 'Ask the chat on a sample website a question. It answers from approved FAQs and hands anything else to a person.',
+    'whatsapp-lead-desk': 'Play the customer, then answer as staff with saved replies, labels and a booking.',
+  },
+}
+
+/** "Industries" (website review page 8): who uses Deskavo and for what. Administrative work only. */
+export const INDUSTRIES = {
+  tag: 'Industries',
+  headline: 'Built for service businesses.',
+  sub: 'Wherever customers call, chat or message to ask, book or get a quote.',
+  note: 'Deskavo handles inquiries and requests. It does not give medical, legal or financial advice.',
+  items: [
+    { name: 'Real estate', use: 'Buyer and seller inquiries, viewing requests' },
+    { name: 'Cleaning', use: 'Quote requests and service bookings' },
+    { name: 'Automotive', use: 'Service calls and appointment requests' },
+    { name: 'Dental', use: 'Administrative questions and scheduling requests' },
+    { name: 'Restaurants', use: 'Reservation requests and common questions' },
+    { name: 'Plumbing and HVAC', use: 'Urgent inquiries and callback requests' },
+    { name: 'Travel', use: 'Trip inquiries and consultation requests' },
+    { name: 'Professional services', use: 'New client intake' },
+    { name: 'Beauty and wellness', use: 'Booking requests' },
+    { name: 'Retail', use: 'Product questions' },
+  ],
+}
+
+/** Compact plan comparison on the landing page; the full table is on /pricing#compare. */
+export const PLANS_INTRO = {
+  tag: 'Plans',
+  headline: 'Compare the plans.',
+  sub: 'Monthly prices in Canadian dollars, before tax. Setup fees and allowances are on the pricing page.',
+  cta: 'Compare every plan',
+}
+
+/**
+ * "Trust, privacy and support" (website review: privacy, support, subscription and cancellation
+ * information). Every point must be true of the product today (see docs/handoff: retention.md,
+ * services.md). Not stated until decided: retention periods, where data is hosted, cancellation terms.
+ */
+export const TRUST = {
+  tag: 'Trust and support',
+  headline: 'Clear about your data, your plan and your support.',
+  sub: 'What Deskavo keeps, how each business stays separate, and what to expect from your subscription.',
+  groups: [
+    {
+      id: 'your-data',
+      title: 'Privacy and your data',
+      points: [
+        'Each business’s records are kept apart and checked on every request, so one business never sees another’s customers.',
+        'We keep what your team needs to follow up: the customer’s name, contact details and request.',
+        'We do not store call recordings, call transcripts, chat message text or WhatsApp messages.',
+        'No personal data goes in links or logs. Deskavo’s own staff sign in with a 6-digit code as well as a password.',
+        'The AI says it is an AI at the start of every call, and website chat replies are labelled as AI.',
+      ],
+    },
+    {
+      id: 'support',
+      title: 'Support',
+      points: [
+        'Setup is done with you: your channels, approved answers and routing, and a walkthrough for your team.',
+        'Customers reach support from the Support link at the foot of their dashboard.',
+        'Before you subscribe, ask us anything through the demo request form.',
+      ],
+      link: { href: '/subscriptions#demo', label: 'Contact us' },
+    },
+    {
+      id: 'billing',
+      title: 'Plans and billing',
+      points: [
+        'Monthly prices in Canadian dollars, before tax, plus a one-time setup fee where the plan has one.',
+        'Each plan has a monthly allowance. We let you know at 80%, and unused allowance does not roll over.',
+        'Nothing is charged automatically when you reach your allowance: each plan says what happens at its limit.',
+        'You do not pay online. You request a plan, and we confirm the details with you before it starts.',
+        'To change or cancel a plan, contact us. Cancellation terms are confirmed with you before your plan starts.',
+      ],
+      link: { href: '/pricing', label: 'See plans and limits' },
+    },
+  ],
+}
+
+/** Questions and answers before the final call to action. `{live}` is filled with the plans available now. */
+export const FAQ = {
+  tag: 'FAQ',
+  headline: 'Questions, answered.',
+  items: [
+    { q: 'Which plans can I start today?', a: 'Available now: {live}. The other assistants are coming soon; you can request a demo of any of them.' },
+    { q: 'Will customers know they are talking to an AI?', a: 'Yes. The AI Receptionist says it is an AI at the start of every call, and website chat replies are labelled as AI.' },
+    { q: 'What does the AI answer, and what goes to my team?', a: 'It answers only from the information you approve. Prices, advice, availability and anything new go to your team as a lead with an owner and a due time.' },
+    { q: 'Does it book appointments by itself?', a: 'No. Booking requests go to your team, who confirm each appointment based on availability.' },
+    { q: 'What happens when I reach my monthly allowance?', a: 'We let you know at 80%. At the limit, each plan says what happens: for example, calls go to voicemail and your callback inbox, or website visitors see a contact form. Nothing is charged automatically.' },
+    { q: 'Can I manage more than one business?', a: 'Yes. One dashboard shows the leads, calls, chats and usage of each business you run, and each business’s records are kept separate.' },
+    { q: 'Do you record calls or keep chat messages?', a: 'No. We keep the details your team needs to follow up (name, contact details and request), not call recordings, transcripts or chat message text.' },
+    { q: 'How do I get started?', a: 'Choose a plan or request a free 30-minute demo. We set up your channels, approved answers and routing with you, then walk your team through it.' },
+    { q: 'Is there a setup fee?', a: 'Some plans have a one-time setup fee. Each plan’s monthly price and setup fee are on the pricing page, in Canadian dollars before tax.' },
+    { q: 'How do I change or cancel my plan?', a: 'Contact us. Cancellation terms are confirmed with you before your plan starts.' },
   ],
 }
 
@@ -272,6 +398,6 @@ export const FOOTER = {
 export const DEMO_CTA = {
   lead: 'See every lead',
   soft: 'you are missing',
-  text: 'No pitch deck and no pressure. A free 30-minute demo of how Deskavo answers your calls, chats and forms, and keeps every lead followed up.',
+  text: 'No pitch deck and no pressure. A free 30-minute demo of how Deskavo answers your calls, chats and forms, and keeps your leads organized for follow-up.',
   open: 'Open the demo request form',
 }

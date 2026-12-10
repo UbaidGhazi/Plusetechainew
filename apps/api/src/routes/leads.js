@@ -9,17 +9,19 @@ import {
   todayIn,
   LEAD_CHANNEL_LABELS,
   LEAD_STATUS_LABELS,
+  USER_ROLES,
 } from '@pulse/shared'
 import { sendError } from '../errors.js'
 import { enqueueNotifications } from '../notifications.js'
 
-const signedIn = ['staff', 'admin']
+// Every signed-in role, limited to businesses whose plan opens the Leads screen (lead staff: Pulse's own).
+const LEADS = { access: USER_ROLES, screen: 'leads' }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const NOT_MEMBER = { ownerId: ['Choose someone from this business.'] }
 
 // Overdue (spec 11): the due date has passed in the business's own time zone and the status is
 // not Booked or Closed. Worked out on every read, never stored.
-const OVERDUE_SQL = `(l.due_date is not null and l.status not in ('booked', 'closed')
+export const OVERDUE_SQL = `(l.due_date is not null and l.status not in ('booked', 'closed')
   and l.due_date < (now() at time zone b.time_zone)::date)`
 
 const LEAD_SELECT = `
@@ -136,7 +138,7 @@ export default async function leadRoutes(app, { notifier }) {
 
   // ---------- list, counts, export ----------
 
-  app.get('/api/leads', { config: { access: signedIn } }, async (request, reply) => {
+  app.get('/api/leads', { config: LEADS }, async (request, reply) => {
     const query = parseQuery(request, reply, leadListQuerySchema)
     if (!query) return reply
     if (query.businessId && !request.inScope(query.businessId)) return sendError(reply, 404)
@@ -167,7 +169,7 @@ export default async function leadRoutes(app, { notifier }) {
     return { items: items.rows.map(leadView), total, page: query.page, pageSize: query.pageSize, counts }
   })
 
-  app.get('/api/leads/export', { config: { access: signedIn } }, async (request, reply) => {
+  app.get('/api/leads/export', { config: LEADS }, async (request, reply) => {
     const query = parseQuery(request, reply, leadListQuerySchema)
     if (!query) return reply
     if (query.businessId && !request.inScope(query.businessId)) return sendError(reply, 404)
@@ -198,13 +200,13 @@ export default async function leadRoutes(app, { notifier }) {
 
   // ---------- one lead ----------
 
-  app.get('/api/leads/:id', { config: { access: signedIn } }, async (request, reply) => {
+  app.get('/api/leads/:id', { config: LEADS }, async (request, reply) => {
     const lead = await findLead(db, request, request.params.id)
     // Same answer for "does not exist" and "belongs to another business" (acceptance test 7).
     return lead ? leadView(lead) : sendError(reply, 404)
   })
 
-  app.post('/api/leads', { config: { access: signedIn } }, async (request, reply) => {
+  app.post('/api/leads', { config: LEADS }, async (request, reply) => {
     const parsed = manualLeadSchema.safeParse(request.body ?? {})
     if (!parsed.success) return sendError(reply, 422, { fieldErrors: fieldErrors(parsed.error) })
     const input = parsed.data
@@ -236,7 +238,7 @@ export default async function leadRoutes(app, { notifier }) {
     return reply.code(201).send(leadView(result.lead))
   })
 
-  app.patch('/api/leads/:id', { config: { access: signedIn } }, async (request, reply) => {
+  app.patch('/api/leads/:id', { config: LEADS }, async (request, reply) => {
     const parsed = leadPatchSchema.safeParse(request.body ?? {})
     if (!parsed.success) return sendError(reply, 422, { fieldErrors: fieldErrors(parsed.error) })
     const patch = parsed.data
@@ -310,7 +312,7 @@ export default async function leadRoutes(app, { notifier }) {
     createdAt: new Date(r.created_at).toISOString(),
   })
 
-  app.get('/api/leads/:id/notes', { config: { access: signedIn } }, async (request, reply) => {
+  app.get('/api/leads/:id/notes', { config: LEADS }, async (request, reply) => {
     const lead = await findLead(db, request, request.params.id)
     if (!lead) return sendError(reply, 404)
     const { rows } = await db.query(
@@ -322,7 +324,7 @@ export default async function leadRoutes(app, { notifier }) {
     return rows.map(noteView)
   })
 
-  app.post('/api/leads/:id/notes', { config: { access: signedIn } }, async (request, reply) => {
+  app.post('/api/leads/:id/notes', { config: LEADS }, async (request, reply) => {
     const lead = await findLead(db, request, request.params.id)
     if (!lead) return sendError(reply, 404)
     const parsed = noteCreateSchema.safeParse(request.body ?? {})
@@ -334,7 +336,7 @@ export default async function leadRoutes(app, { notifier }) {
     return reply.code(201).send(noteView({ ...rows[0], author_name: request.user.name }))
   })
 
-  app.get('/api/leads/:id/history', { config: { access: signedIn } }, async (request, reply) => {
+  app.get('/api/leads/:id/history', { config: LEADS }, async (request, reply) => {
     const lead = await findLead(db, request, request.params.id)
     if (!lead) return sendError(reply, 404)
     const { rows } = await db.query(
@@ -360,7 +362,7 @@ export default async function leadRoutes(app, { notifier }) {
 
   // ---------- people who can own leads ----------
 
-  app.get('/api/members', { config: { access: signedIn } }, async (request) => {
+  app.get('/api/members', { config: LEADS }, async (request) => {
     const where = whereBuilder()
     where.add(`u.status = 'active'`)
     if (!request.scope.all) where.add('m.business_id = any(?::uuid[])', request.scope.businessIds)

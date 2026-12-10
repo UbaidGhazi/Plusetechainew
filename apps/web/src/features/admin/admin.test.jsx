@@ -107,11 +107,11 @@ describe('/admin/tenants/:id', () => {
   beforeEach(() => signInAs('admin@pulse.test'))
   const path = `/admin/tenants/${IDS.tenants.harbour}`
 
-  it('has five tabs that work with the arrow keys and keep the tab in the URL', async () => {
+  it('has six tabs that work with the arrow keys and keep the tab in the URL', async () => {
     const user = userEvent.setup()
     const router = renderApp(path)
     const tabs = await screen.findAllByRole('tab', {}, { timeout: 10_000 })
-    expect(tabs.map((t) => t.textContent)).toEqual(['Profile', 'Routing', 'Channels', 'Usage', 'Account'])
+    expect(tabs.map((t) => t.textContent)).toEqual(['Profile', 'Routing', 'Channels', 'Dashboard access', 'Usage', 'Account'])
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
     tabs[0].focus()
     await user.keyboard('{ArrowRight}')

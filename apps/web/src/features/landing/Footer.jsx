@@ -6,6 +6,10 @@ const LINKS = [
   { href: '/pricing', label: 'Pricing' },
   { href: '/pricing#limits', label: 'Usage limits' },
   { href: '/subscriptions#how', label: 'How it works' },
+  { href: '/subscriptions#your-data', label: 'Privacy and data' },
+  { href: '/subscriptions#support', label: 'Support' },
+  { href: '/subscriptions#billing', label: 'Billing and cancellation' },
+  { href: '/subscriptions#faq', label: 'FAQ' },
   { href: '/subscriptions#demo', label: 'Request a demo' },
   { href: '/login', label: 'Sign in' },
 ]
@@ -14,7 +18,7 @@ const DEMO = '/subscriptions#demo'
 /** Dark footer: a large thin call to action, the Deskavo name, then the links in spaced capitals. */
 export function Footer() {
   return (
-    <footer className="cta-dark border-t border-white/10 px-5 pt-16 pb-10 text-white md:px-10 md:pt-24">
+    <footer className="cta-dark border-t border-white/10 px-5 pt-16 pb-28 text-white sm:pb-10 md:px-10 md:pt-24">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-14 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
           <a

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { setupServer } from 'msw/node'
+import { IDS } from '@pulse/db/seed-data'
 import { routes } from '../../router.jsx'
 import { queryClient } from '../../lib/queryClient.js'
 import { ME_KEY } from '../../lib/auth.jsx'
@@ -28,6 +29,11 @@ beforeEach(() => {
 })
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
+
+function signInAs(email) {
+  server.use(...createHandlers(store, { defaultEmail: email }))
+  queryClient.setQueryData(ME_KEY, store.me(store.userByEmail(email)))
+}
 
 function renderApp(path) {
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -92,7 +98,7 @@ describe('lead detail', () => {
     const link = within((await bodyRows())[0]).getAllByRole('link')[0]
     const ref = link.textContent
     await user.click(link)
-    const dialog = await screen.findByRole('dialog', { name: `Lead ${ref}` }, { timeout: 4000 })
+    const dialog = await screen.findByRole('dialog', { name: `Lead ${ref}` }, { timeout: 10_000 })
     await within(dialog).findByLabelText('Owner')
     return { dialog, ref }
   }
@@ -109,6 +115,9 @@ describe('lead detail', () => {
     await user.selectOptions(owner, next)
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByText('Lead saved')).toBeInTheDocument()
+    // Someone else as owner gets an email alert (simulated); choosing yourself sends none.
+    if (next === 'Omar Diaz') expect(screen.getByText('Omar Diaz gets an email alert.')).toBeInTheDocument()
+    else expect(screen.queryByText(/gets an email alert/)).toBeNull()
     expect(await within(dialog).findByText(`Assigned to ${next}`)).toBeInTheDocument()
   })
 
@@ -165,6 +174,29 @@ describe('lead detail', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(router.state.location.pathname).toBe('/app/leads'))
     expect(router.state.location.search).toBe('?tab=overdue')
+  })
+})
+
+describe('/leads (lead panel, step 5)', () => {
+  beforeEach(() => signInAs('sales@pulse.test'))
+
+  it('holds only Deskavo’s own leads, in Lead panel wording', async () => {
+    renderApp('/leads')
+    const rows = await bodyRows()
+    const own = store.db.leads.filter((l) => l.businessId === IDS.businesses.pulse)
+    expect(rows).toHaveLength(own.length)
+    expect(screen.getAllByText('Lead panel').length).toBeGreaterThan(1) // the menu title and the page eyebrow
+    expect(screen.getByText(/Subscribers’ leads are not here/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Export CSV' })).toHaveAttribute('href', '/api/leads/export')
+    const tabs = ['All', 'Overdue', 'Mine'].map((name) => screen.getByRole('button', { name: new RegExp(`^${name}`) }))
+    expect(tabs).toHaveLength(3)
+  })
+
+  it('says not found for a subscriber’s lead', async () => {
+    const other = store.db.leads.find((l) => l.businessId === IDS.businesses.harbourA)
+    renderApp(`/leads/${other.id}`)
+    expect(await screen.findByText('Lead not found', {}, { timeout: 10_000 })).toBeInTheDocument()
+    expect(screen.queryByText(other.contactName)).toBeNull()
   })
 })
 

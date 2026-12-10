@@ -3,12 +3,12 @@ import { OfferCard } from '../features/landing/OffersSection.jsx'
 import { Reveal } from '../features/landing/Reveal.jsx'
 import { BRAND } from '../features/landing/content.js'
 import { SOLUTIONS_PAGE } from '../features/solutions/content.js'
-import { useTitle } from '../lib/useTitle.js'
+import { usePageMeta } from '../lib/seo.js'
 
 // /solutions: the three products as cards, each with its price from the plans config,
 // "Learn more" (product page) and "Try the demo" (demo page).
 export default function Solutions() {
-  useTitle(`${SOLUTIONS_PAGE.title} · ${BRAND}`)
+  usePageMeta('/solutions')
 
   return (
     <section aria-labelledby="solutions-title" className="price-page relative overflow-hidden">

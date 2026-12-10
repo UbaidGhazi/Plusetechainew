@@ -66,8 +66,10 @@ export default async function voiceRoutes(app, { secret, aiProvider, notifier, r
   async function optionsFor(q, digits, { channelId = null, lock = false } = {}) {
     const { rows } = await q.query(
       `select c.id, c.state, c.monthly_limit, b.id as business_id, b.name, b.tenant_id, b.time_zone, b.hours,
-              b.fallback_destination, b.callback_inbox, t.status as tenant_status, t.allowances
+              b.fallback_destination, b.callback_inbox, t.status as tenant_status, coalesce(p.allowances, '{}') || t.allowances as allowances
          from channels c join businesses b on b.id = c.business_id join tenants t on t.id = b.tenant_id
+         left join subscriptions s on s.business_id = b.id
+         left join plans p on p.code = s.plan_code and p.version = s.plan_version
         where c.kind = 'voice' and ${channelId ? 'c.id = $1' : "regexp_replace(coalesce(c.phone_number, ''), '\\D', '', 'g') = $1"}
         order by b.name ${lock ? 'for update of c' : ''}`,
       [channelId ?? digits],

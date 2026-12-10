@@ -85,12 +85,12 @@ describe('plans config', () => {
     expect(prices).toEqual({
       'Reply Studio': [2500, 0],
       'Content Studio': [3500, 0],
-      'WhatsApp Lead Desk Care': [3900, 0],
-      'Review Reply Desk': [4900, 0],
-      'Booking Assist': [5900, 14900],
+      'WhatsApp Lead Desk': [3900, 0],
+      'Review Assistant': [4900, 0],
+      'Booking Assistant': [5900, 14900],
       'Website Lead Desk': [6900, 19900],
       'AI Receptionist': [7900, 14900],
-      'Phone + Web Lead Desk': [9900, 29900],
+      'Unified Lead Desk': [9900, 29900],
     })
     expect(JSON.stringify(PLANS)).not.toMatch(/5000\b|founding/i)
     expect(new Set(PLANS.map((p) => p.version)).size).toBe(1)

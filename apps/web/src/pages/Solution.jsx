@@ -9,6 +9,7 @@ import { ALLOWANCE_LABELS, AT_LIMIT, BRAND } from '../features/landing/content.j
 import { PRODUCT_LABELS as L, PRODUCTS } from '../features/solutions/content.js'
 import { fill } from '../features/solutions/fill.js'
 import { useTitle } from '../lib/useTitle.js'
+import { usePageMeta } from '../lib/seo.js'
 import NotFound from './NotFound.jsx'
 
 // /solutions/:slug: one product page. What it does and never does, limits, how it works,
@@ -22,6 +23,7 @@ export default function Solution() {
   const solution = solutionBySlug(slug)
   const plan = solution && planByCode(solution.planCode)
   useTitle(plan ? `${plan.name} · ${BRAND}` : `Page not found · ${BRAND}`)
+  usePageMeta(`/solutions/${slug}`) // title, description and preview; nothing for an unknown slug
 
   if (!plan) {
     return (
@@ -68,7 +70,7 @@ export default function Solution() {
           <ol className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {copy.how.map((step, i) => (
               <Reveal as="li" key={step.title} index={i} className="rounded-[20px] border-[0.5px] border-line-2 bg-soft p-5">
-                <span aria-hidden="true" className="inline-flex size-8 items-center justify-center rounded-pill bg-dark-1 text-sm font-semibold text-white">{i + 1}</span>
+                <span aria-hidden="true" className="inline-flex size-8 items-center justify-center rounded-pill bg-navy text-sm font-semibold text-white">{i + 1}</span>
                 <h3 className="mt-4 font-semibold text-text-strong">{step.title}</h3>
                 <p className="mt-2 text-sm text-text-2">{step.text}</p>
               </Reveal>

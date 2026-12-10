@@ -218,7 +218,7 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
                   </p>
                 </div>
               ) : (
-                <p className="max-w-[80%] rounded-[20px] bg-dark-1 px-4 py-2.5 text-[0.9375rem] leading-relaxed whitespace-pre-wrap text-white">{m.text}</p>
+                <p className="max-w-[80%] rounded-[20px] bg-navy px-4 py-2.5 text-[0.9375rem] leading-relaxed whitespace-pre-wrap text-white">{m.text}</p>
               )}
             </div>
           ) : (
@@ -226,7 +226,7 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
               <div className="rounded-[20px] bg-soft-2 px-4 py-3 text-[0.9375rem] leading-relaxed whitespace-pre-line text-text-strong">
                 <p>{m.text}</p>
                 {m.action && (
-                  <a href={m.action.href} onClick={onClose} className="a-colors mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-dark-1 px-4 text-sm font-medium text-white hover:bg-dark-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue">
+                  <a href={m.action.href} onClick={onClose} className="a-colors mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-navy px-4 text-sm font-medium text-white hover:bg-violet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue">
                     {m.action.label}
                     <Icon className="size-4" d={<path d="M5 12h14M13 6l6 6-6 6" />} />
                   </a>
@@ -283,7 +283,7 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
                 <Icon d={<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></>} />
               </button>
             )}
-            <button type="submit" disabled={!text.trim() || typing} aria-label="Send" className="a-colors ml-auto grid size-11 place-items-center rounded-pill bg-dark-1 text-white hover:bg-dark-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:bg-line-2 disabled:text-text-2">
+            <button type="submit" disabled={!text.trim() || typing} aria-label="Send" className="a-colors ml-auto grid size-11 place-items-center rounded-pill bg-navy text-white hover:bg-violet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:bg-line-2 disabled:text-text-2">
               <Icon className="size-4" d={<path d="M12 19V5M6 11l6-6 6 6" />} />
             </button>
           </div>

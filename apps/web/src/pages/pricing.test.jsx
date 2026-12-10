@@ -14,7 +14,9 @@ describe('pricing page', () => {
       expect(card.getByRole('heading', { level: 2, name: plan.name })).toBeInTheDocument()
       expect(card.getByText(formatCad(plan.monthlyCents))).toBeInTheDocument()
       expect(card.getByText(setupText(plan))).toBeInTheDocument()
-      expect(card.getByText(plan.limitsText)).toBeInTheDocument()
+      expect(card.getByText(`Monthly allowance: ${plan.limitsText}`)).toBeInTheDocument()
+      expect(card.getByText(plan.comingSoon ? 'Coming soon' : 'Available now')).toBeInTheDocument()
+      expect(plans[i]).toHaveAttribute('id', `plan-${plan.code}`)
       expect(card.getByRole('link', { name: `Request a demo of ${plan.name}` })).toHaveAttribute('href', `/subscriptions?package=${plan.code}#demo`)
     })
   })
@@ -22,7 +24,7 @@ describe('pricing page', () => {
   it('lists each plan’s monthly allowances in plain words', () => {
     render(<Pricing />)
     expect(screen.getByText('100 reply drafts')).toBeInTheDocument()
-    expect(screen.getAllByText('200 call minutes')).toHaveLength(2) // AI Receptionist and Phone + Web Lead Desk
+    expect(screen.getAllByText('200 call minutes')).toHaveLength(2) // AI Receptionist and Unified Lead Desk
   })
 
   it('compares all 8 plans in one table, with values from the plans config', () => {

@@ -5,7 +5,8 @@
   "type": "module",
   "main": "src/app.js",
   "scripts": {
-    "dev": "node --watch --env-file-if-exists=../../.env src/server.js",
+    "dev": "node --env-file-if-exists=../../.env src/server.js",
+    "dev:watch": "node --watch --env-file-if-exists=../../.env src/server.js",
     "start": "node src/server.js",
     "test": "vitest run"
   },
