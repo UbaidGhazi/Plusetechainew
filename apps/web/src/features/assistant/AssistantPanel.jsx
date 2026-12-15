@@ -84,11 +84,11 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
     return () => document.removeEventListener('keydown', onKey)
   }, [emojiOpen, menuOpen, onClose])
 
-  async function send(e) {
+  async function send(e, said) {
     e?.preventDefault()
-    const message = text.trim()
+    const message = (said ?? text).trim()
     if (!message || typing) return
-    setText('')
+    if (!said) setText('')
     setEmojiOpen(false)
     add({ from: 'visitor', text: message })
     setTyping(true)
@@ -100,7 +100,7 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
     }
     if (live.current !== chat.sessionId) return // the visitor started a new chat meanwhile
     setTyping(false)
-    add({ from: 'assistant', text: reply.text, action: reply.action })
+    add({ from: 'assistant', text: reply.text, action: reply.action, link: reply.link, offer: reply.offer })
     input.current?.focus()
   }
 
@@ -225,11 +225,40 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
             <div key={m.id} className="max-w-[88%]">
               <div className="rounded-[20px] bg-soft-2 px-4 py-3 text-[0.9375rem] leading-relaxed whitespace-pre-line text-text-strong">
                 <p>{m.text}</p>
-                {m.action && (
+                {m.link && m.link.href !== m.action?.href && (
+                  <a href={m.link.href} onClick={onClose} className="mt-1 flex min-h-11 items-center text-sm font-medium text-text-strong underline underline-offset-2 hover:text-violet focus-visible:outline-2 focus-visible:outline-blue">
+                    Read more: {m.link.title}
+                  </a>
+                )}
+                {m.action?.say && (
+                  <button type="button" onClick={() => send(null, m.action.say)} disabled={typing} className="a-colors mt-3 flex min-h-11 items-center gap-1.5 rounded-pill bg-navy px-4 text-sm font-medium text-white hover:bg-violet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-60">
+                    {m.action.label}
+                    <Icon className="size-4" d={<path d="M5 12h14M13 6l6 6-6 6" />} />
+                  </button>
+                )}
+                {m.action?.href && (
                   <a href={m.action.href} onClick={onClose} className="a-colors mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-pill bg-navy px-4 text-sm font-medium text-white hover:bg-violet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue">
                     {m.action.label}
                     <Icon className="size-4" d={<path d="M5 12h14M13 6l6 6-6 6" />} />
                   </a>
+                )}
+                {m.offer && (
+                  <div className="mt-3">
+                    <p>{m.offer.text}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {m.offer.buttons.map((b, i) => (
+                        <button
+                          key={b.say}
+                          type="button"
+                          onClick={() => send(null, b.say)}
+                          disabled={typing}
+                          className={`a-colors flex min-h-11 items-center rounded-pill px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-60 ${i === 0 ? 'bg-navy text-white hover:bg-violet' : 'border border-navy bg-white text-navy hover:border-violet hover:text-violet'}`}
+                        >
+                          {b.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 )}
               </div>
               <p className="mt-1.5 px-1 text-xs text-text-2">

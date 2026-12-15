@@ -142,7 +142,13 @@ export function ChatPanel({ siteKey, onClose }) {
                       m.from === 'visitor' ? 'bg-blue text-white' : 'bg-soft-2 text-text'
                     }`}
                   >
-                    <span className="sr-only">{m.from === 'visitor' ? 'You: ' : 'Assistant: '}</span>
+                    <span className="sr-only">{m.from === 'visitor' ? 'You: ' : 'AI assistant: '}</span>
+                    {/* Every reply carries a visible AI label, not just the header (website review). */}
+                    {m.from !== 'visitor' && (
+                      <span aria-hidden="true" className="mb-0.5 block text-[11px] font-semibold tracking-wide text-text-2 uppercase">
+                        AI
+                      </span>
+                    )}
                     {m.text}
                   </p>
                 </li>

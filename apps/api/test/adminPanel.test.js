@@ -68,8 +68,8 @@ describe('Overview', () => {
     const res = await get(ADMIN, '/api/admin/overview')
     expect(res.statusCode).toBe(200)
     const body = res.json()
-    expect(body.activeBusinesses).toBe(3) // Harbour A and B, Maple; Pulse's own business is not a subscriber
-    expect(body.accounts).toEqual({ active: 2, suspended: 0, cancelled: 0, onboarding: 0 })
+    expect(body.activeBusinesses).toBe(4) // Harbour A and B, Maple, and the platform's own business
+    expect(body.accounts).toEqual({ active: 3, suspended: 0, cancelled: 0, onboarding: 0 })
     expect(body.pendingApprovals).toBe(1)
     expect(body.failedDeliveries).toBe(0)
     for (const w of body.usageWarnings) {

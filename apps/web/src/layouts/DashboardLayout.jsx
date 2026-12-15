@@ -31,6 +31,7 @@ const ICONS = {
   approvals: 'M4 3.5h12v13H4zM7 10l2 2 4-4',
   plans: 'M3.5 4.5h6l7 7-5 5-7-7zM7 8h.01',
   users: 'M10 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 16.5a6 6 0 0 1 12 0',
+  agent: 'M3.5 4.5h13v9h-7l-4 3v-3h-2zM7 9h.01M10 9h.01M13 9h.01',
 }
 const ACCENTS = ['accent-blue', 'accent-cyan', 'accent-lilac', 'accent-peach']
 const link = (to, label, icon, i, extra = {}) => ({ to, label, icon: ICONS[icon], accent: ACCENTS[i % ACCENTS.length], ...extra })
@@ -44,6 +45,7 @@ const ADMIN_LINKS = [
   link('/admin/users', 'Users', 'users', 1),
   link('/admin/leads', 'Leads', 'leads', 2),
   link('/admin/activity', 'Activity', 'activity', 3),
+  link('/admin/agent', 'Website agent', 'agent', 0),
 ]
 const LEAD_LINKS = [link('/leads', 'Leads', 'leads', 0)]
 

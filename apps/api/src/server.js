@@ -1,19 +1,20 @@
-import { IDS } from '@pulse/db'
+import { fileURLToPath } from 'node:url'
+import { IDS, DESKAVO_IDS } from '@pulse/db'
 import { buildApp } from './app.js'
 import { openDatabase } from './db.js'
 import { authProviderFromEnv } from './auth/providers.js'
 import { createBrokenChatProvider } from './chat.js'
 import { demoProviderFromEnv } from './demo/providers.js'
 import { assistantProviderFromEnv } from './assistant/providers.js'
+import { agentModelsFromEnv } from './agent/models.js'
+import { ensureLocalSiteKnowledge } from './agent/knowledge.js'
+import { createLeadMailer, leadMailSenderFromEnv } from './leadEmails.js'
 
 const env = process.env
 const port = Number(env.API_PORT) || 3001
 const host = env.API_HOST || '127.0.0.1'
 
-// Real deployments must name the business that receives landing-page inquiries.
-// Local dev falls back to the seeded "Pulse Tech AI Sales" business.
-const inquiryBusinessId = env.INQUIRY_BUSINESS_ID || (env.DATABASE_URL ? null : IDS.businesses.pulse)
-if (!inquiryBusinessId) {
+if (env.DATABASE_URL && !env.INQUIRY_BUSINESS_ID) {
   console.error('INQUIRY_BUSINESS_ID is required when DATABASE_URL is set.')
   process.exit(1)
 }
@@ -44,8 +45,27 @@ if (env.CHAT_PROVIDER === 'broken') {
 const demoProvider = demoProviderFromEnv(env)
 // The live Deskavo assistant on Deskavo's own pages: Gemini (GEMINI_API_KEY, server-side only) or scripted.
 const assistantProvider = assistantProviderFromEnv(env)
+// The website agent (docs/agent.md): local search and no AI calls unless SITE_AGENT_AI=gemini.
+let agentModels
+try {
+  agentModels = agentModelsFromEnv(env)
+} catch (err) {
+  console.error(err.message)
+  process.exit(1)
+}
 
 const db = await openDatabase(env)
+// Real deployments name the business that receives landing-page inquiries and website agent
+// requests. Local dev uses Deskavo's own business (or the sample "Pulse Tech AI Sales").
+const inquiryBusinessId = env.INQUIRY_BUSINESS_ID || (await localOwnBusiness(db))
+if (!inquiryBusinessId) {
+  console.error('No business for inquiries: set INQUIRY_BUSINESS_ID or run npm run db:reset.')
+  process.exit(1)
+}
+// Each new booking's details by email to LEAD_ALERT_EMAIL: Gmail (SMTP_USER + SMTP_PASS, an app
+// password), or in local development without them, .eml files in .data/mail-preview to open.
+const leadMailSender = env.LEAD_ALERT_EMAIL ? leadMailSenderFromEnv(env, { previewDir: fileURLToPath(new URL('../../../.data/mail-preview/', import.meta.url)) }) : null
+const leadMailer = createLeadMailer({ db, sender: leadMailSender, to: env.LEAD_ALERT_EMAIL, dashboardUrl: env.DASHBOARD_URL || 'http://localhost:5173', log: (line) => console.warn(line) })
 const app = buildApp({
   db,
   logger: true,
@@ -69,9 +89,21 @@ const app = buildApp({
   demoDailyBudgetUsd: env.DEMO_DAILY_BUDGET_USD ? Number(env.DEMO_DAILY_BUDGET_USD) : 1,
   assistantProvider,
   assistantRateLimit: { max: Number(env.ASSISTANT_RATE_LIMIT_MAX) || 20, timeWindow: '1 minute' },
+  agentRateLimit: { max: Number(env.AGENT_RATE_LIMIT_MAX) || 30, timeWindow: '1 minute' },
   assistantDailyMax: env.ASSISTANT_DAILY_MAX_REPLIES ? Number(env.ASSISTANT_DAILY_MAX_REPLIES) : 500,
   allowedOrigins: (env.APP_ORIGIN ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+  agentModels,
+  leadMailer,
 })
+app.log.info(`Website agent: ${agentModels.chat ? `Gemini (${agentModels.chat.model})` : 'local search, no AI calls'}`)
+// Local dev: publish the site's own facts as the agent's knowledge the first time. Real
+// deployments (DATABASE_URL) wait for an admin to approve a draft.
+if (!env.DATABASE_URL) {
+  const made = await ensureLocalSiteKnowledge(app.agentKnowledge, inquiryBusinessId)
+  if (made) app.log.info(`Website agent: published local knowledge version ${made.version}`)
+}
+app.log.info(`Lead emails: ${!leadMailer ? 'off (set LEAD_ALERT_EMAIL)' : leadMailSender.name === 'smtp' ? 'sent by SMTP' : 'saved as files in .data/mail-preview (set SMTP_USER and SMTP_PASS to send)'}`)
+if (env.LEAD_ALERT_EMAIL && !leadMailer) app.log.warn('LEAD_ALERT_EMAIL is set but SMTP_USER and SMTP_PASS are not: no lead emails in production.')
 app.log.info(`Demo answers: ${demoProvider.name}`)
 app.log.info(`Deskavo assistant: ${assistantProvider.name}`)
 if (authProvider.name === 'dev') app.log.warn('Using the dev sign-in (password "demo"). Never use this outside local development and tests.')
@@ -79,6 +111,15 @@ if (authProvider.name === 'dev') app.log.warn('Using the dev sign-in (password "
 // Alerts are also sent right after each change; this picks up retries and anything missed.
 const delivery = setInterval(() => app.notifier.deliverPending().catch((err) => app.log.error({ err }, 'notification delivery failed')), 30_000)
 delivery.unref()
+// Lead emails that are due, including retries (leadEmails.js).
+const leadEmailDelivery = setInterval(() => app.leadMailer?.deliverPending().catch((err) => app.log.error({ err }, 'lead email delivery failed')), 30_000)
+leadEmailDelivery.unref()
+// The website agent's demo requests: make leads for any that are due (agent/outbox.js).
+const agentDelivery = setInterval(() => app.agentOutbox.deliverPending().catch((err) => app.log.error({ err }, 'website agent outbox failed')), 30_000)
+agentDelivery.unref()
+// Website agent chats are deleted 30 days after their last message (agent/store.js).
+const agentPurge = setInterval(() => app.siteAgent?.store.purgeExpired().catch((err) => app.log.error({ err }, 'website agent purge failed')), 60 * 60_000)
+agentPurge.unref()
 
 // Expired sessions are refused when used; this just keeps the table small.
 const sweep = setInterval(() => app.sessions.removeExpired().catch((err) => app.log.error({ err }, 'session sweep failed')), 15 * 60_000)
@@ -97,4 +138,14 @@ try {
 } catch (err) {
   app.log.error(err)
   process.exit(1)
+}
+
+/** Local dev: Deskavo's business, else the sample one, else any business of the platform's own account. */
+async function localOwnBusiness(db) {
+  const { rows } = await db.query(
+    `select b.id from businesses b join tenants t on t.id = b.tenant_id where t.internal
+     order by b.id = $1 desc, b.id = $2 desc, b.name limit 1`,
+    [DESKAVO_IDS.business, IDS.businesses.pulse],
+  )
+  return rows[0]?.id ?? null
 }

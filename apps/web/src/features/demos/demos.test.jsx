@@ -51,8 +51,18 @@ describe('DemoChatPanel', () => {
     const log = screen.getByRole('log', { name: 'Messages: Sample Realty' })
     expect(within(log).getByText('<b>not bold</b>', { exact: false })).toBeInTheDocument()
     expect(log.querySelector('b')).toBeNull()
-    expect(log).toHaveTextContent('AI assistant: Hello')
+    expect(log).toHaveTextContent('AI assistant:')
+    expect(log).toHaveTextContent('Hello')
     expect(log).toHaveTextContent('You: <b>not bold</b>')
+  })
+
+  it('shows a visible AI label on every AI reply, and not on the visitor’s messages', () => {
+    render(<DemoChatPanel title="Sample Realty" messages={messages} />)
+    const items = [...screen.getByRole('log', { name: 'Messages: Sample Realty' }).querySelectorAll('li')]
+    for (const li of items) {
+      const isAi = li.textContent.startsWith('AI assistant: ')
+      expect(within(li).queryByText('AI', { exact: true }) !== null, li.textContent).toBe(isAi)
+    }
   })
 
   it('shows typing dots with a text label', () => {

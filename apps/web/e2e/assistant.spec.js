@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 // The Deskavo assistant on Deskavo's own public pages, against the production build and the real
-// API (no model key, so the API picks answers with the scripted provider). Desktop and 360 px.
+// API: Deskavo's website agent with local search and no AI (docs/agent.md). Desktop and 360 px.
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 const launcher = (page) => page.getByRole('button', { name: 'Chat with the Deskavo assistant' })
 
-test('answers from Deskavo’s approved answers, points pricing to /pricing and hands off the rest', async ({ page }) => {
+test('answers from Deskavo’s approved answers, points pricing to /pricing and takes a demo request in the chat', async ({ page }) => {
   test.setTimeout(60_000)
   await page.goto('/subscriptions')
   await launcher(page).click()
@@ -29,7 +29,7 @@ test('answers from Deskavo’s approved answers, points pricing to /pricing and 
 
   await box.fill('Can you fix my roof?')
   await box.press('Enter')
-  await expect(panel.getByRole('link', { name: 'Request a demo' })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Request a demo' })).toBeVisible()
 
   // Every control is a 44 px touch target (links inside a sentence are exempt, as in WCAG 2.5.8); the panel passes axe and the page doesn't scroll sideways.
   const small = await panel.evaluate((el) =>
@@ -44,10 +44,9 @@ test('answers from Deskavo’s approved answers, points pricing to /pricing and 
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
-  // The handoff link opens the demo request form; the assistant closes.
-  await panel.getByRole('link', { name: 'Request a demo' }).click()
-  await expect(page.getByRole('dialog', { name: 'Request a demo' })).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Deskavo' })).toHaveCount(0)
+  // "Request a demo" asks for it in the chat: the agent asks for the visitor's name.
+  await panel.getByRole('button', { name: 'Request a demo' }).click()
+  await expect(panel.getByText('What is your name?', { exact: false })).toBeVisible()
 })
 
 test('shows on the public pages, not on the demo pages or sign-in', async ({ page }) => {

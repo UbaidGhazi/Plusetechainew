@@ -66,8 +66,8 @@ export function createStore({ now = () => new Date() } = {}) {
   function visible(u) {
     if (u.role === 'admin') return db.businesses.map((b) => b.id)
     if (u.role === 'lead_staff') return memberOf(u).filter(internal)
-    if (u.role === 'owner') return db.businesses.filter((b) => b.tenantId === u.tenantId && !internal(b.id)).map((b) => b.id)
-    return memberOf(u).filter((id) => business(id).tenantId === u.tenantId && !internal(id))
+    if (u.role === 'owner') return db.businesses.filter((b) => b.tenantId === u.tenantId).map((b) => b.id)
+    return memberOf(u).filter((id) => business(id).tenantId === u.tenantId)
   }
   const subscriptionOf = (businessId) => db.subscriptions.find((s) => s.businessId === businessId) ?? null
   function screensOf(u, businessId) {
@@ -760,9 +760,9 @@ export function createStore({ now = () => new Date() } = {}) {
     (r.chatSessionsLimit && r.chatSessionsUsed >= r.chatSessionsLimit * USAGE_WARN_RATIO)
 
   function adminOverview() {
-    const customers = db.tenants.filter((t) => !t.internal)
-    const count = (status) => customers.filter((t) => t.status === status).length
-    const ids = db.businesses.filter((b) => !tenantOf(b.id).internal).map((b) => b.id)
+    // Every account, the platform's own included (as the API).
+    const count = (status) => db.tenants.filter((t) => t.status === status).length
+    const ids = db.businesses.map((b) => b.id)
     return {
       accounts: { active: count('active'), onboarding: count('onboarding'), suspended: count('suspended'), cancelled: count('cancelled') },
       activeBusinesses: ids.filter((id) => tenantOf(id).status === 'active').length,

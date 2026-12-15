@@ -1,6 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import mark from '../../assets/deskavo-mark.png'
-import { buttonClasses } from '../../components/ui/buttonStyles.js'
 import { cx } from '../../lib/cx.js'
 import { HERO } from './content.js'
 import { Reveal } from './Reveal.jsx'
@@ -11,34 +10,43 @@ import { SampleNote } from './SampleLabel.jsx'
 
 const clamp = (n) => Math.min(1, Math.max(0, n))
 
-// Scroll story for the hero, written to CSS variables so nothing re-renders while scrolling:
-//   --q  0 → 1 while the hero scrolls up to its foot: the copy lifts and fades, the window grows.
-//   --p  0 → 1 once the hero is pinned (sticky) and the next section slides up over it: the
-//        whole hero fades and rolls back.
-// Every step follows the visitor's own scrolling; nothing plays on its own.
+// Scroll story for the hero, written to CSS variables so nothing re-renders while scrolling. Movement
+// only, never a fade or blur (website review, 15 Dec 2026):
+//   --q  0 → 1 while the hero scrolls up to its foot: the copy lifts, the dashboard rises and grows,
+//   --w  0 → 1 the mascot's walk along the dashboard's top, from the right corner to the left.
+//   --p  0 → 1 once the hero is pinned and the next section slides up over it: the hero eases back.
 function useHeroScroll() {
   const ref = useRef(null)
 
   useEffect(() => {
     let frame = 0
+    let still = 0
     const update = () => {
       frame = 0
       const el = ref.current
       if (!el) return
       const vh = window.innerHeight
-      const pinAt = Math.max(1, el.offsetHeight - vh) // scrollY at which the hero's foot meets the viewport's
+      const pinAt = Math.max(1, el.offsetHeight - vh)
       el.style.top = `${Math.min(0, vh - el.offsetHeight)}px` // pin by the foot, so all of it is seen first
       el.style.setProperty('--q', clamp(window.scrollY / pinAt).toFixed(3))
+      // The mascot's walk gets at least ¾ of a screen of scrolling, so on a short phone hero it
+      // doesn't dash across in one flick.
+      el.style.setProperty('--w', clamp(window.scrollY / Math.max(pinAt, vh * 0.75)).toFixed(3))
       el.style.setProperty('--p', clamp((window.scrollY - pinAt) / (vh * 0.9)).toFixed(3))
     }
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update)
+      // The mascot only takes steps while the page is scrolling.
+      ref.current?.classList.add('hero-scrolling')
+      clearTimeout(still)
+      still = setTimeout(() => ref.current?.classList.remove('hero-scrolling'), 220)
     }
     update()
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onScroll)
     return () => {
       cancelAnimationFrame(frame)
+      clearTimeout(still)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)
     }
@@ -51,47 +59,39 @@ export function Hero() {
   const ref = useHeroScroll()
 
   return (
-    <section ref={ref} aria-labelledby="hero-title" className="hero sticky z-0 overflow-hidden bg-page">
+    <section ref={ref} data-nav-tone="sky" aria-labelledby="hero-title" className="hero hero-sky sticky z-0 -mt-17 overflow-hidden pt-17">
       <div className="hero-stage relative">
-        {/* Soft violet wash behind the lower half, like the light under the window. */}
-        <div aria-hidden="true" className="hero-tint pointer-events-none absolute inset-x-0 bottom-0 h-3/4 bg-linear-to-b from-transparent via-purple/5 to-purple/15" />
-        <PixelPillar />
+        <SkyDecor />
 
-        <div className="hero-copy relative mx-auto flex max-w-5xl flex-col items-center justify-center px-4 pt-12 pb-14 text-center lg:min-h-[calc(100svh-10rem)] lg:pt-8 lg:pb-28">
+        <div className="hero-copy relative mx-auto flex max-w-5xl flex-col items-center justify-center px-4 pt-10 pb-10 text-center lg:pt-12 lg:pb-12">
           <Reveal index={0}>
-            <a href="#how" className="glow-pill a-colors inline-flex min-h-9 items-center gap-1.5 rounded-pill bg-page px-4 text-sm font-medium text-text-strong hover:bg-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue">
+            <a href="#how" className="hero-badge a-colors inline-flex min-h-11 items-center gap-2 rounded-pill py-1.5 pr-4 pl-1.5 text-[13px] font-medium sm:gap-2.5 sm:pr-5 text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue sm:text-[15px]">
+              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-pill bg-page shadow-[0_2px_6px_rgb(20_19_66/0.15)]">
+                <img src={mark} alt="" className="h-4 w-auto" />
+              </span>
               {HERO.eyebrow}
-              <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5 text-text-2">
-                <path d="M6 4l4 4-4 4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
             </a>
           </Reveal>
           <Reveal
             as="h1"
             index={1}
             id="hero-title"
-            className="mt-8 max-w-4xl text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.04em] text-balance sm:text-6xl"
+            className="mt-6 max-w-4xl text-[2.75rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance text-dark-1 sm:mt-7 sm:text-6xl lg:text-[4.5rem]"
           >
             {HERO.headline}
           </Reveal>
-          <Reveal as="p" index={2} className="mt-5 max-w-2xl text-base leading-[1.55] text-pretty text-text-2 sm:mt-6 sm:text-lg md:text-xl">
+          <Reveal as="p" index={2} className="mt-5 max-w-xl text-[17px] leading-[1.55] text-pretty text-text/80 sm:mt-6 sm:text-xl">
             {HERO.offer}
           </Reveal>
-          <Reveal index={3} className="mt-8 flex flex-wrap justify-center gap-3">
-            <a href="#demo" className={buttonClasses()}>{HERO.primary}</a>
-            <a href="/pricing" className={buttonClasses({ variant: 'secondary' })}>{HERO.secondary}</a>
-          </Reveal>
-          <Reveal index={4} className="mt-5">
-            <a
-              href={HERO.sampleCallHref}
-              className="a-colors group inline-flex min-h-11 items-center gap-2.5 rounded-pill px-3 text-sm font-medium text-text-strong hover:text-text-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-            >
-              <span aria-hidden="true" className="grid size-8 place-items-center rounded-pill bg-navy text-white transition-transform duration-200 group-hover:scale-105">
-                <svg viewBox="0 0 16 16" className="ml-0.5 size-3" fill="currentColor">
-                  <path d="M4 2.5v11l9-5.5z" />
-                </svg>
-              </span>
-              {HERO.sampleCall}
+          <Reveal index={3} className="mt-8 flex flex-wrap justify-center gap-3 sm:gap-4">
+            <a href="#demo" className="hero-primary a-colors inline-flex min-h-13 items-center gap-2.5 rounded-pill px-7 text-base font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-navy sm:min-h-14 sm:px-8 sm:text-lg">
+              {HERO.primary}
+              <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" />
+              </svg>
+            </a>
+            <a href="/pricing" className="hero-secondary a-colors inline-flex min-h-13 items-center rounded-pill px-7 text-base font-medium text-dark-1 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-navy sm:min-h-14 sm:px-8 sm:text-lg">
+              {HERO.secondary}
             </a>
           </Reveal>
         </div>
@@ -100,15 +100,22 @@ export function Hero() {
             Below 1024 px: the same dashboard, complete, scaled to fit and playing a live loop. */}
         <div className="relative px-4 pb-16 md:pb-24">
           <div className="hero-window relative mx-auto max-w-[80rem] lg:pb-14">
-            <Reveal index={4} className="relative z-10 mx-auto hidden lg:block lg:w-[64%]">
+            <div className="relative z-10 mx-auto hidden lg:block lg:w-[64%]">
+              {/* The mascot walks along the top edge of the dashboard as the page scrolls. */}
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-10 -top-[84px] z-20 h-24">
+                <Mascot className="mascot-walker absolute top-0 size-24" />
+              </div>
               <AppWindow />
-            </Reveal>
-            <Reveal index={4} className="relative z-10 lg:hidden">
+            </div>
+            <div className="relative z-10 lg:hidden">
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-4 -top-[60px] z-20 h-[68px]">
+                <Mascot className="mascot-walker absolute top-0 size-[68px] [--m:68px]" />
+              </div>
               <MobileWindow />
               <p className="mt-3 text-center">
                 <SampleNote as="span" className="inline-block rounded-pill bg-page/85 px-3 py-1" />
               </p>
-            </Reveal>
+            </div>
             <AgentCards />
           </div>
           <p className="relative z-10 mt-4 hidden text-center lg:block">
@@ -120,12 +127,82 @@ export function Hero() {
   )
 }
 
-/** Purple light across the whole foot of the hero, ruled with 0.5px vertical lines. */
-function PixelPillar() {
+/** One cloud drawn as three white outlines, offset like a stack. */
+function Cloud({ className }) {
+  const d = 'M26 62h70a19 19 0 0 0 3-38 27 27 0 0 0-51-8 18 18 0 0 0-24 13 16 16 0 0 0 2 33z'
   return (
-    <div aria-hidden="true" className="hero-tint pointer-events-none absolute inset-x-0 bottom-0 h-[70%]">
-      <div className="absolute inset-x-[-10%] bottom-[-20%] h-3/4 rounded-[50%] bg-purple/35 blur-3xl" />
-      <div className="pillar-lines absolute inset-0" />
+    <svg aria-hidden="true" viewBox="0 0 124 70" className={cx('hero-cloud absolute', className)} fill="none" stroke="currentColor" strokeWidth="1.2">
+      <path d={d} />
+      <path d={d} transform="translate(9 3) scale(0.9)" opacity="0.8" />
+      <path d={d} transform="translate(17 6) scale(0.8)" opacity="0.6" />
+    </svg>
+  )
+}
+
+/** The sky behind the hero: outlined clouds that drift and dotted lines that curve across it. */
+function SkyDecor() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 text-white">
+      {/* Warm light low on both sides, behind the dashboard, as in the reference. */}
+      <div className="hero-warm absolute inset-x-0 bottom-0 h-[60%]" />
+      <svg className="hero-dots absolute inset-x-0 top-0 h-[700px] w-full" viewBox="0 0 1440 700" preserveAspectRatio="none" fill="none">
+        <path d="M-20 100C260 130 520 140 760 110S1180 40 1460 90" />
+        <path d="M-20 230C220 210 420 270 700 250S1140 170 1460 220" />
+        <path d="M-20 430C300 460 560 450 820 400S1200 350 1460 380" />
+      </svg>
+      {/* Placed as in the reference, but measured from the page centre so they always sit beside
+          the copy (about 1,000 px wide), never behind it. On phones only two small ones, above and
+          below the text. */}
+      <Cloud className="-top-3 left-[calc(50%-260px)] w-[130px] max-sm:hidden" />
+      <Cloud className="top-[110px] left-[calc(50%+520px)] w-[240px] [animation-delay:-9s] max-sm:-top-5 max-sm:right-2 max-sm:left-auto max-sm:w-[80px] max-sm:opacity-70" />
+      <Cloud className="top-[260px] right-[calc(50%+540px)] w-[300px] [animation-delay:-4s] max-sm:hidden" />
+      <Cloud className="top-[560px] left-[calc(50%+600px)] w-[130px] opacity-70 [animation-delay:-14s] max-sm:hidden" />
+    </div>
+  )
+}
+
+/**
+ * Deskavo's little helper on the corner of the dashboard: a soft blue-to-violet cloud with happy
+ * closed eyes, that walks along the window's top edge as the page scrolls. Decorative only.
+ */
+function Mascot({ className }) {
+  // Own gradient id per copy: the desktop copy is display:none on phones, and a gradient inside a
+  // hidden element would leave the phone copy without its colour.
+  const body = `mascot-body-${useId().replace(/:/g, '')}`
+  return (
+    <div aria-hidden="true" className={cx('pointer-events-none', className)}>
+      <svg viewBox="0 0 120 120" className="mascot relative size-full">
+        <defs>
+          <radialGradient id={body} gradientUnits="userSpaceOnUse" cx="48" cy="34" r="88">
+            <stop offset="0%" className="mascot-s1" />
+            <stop offset="35%" className="mascot-s2" />
+            <stop offset="70%" className="mascot-s3" />
+            <stop offset="100%" className="mascot-s4" />
+          </radialGradient>
+        </defs>
+        <g fill={`url(#${body})`}>
+          <circle cx="60" cy="62" r="30" />
+          <circle cx="40" cy="46" r="16" />
+          <circle cx="60" cy="38" r="17" />
+          <circle cx="80" cy="46" r="16" />
+          <circle cx="34" cy="68" r="15" />
+          <circle cx="86" cy="68" r="15" />
+          <circle cx="46" cy="86" r="14" />
+          <circle cx="74" cy="86" r="14" />
+          <ellipse cx="24" cy="76" rx="8" ry="6" />
+          <ellipse cx="96" cy="76" rx="8" ry="6" />
+          <ellipse className="mascot-foot" cx="48" cy="104" rx="8" ry="7" />
+          <ellipse className="mascot-foot mascot-foot-r" cx="72" cy="104" rx="8" ry="7" />
+        </g>
+        <ellipse cx="46" cy="40" rx="10" ry="6" className="mascot-shine" />
+        <g className="mascot-face" strokeWidth="3.4" strokeLinecap="round" fill="none">
+          <path d="M42 63q6-7 12 0" />
+          <path d="M66 63q6-7 12 0" />
+          <path d="M54 74q6 5 12 0" strokeWidth="2.6" />
+        </g>
+        <ellipse cx="40" cy="72" rx="6" ry="3.5" className="mascot-blush" />
+        <ellipse cx="80" cy="72" rx="6" ry="3.5" className="mascot-blush" />
+      </svg>
     </div>
   )
 }

@@ -1,10 +1,14 @@
 import { buildSeed } from './seed-data.js'
+import { buildDeskavoSeed } from './deskavo-seed.js'
 
 const json = (v) => JSON.stringify(v)
 
-/** Inserts the synthetic seed in one transaction. Expects an empty, migrated database. */
-export async function seed(db, { now = new Date() } = {}) {
-  const s = buildSeed({ now })
+/**
+ * Inserts a seed in one transaction. Expects an empty, migrated database.
+ * Default: the synthetic sample businesses (tests). seedDeskavo: Deskavo only (local dashboard).
+ */
+export async function seed(db, { now = new Date(), build = buildSeed } = {}) {
+  const s = build({ now })
   await db.transaction(async (tx) => {
     const insert = async (table, columns, rows) => {
       for (const row of rows) {
@@ -110,3 +114,6 @@ export async function seed(db, { now = new Date() } = {}) {
   })
   return s
 }
+
+/** Deskavo as the one business, no sample data: the local dashboard's starting point. */
+export const seedDeskavo = (db, opts = {}) => seed(db, { ...opts, build: buildDeskavoSeed })

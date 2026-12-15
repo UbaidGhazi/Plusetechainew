@@ -83,6 +83,7 @@ export const routes = [
               { path: '/admin/usage', ...page(() => import('./pages/Usage.jsx')) },
               { path: '/admin/users', ...page(() => import('./pages/admin/Users.jsx')) },
               { path: '/admin/activity', ...page(() => import('./pages/Activity.jsx')) },
+              { path: '/admin/agent', ...page(() => import('./pages/admin/Agent.jsx')) },
             ],
           },
           { element: <RequireRole roles={['lead_staff']} />, children: [leadRoutes('/leads')] },

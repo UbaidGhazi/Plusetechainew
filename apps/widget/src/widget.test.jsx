@@ -51,6 +51,10 @@ describe('chat panel', () => {
     expect(await within(log).findByText('<b>We are open</b> 9 to 5.')).toBeInTheDocument()
     expect(log.querySelector('b')).toBeNull()
     expect(screen.getByLabelText('Your question')).toHaveValue('')
+    // Every AI message (greeting and reply) carries a visible AI label; the visitor's does not.
+    const items = [...log.querySelectorAll('li')]
+    expect(items.map((li) => within(li).queryByText('AI', { exact: true }) !== null)).toEqual([true, false, true])
+    expect(items[2]).toHaveTextContent(/^AI assistant: /)
   })
 
   it('shows typing dots and disables Send while waiting', async () => {

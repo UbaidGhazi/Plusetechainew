@@ -31,7 +31,9 @@ export async function createDb({ url = process.env.DATABASE_URL, dataDir } = {})
   }
 
   const { PGlite } = await import('@electric-sql/pglite')
-  const db = dataDir ? new PGlite(dataDir) : new PGlite()
+  // pgvector, for the website agent's knowledge search (real Postgres and Supabase have it built in).
+  const { vector } = await import('@electric-sql/pglite-pgvector')
+  const db = new PGlite({ ...(dataDir ? { dataDir } : {}), extensions: { vector } })
   await db.waitReady
   return {
     driver: 'pglite',

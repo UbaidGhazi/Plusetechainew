@@ -115,7 +115,7 @@ export function registerAuth(app, { db, secureCookies = false, allowedOrigins = 
  * Businesses the user can see, each with the /app screens its plan opens for this person:
  *   admin           every business (no screens: admins work in /admin)
  *   lead_staff      their memberships in Pulse's own account (screens: leads)
- *   owner           every business in their tenant
+ *   owner           every business in their tenant (Deskavo's own owner too: Deskavo uses its own product)
  *   business_staff  their memberships in their tenant
  */
 export async function businessesFor(db, { user_id, role, tenant_id }) {
@@ -127,8 +127,8 @@ export async function businessesFor(db, { user_id, role, tenant_id }) {
   const queries = {
     admin: [`${sql} order by b.name`, []],
     lead_staff: [`${sql} ${member} where t.internal order by b.name`, [user_id]],
-    owner: [`${sql} where b.tenant_id = $1 and not t.internal order by b.name`, [tenant_id]],
-    business_staff: [`${sql} ${member} where b.tenant_id = $2 and not t.internal order by b.name`, [user_id, tenant_id]],
+    owner: [`${sql} where b.tenant_id = $1 order by b.name`, [tenant_id]],
+    business_staff: [`${sql} ${member} where b.tenant_id = $2 order by b.name`, [user_id, tenant_id]],
   }
   const [text, params] = queries[role] ?? [`${sql} where false`, []]
   const { rows } = await db.query(text, params)

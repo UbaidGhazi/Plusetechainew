@@ -60,40 +60,35 @@
   z-index: -1;
 }
 
-/* Purple pillar across the hero's foot: a violet glow ruled with 0.5px vertical lines that fade
+/* Blue grid across the hero's foot (Deskavo blue, 15 Dec 2026): a soft glow ruled with fine vertical lines that fade
    out towards the top. */
 .pillar-lines {
   /* Tiled, so every line renders; 1px at 35% reads as a 0.5px hairline on standard screens. */
   --line: 1px;
   background:
-    linear-gradient(90deg, rgb(124 77 230 / 0.35) var(--line), transparent var(--line)) 0 0 / 22px 100%,
-    linear-gradient(to top, rgb(155 105 255 / 0.45), rgb(178 139 255 / 0.18) 50%, transparent 90%);
-  -webkit-mask: linear-gradient(to top, #000 25%, transparent 95%);
-  mask: linear-gradient(to top, #000 25%, transparent 95%);
+    linear-gradient(90deg, rgb(55 101 235 / 0.3) var(--line), transparent var(--line)) 0 0 / 12px 100%,
+    linear-gradient(to top, rgb(55 101 235 / 0.22), rgb(55 101 235 / 0.1) 50%, transparent 92%);
+  -webkit-mask: linear-gradient(to top, #000 35%, transparent 98%);
+  mask: linear-gradient(to top, #000 35%, transparent 98%);
 }
 @media (min-resolution: 2dppx) {
   .pillar-lines { --line: 0.5px; }
 }
 
-/* Scroll (driven by Hero.jsx). --q: the copy lifts and fades while the window grows into the
-   space it leaves. --p: the pinned hero fades and rolls back as the next section slides over it. */
+/* Scroll (driven by Hero.jsx): movement only, no fading or blur. --q: the copy lifts while the
+   dashboard rises into the space it leaves and grows a little. --p: the pinned hero eases back as
+   the next section slides over it. */
 .hero { --q: 0; --p: 0; }
 .hero-stage {
-  opacity: calc(1 - var(--p) * 0.85);
-  transform: perspective(1400px) translateY(calc(var(--p) * 48px)) rotateX(calc(var(--p) * 12deg)) scale(calc(1 - var(--p) * 0.1));
+  transform: translateY(calc(var(--p) * 40px)) scale(calc(1 - var(--p) * 0.05));
   transform-origin: 50% 100%;
-  will-change: transform, opacity;
+  will-change: transform;
 }
-.hero-copy {
-  opacity: calc(1 - var(--q) * 1.6);
-  transform: translateY(calc(var(--q) * -80px)) scale(calc(1 - var(--q) * 0.06));
-}
+.hero-copy { transform: translateY(calc(var(--q) * -60px)); }
 .hero-window {
-  transform: translateY(calc(var(--q) * -120px));
+  transform: translateY(calc(var(--q) * -110px)) scale(calc(1 + var(--q) * 0.04));
   transform-origin: 50% 0;
 }
-/* The purple deepens as the visitor scrolls into the window. */
-.hero-tint { opacity: calc(0.55 + var(--q) * 0.45); }
 /* The sections after the hero ride up over it like a sheet. */
 .hero-cover {
   position: relative;
@@ -323,6 +318,31 @@
 .nav-active { background: var(--accent-bg); }
 
 /* Landing navbar: background, blur, border, shadow and height ease together on scroll. */
+.nav-float {
+  transition-property: background-color, border-color, box-shadow;
+  transition-duration: 250ms;
+  transition-timing-function: var(--ease-out-soft);
+}
+/* The floating navbar: sky-blue glass, brighter in the middle, with a white rim. */
+.nav-glass {
+  background: linear-gradient(90deg, rgb(205 240 255 / 0.85), rgb(125 214 255 / 0.85) 50%, rgb(190 232 255 / 0.85));
+  border-color: rgb(255 255 255 / 0.75);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 12px 32px -14px rgb(30 110 200 / 0.45);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+}
+.nav-glass-white {
+  background: rgb(255 255 255 / 0.72);
+  border-color: rgb(255 255 255 / 0.9);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 12px 32px -14px rgb(20 19 66 / 0.25),
+    0 0 0 0.5px rgb(20 19 66 / 0.06);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+}
 .nav-smooth {
   transition-property: background-color, border-color, box-shadow, padding, backdrop-filter;
   transition-duration: 450ms;
@@ -467,7 +487,7 @@
 .assistant-panel { box-shadow: 0 0 0 0.5px rgb(16 17 18 / 0.08), 0 30px 70px -20px rgb(16 17 18 / 0.35); }
 @media (max-width: 639px) { .assistant-panel { box-shadow: none; } }
 
-/* How it works (features/landing/HowItWorks.jsx): agent colours, the step bar and the stage. */
+/* How it works (features/landing/HowItWorks.jsx): agent colours and the step pictures. */
 .how-agent { background: var(--how-tint); color: var(--how-ink); }
 .how-agent-ai_receptionist { --how-tint: #efe9ff; --how-ink: #6b46d9; }
 .how-agent-website_lead_desk { --how-tint: #e8f0ff; --how-ink: #1a56c4; }
@@ -476,27 +496,162 @@
 .how-agent-booking_assist { --how-tint: #fff1e0; --how-ink: #b8620e; }
 .how-agent-reply_studio { --how-tint: #ffe9ef; --how-ink: #c23a62; }
 .how-agent-review_reply_desk { --how-tint: #fff7d6; --how-ink: #9a7300; }
-
-@keyframes how-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.how-fill { transform-origin: left; animation: how-fill var(--how-ms) linear both; animation-play-state: paused; }
-.how-fill[data-run="true"] { animation-play-state: running; }
-.how-fill[data-still="true"] { animation: none; }
-
-.how-scene { animation: fade-up 0.45s var(--ease-standard) both; }
-.how-pop { animation: fade-up 0.45s var(--ease-standard) both; }
+.how-scene, .how-pop { animation: fade-up 0.45s var(--ease-standard) both; }
 .how-d1 { animation-delay: 0.35s; }
 .how-d2 { animation-delay: 0.7s; }
 .how-d3 { animation-delay: 1.05s; }
-.how-link { transition: width 0.6s var(--ease-standard); }
-@keyframes how-ring { 50% { box-shadow: 0 0 0 5px rgb(38 109 240 / 0.15); } }
-.how-node { animation: how-ring 1.6s ease-in-out infinite; }
 @keyframes how-blink { 50% { opacity: 0.25; } }
 .how-live { animation: how-blink 1s ease-in-out infinite; }
 @keyframes how-new { from { background: var(--color-blue-tint); } }
 .how-fresh { animation: fade-up 0.45s var(--ease-standard) both, how-new 2.4s ease-out 0.6s both; }
-/* Step 4: the buttons give way to "Approved by Sam". */
-@keyframes how-out { to { opacity: 0; transform: scale(0.96); visibility: hidden; } }
+@keyframes how-out { to { opacity: 0; visibility: hidden; transform: scale(0.96); } }
 @keyframes how-press { 40% { transform: scale(0.94); } }
 .how-leave { animation: how-out 0.3s ease-in 1.9s forwards; }
 .how-press { animation: how-press 0.35s ease-in-out 1.5s both; }
 .how-arrive { animation: fade-up 0.4s var(--ease-standard) 2.1s both; }
+
+/* Sky hero (features/landing/Hero.jsx): sky blue fading to a pale blue-grey, warm light low on
+   both sides, white glass badge, blue and white buttons, drifting outline clouds, dotted paths. */
+.hero-sky {
+  background: linear-gradient(180deg, #6fb6f4 0, #7fbff5 250px, #a7d1f6 520px, #cfe2f4 760px, #e2e9f0 920px, #eceff4 1100px, #f5f7fa 100%);
+}
+.hero-warm {
+  background:
+    radial-gradient(45% 70% at 0% 85%, rgb(253 222 200 / 0.95), transparent 70%),
+    radial-gradient(45% 70% at 100% 85%, rgb(253 222 200 / 0.95), transparent 70%),
+    linear-gradient(180deg, transparent, rgb(250 236 226 / 0.6));
+}
+.hero-badge {
+  background: rgb(255 255 255 / 0.55);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  box-shadow: inset 0 1px 0 #fff, 0 6px 18px -10px rgb(30 80 160 / 0.4);
+  backdrop-filter: blur(10px);
+}
+.hero-badge:hover { background: rgb(255 255 255 / 0.75); }
+.hero-primary {
+  background: linear-gradient(180deg, #5b8df8, #3765eb);
+  border: 1px solid #2f58d6;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 12px 26px -10px rgb(55 101 235 / 0.7);
+}
+.hero-primary:hover { background: linear-gradient(180deg, #4f80f2, #2c55d4); }
+.hero-secondary {
+  background: #fff;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  box-shadow: 0 10px 24px -12px rgb(30 80 160 / 0.35);
+}
+.hero-secondary:hover { background: #f7f9ff; }
+.hero-cloud { animation: cloud-drift 22s ease-in-out infinite alternate; }
+@keyframes cloud-drift {
+  from { translate: -14px 0; }
+  to { translate: 14px 0; }
+}
+.hero-dots path {
+  stroke: rgb(255 255 255 / 0.75);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 9;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The mascot walks along the top of the dashboard as the page scrolls: from the right corner at
+   the top of the page to the left corner as the page scrolls (--w, set in Hero.jsx), and back
+   when scrolling up. It waddles and steps only while the page is moving (.hero-scrolling). */
+.mascot { filter: drop-shadow(0 12px 18px rgb(55 101 235 / 0.35)); transform-origin: 50% 95%; animation: mascot-waddle 0.7s ease-in-out infinite paused; }
+.mascot-walker {
+  --m: 6rem;
+  left: calc((100% - var(--m)) * (1 - var(--w, 0)));
+  transition: left 380ms cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+.hero-scrolling .mascot, .hero-scrolling .mascot-foot { animation-play-state: running; }
+@keyframes mascot-waddle {
+  0%, 100% { rotate: -4deg; translate: 0 0; }
+  25% { translate: 0 -3px; }
+  50% { rotate: 4deg; translate: 0 0; }
+  75% { translate: 0 -3px; }
+}
+.mascot-foot { transform-box: fill-box; transform-origin: center; animation: mascot-step 0.7s ease-in-out infinite paused; }
+.mascot-foot-r { animation-delay: -0.35s; }
+@keyframes mascot-step {
+  0%, 100% { translate: 0 0; }
+  25% { translate: 0 -4px; }
+  50% { translate: 0 0; }
+}
+.mascot-s1 { stop-color: #c9f1ff; }
+.mascot-s2 { stop-color: #7fd4ff; }
+.mascot-s3 { stop-color: #5b7cf0; }
+.mascot-s4 { stop-color: #b47cff; }
+.mascot-shine { fill: #fff; opacity: 0.55; }
+.mascot-face { stroke: #141342; }
+.mascot-blush { fill: #ff8fb8; opacity: 0.6; }
+
+/* Navbar buttons in the hero style: the white one keeps dark text. */
+.nav-cta.hero-secondary { color: var(--color-dark-1); }
+.nav-cta.hero-primary:hover, .nav-cta.hero-secondary:hover { translate: 0 -1px; }
+/* Smooth the scroll movement: each wheel step eases instead of jumping. */
+.hero-stage, .hero-copy, .hero-window { transition: transform 380ms cubic-bezier(0.22, 0.8, 0.3, 1); }
+
+/* How it works (features/landing/HowItWorks.jsx): white into sky blue into deep navy. The panel
+   pins and the cards slide sideways (--how-x, --how-p set by the component), the current card
+   centred and its neighbours dimmed at the edges. */
+.how-sky {
+  --how-p: 0;
+  --how-x: 0px;
+  background: linear-gradient(180deg, #ffffff 0, #e3f0fd 50px, #a3cdf5 110px, #6aa2ec 170px, #4479e0 240px, #3a68d8 420px,
+    #2f5bcc 30%, #2a4cb4 48%, #223a8c 66%, #18235c 84%, #0e1230 100%);
+}
+.how-tag {
+  background: rgb(255 255 255 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35), 0 6px 18px -8px rgb(10 20 70 / 0.5);
+  backdrop-filter: blur(8px);
+}
+.how-row { transform: translateX(var(--how-x)); transition: transform 420ms cubic-bezier(0.22, 0.8, 0.3, 1); will-change: transform; }
+.how-line { width: calc(var(--how-p) * 100%); transition: width 420ms cubic-bezier(0.22, 0.8, 0.3, 1); }
+.how-node-off { background: rgb(20 30 90 / 0.55); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35); }
+.how-node-on { box-shadow: 0 0 0 5px rgb(255 255 255 / 0.2), 0 6px 18px -4px rgb(10 20 60 / 0.55); }
+.how-pic {
+  background: linear-gradient(180deg, #ddecfd 0%, #eef3fb 55%, #fbeee3 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7), 0 30px 60px -30px rgb(5 10 40 / 0.65);
+}
+.how-card { transition: opacity 420ms ease, scale 420ms ease; opacity: 0.45; scale: 0.92; }
+.how-card-on { opacity: 1; scale: 1; }
+.how-fit { scale: 0.6; }
+.how-fit.how-fit-tall { scale: 0.52; }
+/* Short phone screens: drop the pill and the small sentence so the pinned panel fits. */
+@media (max-width: 639px) and (max-height: 740px) { .how-sub, .how-tag { display: none; } }
+/* Phones: larger pictures, as in the reference. */
+@media (max-width: 639px) { .how-fit { scale: 0.74; } .how-fit.how-fit-tall { scale: 0.62; } }
+
+/* The eight assistants as one app window (features/landing/AgentsSection.jsx). */
+.agents-window {
+  background: #ececef;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.8), 0 0 0 0.5px rgb(20 19 66 / 0.08), 0 40px 80px -40px rgb(20 19 66 / 0.35);
+}
+.agents-tab { background: rgb(255 255 255 / 0.72); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.9); transition: background-color 300ms ease, color 300ms ease, box-shadow 300ms ease; }
+.agents-tab:hover { background: #fff; }
+.agents-tab-on, .agents-tab-on:hover { background: var(--color-navy); color: #fff; box-shadow: 0 10px 24px -12px rgb(20 19 66 / 0.6); }
+.agents-badge { background: #e3f6ec; color: #1f7a4d; }
+.agents-badge-soon { background: #fff1e0; color: #a35a0c; }
+.agents-tab-on .agents-badge { background: rgb(255 255 255 / 0.16); color: #fff; }
+.agents-card {
+  background:
+    radial-gradient(80% 90% at 100% 100%, rgb(253 214 186 / 0.95), transparent 70%),
+    linear-gradient(150deg, #8cc8f7 0%, #b4d9f7 45%, #e6eef7 75%, #fbe3d2 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7), 0 18px 40px -24px rgb(30 80 160 / 0.5);
+}
+.agents-stage {
+  background:
+    radial-gradient(40% 60% at 0% 100%, rgb(253 222 200 / 0.9), transparent 70%),
+    radial-gradient(40% 60% at 100% 100%, rgb(253 222 200 / 0.9), transparent 70%),
+    linear-gradient(180deg, #a7d1f6 0%, #cfe2f4 45%, #eef2f7 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7);
+}
+.agents-panel { opacity: 0; translate: 0 10px; transition: opacity 350ms ease, translate 350ms ease; }
+.agents-panel-on { opacity: 1; translate: 0 0; }
+
+/* Short phones (iPhone SE size): leave out the allowance strip and the decorative rings so the
+   sample picture keeps a readable size. */
+@media (max-width: 639px) and (max-height: 740px) {
+  .agents-extra {
+    display: none;
+  }
+}

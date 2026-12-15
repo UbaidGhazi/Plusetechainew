@@ -19,17 +19,32 @@ const renderPanel = (props = {}) => {
 }
 
 describe('Deskavo assistant answers', () => {
-  it('asks the live assistant API and shows its reply with the button it chose', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ state: 'ok', reply: 'The AI Receptionist is C$79 a month.', action: 'pricing', source: 'model' }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+  const agentResponse = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  const CHAT = '0b6f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4'
+
+  it('asks the website agent, keeps its chat id for the next message, and shows its button and page link', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      agentResponse({ state: 'ok', chatId: CHAT, reply: { kind: 'answer', text: 'AI Receptionist: C$79/month.', action: 'pricing', link: { href: '/solutions/ai-receptionist', title: 'AI Receptionist' }, sources: ['plan:ai_receptionist'], by: 'approved' } }),
     )
-    const reply = await assistantReply('How much is the receptionist?', { sessionId: '7f0b5c7e-1d2a-4c3b-9e8f-0a1b2c3d4e5f' })
-    expect(fetchSpy).toHaveBeenCalledWith('/api/assistant/chat', expect.objectContaining({ method: 'POST', body: JSON.stringify({ sessionId: '7f0b5c7e-1d2a-4c3b-9e8f-0a1b2c3d4e5f', message: 'How much is the receptionist?' }) }))
-    expect(reply).toEqual({ kind: 'answer', text: 'The AI Receptionist is C$79 a month.', action: { label: 'View pricing', href: '/pricing' } })
+    const session = crypto.randomUUID()
+    const reply = await assistantReply('How much is the receptionist?', { sessionId: session })
+    expect(reply).toEqual({ kind: 'answer', text: 'AI Receptionist: C$79/month.', action: { label: 'View pricing', href: '/pricing' }, link: { href: '/solutions/ai-receptionist', title: 'AI Receptionist' } })
+    const first = JSON.parse(fetchSpy.mock.calls[0][1].body)
+    expect(fetchSpy.mock.calls[0][0]).toBe('/api/agent/messages')
+    expect(first).toEqual({ messageId: expect.any(String), text: 'How much is the receptionist?' })
+    await assistantReply('and the setup?', { sessionId: session })
+    expect(JSON.parse(fetchSpy.mock.calls[1][1].body)).toMatchObject({ chatId: CHAT, text: 'and the setup?' })
+  })
+
+  it('"Request a demo" from the agent asks for it in the chat; links to other sites are dropped', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      agentResponse({ state: 'ok', chatId: CHAT, reply: { kind: 'handoff', text: 'A person will answer.', action: 'demo', link: { href: 'https://evil.example', title: 'x' } } }),
+    )
+    expect(await assistantReply('roof?', { sessionId: crypto.randomUUID() })).toEqual({ kind: 'handoff', text: 'A person will answer.', action: { label: 'Request a demo', say: 'I would like to book a demo' } })
   })
 
   it('shows the demo link when the server says the chat reached its limit', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ state: 'limit', reply: null, action: 'demo' }), { status: 200 }))
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ state: 'limit', chatId: '0b6f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4' }), { status: 200 }))
     expect(await assistantReply('one more?', { sessionId: 's' })).toEqual({ kind: 'limit', text: ASSISTANT_COPY.limit, action: { label: 'Request a demo', href: '/subscriptions#demo' } })
   })
 
@@ -82,6 +97,46 @@ describe('Deskavo assistant chat', () => {
     link.addEventListener('click', (e) => e.preventDefault())
     await user.click(link)
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('a "Request a demo" button sends that message in the chat, and a page link is shown', async () => {
+    const user = userEvent.setup()
+    const getReply = vi.fn(async (message) =>
+      message === 'I would like to book a demo'
+        ? { kind: 'contact_question', text: 'Great, what is your name?' }
+        : { kind: 'handoff', text: 'A person will answer.', action: { label: 'Request a demo', say: 'I would like to book a demo' }, link: { href: '/pricing', title: 'Plans and prices' } },
+    )
+    renderPanel({ getReply })
+    await user.type(screen.getByLabelText('Your question'), 'Can you fix my roof?{Enter}')
+    expect(await screen.findByRole('link', { name: 'Read more: Plans and prices' })).toHaveAttribute('href', '/pricing')
+    await user.click(screen.getByRole('button', { name: 'Request a demo' }))
+    expect(getReply).toHaveBeenLastCalledWith('I would like to book a demo', expect.anything())
+    expect(await screen.findByText('Great, what is your name?')).toBeInTheDocument()
+  })
+
+  it('shows the offer to book a demo or an appointment; each button sends its message in the chat', async () => {
+    const user = userEvent.setup()
+    const offer = { text: 'Would you like to book a free demo, or an appointment with our team?', buttons: [{ label: 'Book a demo', say: 'I would like to book a demo' }, { label: 'Book an appointment', say: 'I would like to book an appointment' }] }
+    const getReply = vi.fn(async (message) =>
+      message.startsWith('I would like') ? { kind: 'contact_question', text: 'What is your name?' } : { kind: 'answer', text: 'Deskavo is a front desk.', offer },
+    )
+    renderPanel({ getReply })
+    await user.type(screen.getByLabelText('Your question'), 'What is Deskavo?{Enter}')
+    expect(await screen.findByText(offer.text)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Book an appointment' }))
+    expect(getReply).toHaveBeenLastCalledWith('I would like to book an appointment', expect.anything())
+    expect(await screen.findByText('What is your name?')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Book a demo' })).toBeInTheDocument()
+  })
+
+  it('keeps the agent’s offer only when it is well formed', async () => {
+    const agentResponse = (body) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    const CHAT = '0b6f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4'
+    const buttons = [{ label: 'Book a demo', say: 'I would like to book a demo' }, { label: 'x', say: 42 }, { label: 'third', say: 'c' }]
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => agentResponse({ state: 'ok', chatId: CHAT, reply: { kind: 'answer', text: 'Hi.', action: null, offer: { text: 'Book?', buttons } } }))
+    expect(await assistantReply('hi', { sessionId: crypto.randomUUID() })).toEqual({ kind: 'answer', text: 'Hi.', offer: { text: 'Book?', buttons: [buttons[0]] } })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => agentResponse({ state: 'ok', chatId: CHAT, reply: { kind: 'answer', text: 'Hi.', offer: 'nope' } }))
+    expect(await assistantReply('hi', { sessionId: crypto.randomUUID() })).toEqual({ kind: 'answer', text: 'Hi.' })
   })
 
   it('shows an attached picture in the chat only, and the assistant says it cannot open files', async () => {

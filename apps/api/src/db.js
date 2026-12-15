@@ -1,14 +1,15 @@
 import { mkdir, rename } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import { createDb, migrate, seed } from '@pulse/db'
+import { createDb, migrate, seed, seedDeskavo } from '@pulse/db'
 
 const LOCAL_DIR = fileURLToPath(new URL('../../../.data/pglite', import.meta.url))
 
 /**
  * DATABASE_URL     -> real Postgres (staging, live). Migrations run on start; no seeding.
- * DB_MEMORY=true   -> fresh in-memory PGlite, migrated and seeded (tests, e2e).
- * otherwise        -> local PGlite in .data/pglite, migrated, seeded once if empty (dev).
+ * DB_MEMORY=true   -> fresh in-memory PGlite, migrated and seeded with the sample businesses (tests, e2e).
+ * otherwise        -> local PGlite in .data/pglite, migrated, seeded once if empty with Deskavo
+ *                     as the one business (dev; DEV_SEED=sample for the sample businesses).
  */
 export async function openDatabase(env = process.env) {
   if (env.DATABASE_URL) {
@@ -21,7 +22,7 @@ export async function openDatabase(env = process.env) {
   const db = memory ? await createDb({ url: '' }) : await openLocal()
   await migrate(db)
   const { rows } = await db.query('select count(*)::int as n from tenants')
-  if (rows[0].n === 0) await seed(db)
+  if (rows[0].n === 0) await (memory || env.DEV_SEED === 'sample' ? seed(db) : seedDeskavo(db))
   return db
 }
 

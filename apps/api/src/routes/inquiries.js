@@ -10,7 +10,7 @@ const DUPLICATE_WINDOW_HOURS = 24
  * - the same contact and request within 24 hours also returns the first lead with 200
  * - a filled spam trap returns 201 with a dummy reference and stores nothing
  */
-export default async function inquiryRoutes(app, { businessId: defaultBusinessId, rateLimit, notifier }) {
+export default async function inquiryRoutes(app, { businessId: defaultBusinessId, rateLimit, notifier, leadMailer = null }) {
   app.post(
     '/api/inquiries',
     {
@@ -82,10 +82,15 @@ export default async function inquiryRoutes(app, { businessId: defaultBusinessId
         )
         // Alert the business's staff (acceptance test 1), in the same transaction as the lead.
         await enqueueNotifications(tx, { userIds: await staffOf(tx, businessId), kind: 'lead.new', leadId: lead.id, businessId })
+        // The lead's details by email (LEAD_ALERT_EMAIL), for Deskavo's own inquiries only.
+        if (leadMailer && businessId === defaultBusinessId) await leadMailer.enqueue(tx, { leadId: lead.id, businessId, kind: 'inquiry' })
         return { status: 201, lead }
       })
 
-      if (result.status === 201) notifier?.kick()
+      if (result.status === 201) {
+        notifier?.kick()
+        leadMailer?.kick()
+      }
       return reply.code(result.status).send({ leadId: result.lead.id, reference: result.lead.ref })
     },
   )

@@ -204,7 +204,7 @@ describe('dashboard shell', () => {
     renderApp('/login')
     await signIn(user, 'admin@pulse.test', { code: '123456' })
     await h1('Overview')
-    expect(navLinks()).toEqual(['Overview', 'Businesses', 'Approvals', 'Plans', 'Usage', 'Users', 'Leads', 'Activity'])
+    expect(navLinks()).toEqual(['Overview', 'Businesses', 'Approvals', 'Plans', 'Usage', 'Users', 'Leads', 'Activity', 'Website agent'])
   })
 
   it('signs out from the account menu, sending the CSRF token', async () => {

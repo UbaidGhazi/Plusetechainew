@@ -53,7 +53,7 @@ describe('/admin overview', () => {
     renderApp('/admin')
     await h1('Overview')
     const summary = await screen.findByRole('list', { name: 'Summary' })
-    expect(within(summary).getByRole('link', { name: /^Active businesses\s*3/ })).toHaveAttribute('href', '/admin/tenants')
+    expect(within(summary).getByRole('link', { name: /^Active businesses\s*4/ })).toHaveAttribute('href', '/admin/tenants')
     expect(within(summary).getByRole('link', { name: /^Pending approvals\s*1/ })).toHaveAttribute('href', '/admin/approvals')
     expect(within(summary).getByRole('link', { name: /^Usage at 80% or more\s*2/ })).toHaveAttribute('href', '/admin/usage')
     expect(screen.getByRole('meter', { name: 'Voice minutes, Harbour Business A' })).toBeInTheDocument()

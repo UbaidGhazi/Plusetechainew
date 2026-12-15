@@ -1,25 +1,41 @@
 import { useEffect, useRef, useState } from 'react'
+import { clamp01 } from './useScrollVars.js'
 import { planByCode } from '@pulse/shared'
 import { cx } from '../../lib/cx.js'
 import { HOW } from './content.js'
 import { Reveal } from './Reveal.jsx'
 
-// "How it works": one sample request moving through the agents. The step list on the left (a row
-// of numbered steps on phones) advances by itself while the section is on screen; each step's bar
-// fills, then the next starts. Visitors can pick a step or pause. With reduced motion nothing
-// advances by itself. The stage on the right is an illustration of the step (sample data), so it is
-// hidden from screen readers: the step titles and texts carry the meaning.
+// "How it works" (website review, 16 Dec 2026): one sample request moving through the agents, as
+// five cards in a row. The section pins (heading, line and cards on one screen) and scrolling down
+// slides the cards sideways: the current step's card sits in the centre, its neighbours peek at the
+// edges, and the line on top fills as you go. Phones work the same way, with larger pictures and
+// each card's number (website review, 16 Dec 2026). Nothing moves by itself. The
+// background runs from white through sky blue into deep navy. Each card's picture is an
+// illustration with sample data, hidden from screen readers: the titles and texts carry the meaning.
 
-const STEP_MS = 5200
-
-const prefersReduced = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+const SLIDE = 1.5 // px scrolled down per px the cards move sideways
 
 const ICONS = {
   ai_receptionist: <path d="M6.5 4h3l1.5 4-2 1.2a10 10 0 0 0 5.8 5.8L16 13l4 1.5v3A2.5 2.5 0 0 1 17.5 20 14 14 0 0 1 4 6.5 2.5 2.5 0 0 1 6.5 4z" />,
   website_lead_desk: <path d="M4 5h16v11H9l-5 4V5z" />,
-  whatsapp_lead_desk_care: <><path d="M4 20l1.3-3.8A8 8 0 1 1 8 19z" /><path d="M9 10.5c.5 2 2 3.5 4.5 4.5" /></>,
-  phone_web_lead_desk: <><path d="M4 13l2.5-7h11L20 13v5H4z" /><path d="M4 13h5l1 2h4l1-2h5" /></>,
-  booking_assist: <><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></>,
+  whatsapp_lead_desk_care: (
+    <>
+      <path d="M4 20l1.3-3.8A8 8 0 1 1 8 19z" />
+      <path d="M9 10.5c.5 2 2 3.5 4.5 4.5" />
+    </>
+  ),
+  phone_web_lead_desk: (
+    <>
+      <path d="M4 13l2.5-7h11L20 13v5H4z" />
+      <path d="M4 13h5l1 2h4l1-2h5" />
+    </>
+  ),
+  booking_assist: (
+    <>
+      <rect x="4" y="5" width="16" height="15" rx="2" />
+      <path d="M4 10h16M9 3v4M15 3v4" />
+    </>
+  ),
   reply_studio: <path d="M5 19l1-4L15.5 5.5a2 2 0 0 1 3 3L9 18z" />,
   review_reply_desk: <path d="M12 4l2.4 5 5.3.6-4 3.6 1.1 5.3L12 15.8 7.2 18.5l1.1-5.3-4-3.6 5.3-.6z" />,
 }
@@ -43,9 +59,25 @@ const card = 'rounded-[18px] border-[0.5px] border-line-2 bg-page shadow-[0_18px
 /** Step 1: the same evening, three channels. */
 function SceneIn() {
   const rows = [
-    { code: 'ai_receptionist', channel: 'Phone', who: 'Dana Lee', text: 'Hi, can I book a cleaning next week?', live: true },
-    { code: 'website_lead_desk', channel: 'Website chat', who: 'Visitor', text: 'Do you see new patients?' },
-    { code: 'whatsapp_lead_desk_care', channel: 'WhatsApp', who: 'Noah Patel', text: 'Are you open on Saturday?' },
+    {
+      code: 'ai_receptionist',
+      channel: 'Phone',
+      who: 'Dana Lee',
+      text: 'Hi, can I book a cleaning next week?',
+      live: true,
+    },
+    {
+      code: 'website_lead_desk',
+      channel: 'Website chat',
+      who: 'Visitor',
+      text: 'Do you see new patients?',
+    },
+    {
+      code: 'whatsapp_lead_desk_care',
+      channel: 'WhatsApp',
+      who: 'Noah Patel',
+      text: 'Are you open on Saturday?',
+    },
   ]
   return (
     <div className="space-y-3">
@@ -99,9 +131,28 @@ function SceneAnswer() {
 /** Step 3: one inbox, the new lead on top with an owner and a due time. */
 function SceneRoute() {
   const rows = [
-    { name: 'Dana Lee', channel: 'Phone', request: 'Cleaning next week', owner: 'Front desk', due: 'Tomorrow 9:00', fresh: true },
-    { name: 'Omar Haddad', channel: 'Phone', request: 'Callback after 5 pm', owner: 'Sam', due: 'Today 5:30 pm' },
-    { name: 'Priya Nair', channel: 'WhatsApp', request: 'Quote for two rooms', owner: 'Front desk', due: 'Today 6:00 pm' },
+    {
+      name: 'Dana Lee',
+      channel: 'Phone',
+      request: 'Cleaning next week',
+      owner: 'Front desk',
+      due: 'Tomorrow 9:00',
+      fresh: true,
+    },
+    {
+      name: 'Omar Haddad',
+      channel: 'Phone',
+      request: 'Callback after 5 pm',
+      owner: 'Sam',
+      due: 'Today 5:30 pm',
+    },
+    {
+      name: 'Priya Nair',
+      channel: 'WhatsApp',
+      request: 'Quote for two rooms',
+      owner: 'Front desk',
+      due: 'Today 6:00 pm',
+    },
   ]
   return (
     <div className={cx(card, 'how-pop overflow-hidden')}>
@@ -114,7 +165,12 @@ function SceneRoute() {
       <ul>
         {rows.map((r, i) => (
           <li key={r.name} className={cx('how-pop flex items-center gap-3 border-b border-line-1 px-4 py-3 last:border-0', `how-d${i}`, r.fresh && 'how-fresh')}>
-            <span className="grid size-8 shrink-0 place-items-center rounded-pill bg-soft-2 text-xs font-semibold text-text-strong">{r.name.split(' ').map((w) => w[0]).join('')}</span>
+            <span className="grid size-8 shrink-0 place-items-center rounded-pill bg-soft-2 text-xs font-semibold text-text-strong">
+              {r.name
+                .split(' ')
+                .map((w) => w[0])
+                .join('')}
+            </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-text-strong">
                 {r.name} <span className="font-normal text-text-2">· {r.channel}</span>
@@ -200,163 +256,168 @@ function SceneSchedule() {
   )
 }
 
-const SCENES = { in: SceneIn, answer: SceneAnswer, route: SceneRoute, approve: SceneApprove, schedule: SceneSchedule }
+const SCENES = {
+  in: SceneIn,
+  answer: SceneAnswer,
+  route: SceneRoute,
+  approve: SceneApprove,
+  schedule: SceneSchedule,
+}
 
 export function HowItWorks() {
-  const ref = useRef(null)
   const steps = HOW.steps
-  const [reduced] = useState(prefersReduced)
+  const last = steps.length - 1
+  const pin = useRef(null)
+  const viewport = useRef(null)
+  const row = useRef(null)
   const [active, setActive] = useState(0)
-  const [playing, setPlaying] = useState(!reduced)
-  const [visible, setVisible] = useState(false)
+  // Each time a card becomes the current one, its picture plays again.
+  const [plays, setPlays] = useState(() => steps.map(() => 0))
 
-  // Advance only while the section is on screen.
+  // Where each card's centre sits in the row, and how far the page scrolls while pinned.
+  const measure = () => {
+    const cards = row.current ? [...row.current.children] : []
+    const centers = cards.map((c) => c.offsetLeft + c.offsetWidth / 2)
+    const travel = centers.length ? (centers[centers.length - 1] - centers[0]) * SLIDE : 0
+    return { centers, travel }
+  }
+
   useEffect(() => {
-    if (!('IntersectionObserver' in window)) return
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.25 })
-    io.observe(ref.current)
-    return () => io.disconnect()
-  }, [])
+    let frame = 0
+    let shown = -1
+    const update = () => {
+      frame = 0
+      const el = pin.current
+      if (!el || !viewport.current) return
+      const vh = window.innerHeight
+      const { centers, travel } = measure()
+      el.style.height = `${Math.round(vh + travel)}px`
+      const p = travel ? clamp01(-el.getBoundingClientRect().top / travel) : 0
+      // Slide so the current card (between two steps: the point between them) sits in the centre.
+      const f = p * last
+      const i = Math.min(Math.floor(f), last)
+      const c = centers.length ? centers[i] + ((centers[Math.min(i + 1, last)] ?? centers[i]) - centers[i]) * (f - i) : 0
+      el.style.setProperty('--how-p', p.toFixed(4))
+      el.style.setProperty('--how-x', `${(viewport.current.clientWidth / 2 - c).toFixed(1)}px`)
+      const step = Math.round(f)
+      if (step !== shown) {
+        shown = step
+        setActive(step)
+        setPlays((v) => v.map((n, k) => (k === step ? n + 1 : n)))
+      }
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [last])
 
-  const running = playing && visible && !reduced
-  const next = () => setActive((a) => (a + 1) % steps.length)
-  const step = steps[active]
-  const Scene = SCENES[step.key]
+  // A number on the line scrolls the page to that step's card.
+  const goTo = (i) => {
+    setActive(i)
+    const el = pin.current
+    const { travel } = measure()
+    if (!el || !travel || typeof window.scrollTo !== 'function') return
+    try {
+      window.scrollTo({
+        top: el.getBoundingClientRect().top + window.scrollY + (i / last) * travel,
+        behavior: 'smooth',
+      })
+    } catch {
+      /* not available (tests) */
+    }
+  }
 
   return (
-    <section ref={ref} id="how" aria-labelledby="how-title" className="relative scroll-mt-16 bg-page">
-      <div className="mx-auto max-w-7xl border-x-[0.5px] border-line-2 px-6 py-20 md:px-16 md:py-28">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <Reveal as="p">
-              <span className="inline-block rounded-control bg-blue-tint px-2.5 py-1 text-sm font-medium text-blue-ink">{HOW.tag}</span>
-            </Reveal>
-            <Reveal as="h2" index={1} id="how-title" className="mt-6 max-w-2xl text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.03em] text-balance sm:text-4xl md:mt-8 md:text-[2.75rem] md:leading-[1.1] lg:text-5xl">
-              {HOW.headline} <span className="text-text-2">{HOW.sub}</span>
-            </Reveal>
-          </div>
-          {!reduced && (
-            <button
-              type="button"
-              onClick={() => setPlaying((p) => !p)}
-              className="a-colors inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-pill border-[0.5px] border-line-4 px-4 text-sm font-medium text-text-strong hover:bg-soft-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue lg:self-auto"
-            >
-              <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true">
-                {playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5l11 7-11 7z" />}
-              </svg>
-              {playing ? HOW.pause : HOW.play}
-            </button>
-          )}
-        </div>
+    <section id="how" data-nav-tone="sky" aria-labelledby="how-title" className="how-sky relative scroll-mt-16 rounded-[28px_28px_40px_40px] text-white">
+      {/* White fading into sky blue before the panel pins. */}
+      <div aria-hidden="true" className="h-40 sm:h-56" />
 
-        <div className="mt-10 grid gap-6 md:mt-14 lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)] lg:gap-12">
-          <div>
-            <ol className="grid grid-cols-5 gap-2 lg:grid-cols-1 lg:gap-0">
+      <div ref={pin} className="relative">
+        <div className="sticky top-0 flex h-dvh flex-col justify-center overflow-hidden pt-20 pb-6">
+          <div className="mx-auto max-w-3xl px-6 text-center">
+            <p className="how-tag inline-flex items-center gap-2 rounded-pill px-4 py-1.5 text-sm font-semibold">
+              <span aria-hidden="true" className="size-1.5 rounded-pill bg-white" />
+              {HOW.tag}
+            </p>
+            <h2 id="how-title" className="mt-4 text-[1.75rem] leading-[1.1] font-semibold tracking-[-0.035em] text-balance text-white sm:text-4xl lg:text-[2.75rem]">
+              {HOW.headline}
+            </h2>
+            <p className="how-sub mx-auto mt-3 max-w-xl text-[0.9375rem] leading-snug text-balance text-white/75 sm:text-[1.0625rem]">{HOW.sub}</p>
+          </div>
+
+          {/* The line: it fills as you scroll; each number jumps to its card. */}
+          <div className="mx-auto mt-5 w-full max-w-xl px-8 sm:mt-8">
+            <div className="relative flex items-center justify-between">
+              <span aria-hidden="true" className="absolute inset-x-3 top-1/2 h-0.5 -translate-y-1/2 overflow-hidden rounded-pill bg-white/20">
+                <span className="how-line block h-full rounded-pill bg-white" />
+              </span>
+              {steps.map((s, i) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => goTo(i)}
+                  aria-current={i === active ? 'step' : undefined}
+                  aria-label={`Step ${i + 1}: ${s.title}`}
+                  className={cx(
+                    'relative grid size-8 place-items-center rounded-pill text-[13px] font-semibold transition-[background-color,color,box-shadow] duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white',
+                    i <= active ? 'bg-white text-blue-ink' : 'how-node-off text-white/85',
+                    i === active && 'how-node-on',
+                  )}
+                >
+                  {i < active ? <Check /> : i + 1}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div ref={viewport} className="mt-6 w-full sm:mt-8">
+            <ol ref={row} className="how-row relative flex w-max gap-4 sm:gap-8">
               {steps.map((s, i) => {
-                const on = i === active
-                const done = i < active
+                const Scene = SCENES[s.key]
                 return (
-                  <li key={s.key} className={cx('relative lg:border-b lg:border-line-1 lg:py-4', on && 'lg:pb-5')}>
-                    <h3>
-                      <button
-                        type="button"
-                        onClick={() => setActive(i)}
-                        aria-current={on ? 'step' : undefined}
-                        className="a-colors group flex min-h-11 w-full items-center justify-center gap-3 rounded-control text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue lg:justify-start"
-                      >
-                        <span
-                          className={cx(
-                            'grid size-9 shrink-0 place-items-center rounded-pill border-[0.5px] font-mono text-sm font-semibold transition-colors motion-reduce:transition-none',
-                            on ? 'border-blue bg-blue text-white' : done ? 'border-blue-tint bg-blue-tint text-blue-ink' : 'border-line-4 bg-page text-text-2 group-hover:text-text-strong',
-                          )}
-                        >
-                          {done ? <Check /> : i + 1}
-                        </span>
-                        <span className={cx('max-lg:sr-only text-[1.0625rem] font-semibold tracking-[-0.01em] transition-colors motion-reduce:transition-none', on ? 'text-text-strong' : 'text-text-2 group-hover:text-text-strong')}>
-                          {s.title}
-                        </span>
-                      </button>
-                    </h3>
-                    <div className={cx('lg:pl-12', on ? 'max-lg:sr-only' : 'sr-only')}>
-                      <p className="mt-1 text-[0.9375rem] leading-relaxed text-text-2">{s.text}</p>
-                      <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Agents in this step">
-                        {s.agents.map((code) => (
-                          <li key={code} className="inline-flex items-center gap-1.5 rounded-pill border-[0.5px] border-line-2 bg-page py-1 pr-2.5 pl-1 text-xs font-medium text-text-strong">
-                            <span className={cx('how-agent grid size-5 place-items-center rounded-pill', `how-agent-${code}`)}>
-                              <AgentIcon code={code} className="size-3" />
-                            </span>
-                            {planByCode(code)?.name}
-                          </li>
-                        ))}
-                      </ul>
+                  <li key={s.key} className={cx('how-card w-[82vw] max-w-[22rem] shrink-0 sm:w-[22rem]', i === active && 'how-card-on')}>
+                    <div aria-hidden="true" className="how-pic relative flex h-[min(18rem,36dvh)] items-center justify-center overflow-hidden rounded-[28px] sm:h-[13.5rem] sm:rounded-[24px]">
+                      <span className="absolute bottom-2.5 left-3 z-10 rounded-pill bg-page/85 px-2 py-0.5 text-[0.625rem] text-text-2">Sample</span>
+                      <div key={plays[i]} className={cx('how-fit w-[24rem] shrink-0', s.key === 'schedule' && 'how-fit-tall')}>
+                        <Scene />
+                      </div>
                     </div>
-                    {/* Progress: done steps full, the active one fills while playing. */}
-                    <span aria-hidden="true" className="mt-2 block h-0.5 overflow-hidden rounded-pill bg-line-2 lg:absolute lg:inset-x-0 lg:-bottom-px lg:mt-0 lg:rounded-none lg:bg-transparent">
-                      {done && <span className="block h-full w-full bg-blue/40 lg:hidden" />}
-                      {on && (
-                        <span
-                          key={active}
-                          className="how-fill block h-full w-full bg-blue"
-                          data-run={running ? 'true' : 'false'}
-                          data-still={reduced ? 'true' : 'false'}
-                          style={{ '--how-ms': `${STEP_MS}ms` }}
-                          onAnimationEnd={next}
-                        />
-                      )}
-                    </span>
+                    <div className="mt-5 flex gap-4 px-1 sm:mt-4 sm:block">
+                      {/* On phones each card also carries its number. */}
+                      <span aria-hidden="true" className="pt-1 font-mono text-sm text-white/55 sm:hidden">
+                        {String(i + 1).padStart(2, '0')}
+                      </span>
+                      <div>
+                        <h3 className="text-xl font-semibold tracking-[-0.01em] text-white sm:text-[1.0625rem]">{s.title}</h3>
+                        <p className="mt-1.5 text-base leading-snug text-white/75 sm:mt-1 sm:text-[0.9375rem]">{s.short}</p>
+                        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Agents in this step">
+                          {s.agents.map((code) => (
+                            <li key={code} className="inline-flex items-center gap-1.5 rounded-pill border border-white/15 bg-white/10 py-0.5 pr-2.5 pl-0.5 text-xs font-medium">
+                              <span className={cx('how-agent grid size-5 place-items-center rounded-pill', `how-agent-${code}`)}>
+                                <AgentIcon code={code} className="size-3" />
+                              </span>
+                              {planByCode(code)?.name}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
                   </li>
                 )
               })}
             </ol>
-
-            {/* Phones and tablets: the active step's words under the numbers. */}
-            <div aria-hidden="true" className="mt-5 lg:hidden">
-              <p className="text-sm font-medium text-blue-ink">
-                Step {active + 1} of {steps.length}
-              </p>
-              <p className="mt-1 text-xl font-semibold tracking-[-0.01em] text-text-strong">{step.title}</p>
-              <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-text-2">{step.text}</p>
-              <p className="mt-3 flex flex-wrap gap-1.5">
-                {step.agents.map((code) => (
-                  <span key={code} className="inline-flex items-center gap-1.5 rounded-pill border-[0.5px] border-line-2 bg-page py-1 pr-2.5 pl-1 text-xs font-medium text-text-strong">
-                    <span className={cx('how-agent grid size-5 place-items-center rounded-pill', `how-agent-${code}`)}>
-                      <AgentIcon code={code} className="size-3" />
-                    </span>
-                    {planByCode(code)?.name}
-                  </span>
-                ))}
-              </p>
-            </div>
-          </div>
-
-          {/* The stage: an illustration of the active step, with sample data. */}
-          <div aria-hidden="true" className="how-stage relative overflow-hidden rounded-[24px] border-[0.5px] border-line-2 bg-soft">
-            <span className="absolute top-3 right-3 z-10 rounded-pill bg-page px-2 py-0.5 text-[0.6875rem] text-text-2 lg:hidden">Sample</span>
-            <div className="hidden items-center gap-3 border-b-[0.5px] border-line-2 bg-page/70 px-4 py-3 sm:px-5 lg:flex">
-              <div className="flex flex-1 items-center">
-                {steps.map((s, i) => (
-                  <span key={s.key} className="flex flex-1 items-center last:flex-none">
-                    <span className={cx('grid size-6 shrink-0 place-items-center rounded-pill text-[0.625rem] font-semibold', i < active ? 'bg-blue text-white' : i === active ? 'how-node bg-page text-blue-ink ring-2 ring-blue' : 'bg-line-2 text-text-2')}>
-                      {i < active ? <Check className="size-3" /> : i + 1}
-                    </span>
-                    {i < steps.length - 1 && (
-                      <span className="mx-1 h-0.5 flex-1 overflow-hidden rounded-pill bg-line-2">
-                        <span className={cx('how-link block h-full bg-blue', i < active ? 'w-full' : 'w-0')} />
-                      </span>
-                    )}
-                  </span>
-                ))}
-              </div>
-              <span className="shrink-0 rounded-pill bg-soft-2 px-2 py-0.5 text-[0.6875rem] text-text-2">Sample</span>
-            </div>
-            <div className="promise-dots flex min-h-[25rem] items-center justify-center px-4 py-8 sm:min-h-[27rem] sm:px-10">
-              <div key={active} className="how-scene w-full max-w-sm xl:max-w-md">
-                <Scene />
-              </div>
-            </div>
           </div>
         </div>
       </div>
+      <div aria-hidden="true" className="h-16 sm:h-24" />
     </section>
   )
 }

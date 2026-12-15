@@ -96,6 +96,12 @@ export function DemoChatPanel({
                   <li key={m.id} className={cx('a-reveal flex', right.includes(m.from) ? 'justify-end' : 'justify-start')}>
                     <p className={cx('max-w-[85%] rounded-card px-3 py-2 text-sm whitespace-pre-wrap break-words', bubble[m.from] ?? bubble.assistant)}>
                       <span className="sr-only">{names[m.from] ?? m.from}: </span>
+                      {/* Every AI reply carries a visible AI label (website review). */}
+                      {m.from === 'assistant' && (
+                        <span aria-hidden="true" className="mb-0.5 block text-[11px] font-semibold tracking-wide text-text-2 uppercase">
+                          AI
+                        </span>
+                      )}
                       {m.note && <span aria-hidden="true" className="mb-0.5 block text-[11px] font-medium opacity-75">{m.note}</span>}
                       {m.text}
                     </p>

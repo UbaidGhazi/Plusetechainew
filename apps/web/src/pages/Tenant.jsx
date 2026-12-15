@@ -7,8 +7,10 @@ import { TenantTabs } from '../features/admin/TenantTabs.jsx'
 import { PageHeader } from '../layouts/PageHeader.jsx'
 import { AccountPanel, ChannelsPanel, ProfilePanel, RoutingPanel, UsagePanel } from '../features/admin/TenantPanels.jsx'
 import { AccessPanel } from '../features/admin/AccessPanel.jsx'
+import { AgentSummaryPanel } from '../features/admin/AgentSummaryPanel.jsx'
 
 // /admin/tenants/:id (spec 12): Profile, Routing, Channels, Dashboard access, Usage and Account tabs.
+// Deskavo's own account also has a Website agent tab (its agent's chats, requests and usage).
 // The chosen tab is in the URL (?tab=channels) so a link can open it directly.
 
 const TABS = [
@@ -24,7 +26,8 @@ export default function Tenant() {
   const { id } = useParams()
   const [params, setParams] = useSearchParams()
   const tenant = useTenant(id)
-  const tab = TABS.find((t) => t.key === params.get('tab')) ?? TABS[0]
+  const tabs = tenant.data?.internal ? [...TABS.slice(0, 5), { key: 'agent', label: 'Website agent', Panel: AgentSummaryPanel }, TABS[5]] : TABS
+  const tab = tabs.find((t) => t.key === params.get('tab')) ?? tabs[0]
 
   const back = (
     <Link to="/admin/tenants" className="text-sm font-medium text-blue-ink underline-offset-4 hover:underline">
@@ -67,7 +70,7 @@ export default function Tenant() {
         </div>
       </PageHeader>
       <TenantTabs
-        tabs={TABS}
+        tabs={tabs}
         value={tab.key}
         idPrefix="tenant"
         onChange={(key) => setParams(key === 'profile' ? {} : { tab: key }, { replace: true })}

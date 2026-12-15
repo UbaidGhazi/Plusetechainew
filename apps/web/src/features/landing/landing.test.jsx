@@ -55,10 +55,10 @@ describe('landing content', () => {
     expect(within(screen.getByRole('navigation', { name: 'Footer' })).getByRole('link', { name: 'Pricing' })).toHaveAttribute('href', '/pricing')
   })
 
-  it('leads with the new headline and links the sample call to the receptionist demo', () => {
+  it('leads with the short headline; the sample call is no longer in the hero (15 Dec 2026)', () => {
     renderPage()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Stop losing customers to missed calls and slow replies.')
-    expect(screen.getByRole('link', { name: 'Hear our AI Receptionist (sample call)' })).toHaveAttribute('href', '/solutions/ai-receptionist/demo')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Never miss a customer again.')
+    expect(screen.queryByRole('link', { name: 'Hear our AI Receptionist (sample call)' })).toBeNull()
     expect(screen.queryByText(/Experience AI Voice Technology/i)).toBeNull()
   })
 
@@ -210,23 +210,23 @@ describe('landing content', () => {
     expect(within(footer).getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/subscriptions#faq')
   })
 
-  it('walks one request through the agents in five steps, and staff confirm the booking', async () => {
+  it('walks one request through the agents in five cards, and staff confirm the booking', async () => {
     const user = userEvent.setup()
     renderPage()
     const how = screen.getByRole('region', { name: /Agents that work as one team\./ })
     expect(how).toHaveAttribute('id', 'how')
     const steps = within(how).getAllByRole('heading', { level: 3 })
-    expect(steps.map((s) => s.textContent)).toEqual(['1A request comes in', '2AI answers and records it', '3Routed to your team', '4Your staff confirm', '5Scheduled and followed up'])
-    // Every step's words are there for screen readers, with the agents it uses.
-    expect(within(how).getByText(/Your staff check availability and confirm the appointment\./)).toBeInTheDocument()
+    expect(steps.map((s) => s.textContent)).toEqual(['A request comes in', 'AI answers and records it', 'Routed to your team', 'Your staff confirm', 'Scheduled and followed up'])
+    // Every step's words are there, with the agents it uses.
+    expect(within(how).getByText('Your staff check availability and confirm the visit.')).toBeInTheDocument()
     expect(within(how).getAllByRole('list', { name: 'Agents in this step' })[0]).toHaveTextContent('AI Receptionist')
-    // Picking a step makes it current; the walkthrough can be paused.
-    const approve = within(how).getByRole('button', { name: /Your staff confirm/ })
+    // The numbers on the line pick a step; scrolling moves the cards, nothing plays by itself.
+    expect(within(how).getByRole('button', { name: 'Step 1: A request comes in' })).toHaveAttribute('aria-current', 'step')
+    const approve = within(how).getByRole('button', { name: 'Step 4: Your staff confirm' })
     await user.click(approve)
     expect(approve).toHaveAttribute('aria-current', 'step')
-    expect(within(how).getByRole('button', { name: /A request comes in/ })).not.toHaveAttribute('aria-current')
-    await user.click(within(how).getByRole('button', { name: 'Pause the walkthrough' }))
-    expect(within(how).getByRole('button', { name: 'Play the walkthrough' })).toBeInTheDocument()
+    expect(within(how).getByRole('button', { name: 'Step 1: A request comes in' })).not.toHaveAttribute('aria-current')
+    expect(within(how).queryByRole('button', { name: 'Pause the walkthrough' })).toBeNull()
   })
 
   it('opens and closes the mobile menu by keyboard', async () => {

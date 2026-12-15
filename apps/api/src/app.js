@@ -16,6 +16,12 @@ import demoRoutes from './routes/demo.js'
 import { createScriptedDemoProvider } from './demo/providers.js'
 import assistantRoutes from './routes/assistant.js'
 import { createScriptedAssistant } from './assistant/providers.js'
+import agentAdminRoutes from './routes/agentAdmin.js'
+import { LocalEmbeddings } from './agent/models.js'
+import { createKnowledge } from './agent/knowledge.js'
+import { createAgentOutbox } from './agent/outbox.js'
+import { createSiteAgent } from './agent/agent.js'
+import agentChatRoutes from './routes/agentChat.js'
 import { createFaqChatProvider } from './chat.js'
 import { createNotifier, createDevSender } from './notifications.js'
 import { registerAuth } from './auth/plugin.js'
@@ -48,6 +54,9 @@ import { createDevAuthProvider } from './auth/providers.js'
  *   assistantProvider  writes the live Deskavo assistant's replies (assistant/providers.js); scripted by default
  *   assistantRateLimit { max, timeWindow } per IP for POST /api/assistant/chat
  *   assistantDailyMax  model replies per day for the assistant; past it, scripted answers
+ *   agentModels        { chat, embeddings } for the website agent (agent/models.js); local, no AI calls, by default
+ *   agentRateLimit     { max, timeWindow } per IP for POST /api/agent/messages
+ *   leadMailer         emails each new booking's details to LEAD_ALERT_EMAIL (leadEmails.js); none by default
  */
 export function buildApp({
   db,
@@ -74,6 +83,9 @@ export function buildApp({
   assistantProvider = createScriptedAssistant(),
   assistantRateLimit = { max: 20, timeWindow: '1 minute' },
   assistantDailyMax = 500,
+  agentModels = { chat: null, embeddings: new LocalEmbeddings() },
+  agentRateLimit = { max: 30, timeWindow: '1 minute' },
+  leadMailer = null,
 } = {}) {
   const app = Fastify({
     trustProxy,
@@ -93,11 +105,23 @@ export function buildApp({
   registerAuth(app, { db, secureCookies, allowedOrigins, now })
   const notifier = createNotifier({ db, sender: notificationSender, onError: (err) => app.log.error({ err }, 'notification delivery failed') })
   app.decorate('notifier', autoDeliver ? notifier : { ...notifier, kick: () => {} })
+  // The website agent's knowledge (docs/agent.md). It belongs to the business that gets the site's inquiries.
+  app.decorate('agentKnowledge', createKnowledge({ db, embeddings: agentModels.embeddings }))
+  // Its demo requests become leads (agent/outbox.js); the server runs deliverPending on a timer.
+  // Each new booking's details by email (leadEmails.js), when an address is set.
+  app.decorate('leadMailer', leadMailer && (autoDeliver ? leadMailer : { ...leadMailer, kick: () => {} }))
+  const agentOutbox = createAgentOutbox({ db, notifier: app.notifier, leadMailer: app.leadMailer, now, log: (line) => app.log.warn(line) })
+  app.decorate('agentOutbox', autoDeliver ? agentOutbox : { ...agentOutbox, kick: () => {} })
+  // The agent itself, for the chat on Deskavo's public pages.
+  const siteAgent = inquiryBusinessId
+    ? createSiteAgent({ db, knowledge: app.agentKnowledge, models: agentModels, businessId: inquiryBusinessId, outbox: app.agentOutbox, now, log: (line) => app.log.warn(line) })
+    : null
+  app.decorate('siteAgent', siteAgent)
 
   app.get('/api/health', { config: { access: 'visitor' } }, async () => ({ status: 'ok' }))
 
   app.register(async (scope) => {
-    await scope.register(inquiryRoutes, { businessId: inquiryBusinessId, rateLimit: inquiryRateLimit, notifier: app.notifier })
+    await scope.register(inquiryRoutes, { businessId: inquiryBusinessId, rateLimit: inquiryRateLimit, notifier: app.notifier, leadMailer: app.leadMailer })
     await scope.register(authRoutes, { provider: authProvider, rateLimit: authRateLimit })
     await scope.register(scopedRoutes)
     await scope.register(leadRoutes, { notifier: app.notifier })
@@ -109,6 +133,8 @@ export function buildApp({
     await scope.register(widgetRoutes, { provider: chatProvider, rateLimit: chatRateLimit, now, ...(widgetDir ? { widgetDir } : {}) })
     await scope.register(voiceRoutes, { secret: voiceSecret, aiProvider: voiceAiProvider, notifier: app.notifier, rateLimit: voiceRateLimit, now })
     await scope.register(demoRoutes, { provider: demoProvider, rateLimit: demoRateLimit, dailyBudgetUsd: demoDailyBudgetUsd, ...(now ? { now } : {}) })
+    await scope.register(agentAdminRoutes, { knowledge: app.agentKnowledge, businessId: inquiryBusinessId, outbox: app.agentOutbox, ...(now ? { now } : {}) })
+    if (siteAgent) await scope.register(agentChatRoutes, { agent: siteAgent, rateLimit: agentRateLimit })
     await scope.register(assistantRoutes, { provider: assistantProvider, rateLimit: assistantRateLimit, dailyMaxReplies: assistantDailyMax, ...(now ? { now } : {}) })
   })
 

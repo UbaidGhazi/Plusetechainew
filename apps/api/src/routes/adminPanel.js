@@ -107,11 +107,12 @@ export default async function adminPanelRoutes(app, { provider, now = () => Date
               count(*) filter (where status = 'suspended')::int as suspended,
               count(*) filter (where status = 'cancelled')::int as cancelled,
               count(*) filter (where status = 'onboarding')::int as onboarding
-         from tenants where not internal`,
+         from tenants`,
     )
+    // Every account, Deskavo's own included: its plan and usage show like any business's.
     const { rows: businesses } = await db.query(
       `select b.id, b.tenant_id as "tenantId", t.name as "tenantName", t.status
-         from businesses b join tenants t on t.id = b.tenant_id where not t.internal`,
+         from businesses b join tenants t on t.id = b.tenant_id`,
     )
     const usage = await usageRows(db, { businessIds: businesses.map((b) => b.id), now: new Date(now()) })
     const { rows: [failed] } = await db.query(`select count(*)::int as n from notifications where status = 'failed'`)

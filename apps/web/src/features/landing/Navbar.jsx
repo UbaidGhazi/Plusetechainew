@@ -64,14 +64,18 @@ function SolutionsMenu() {
   )
 }
 
-/** Navbar button: Sign in and Request a demo look the same (dark pill, arrow that nudges). */
-function NavButton({ href, children, className, onClick }) {
+/**
+ * Navbar button, in the hero's button style (15 Dec 2026): Request a demo is the blue pill,
+ * Sign in the white one. The arrow nudges on hover.
+ */
+function NavButton({ href, children, className, onClick, secondary = false }) {
   return (
     <a
       href={href}
       onClick={onClick}
       className={cx(
         'nav-cta inline-flex min-h-11 items-center gap-2 rounded-pill px-5 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
+        secondary ? 'hero-secondary' : 'hero-primary',
         className,
       )}
     >
@@ -86,20 +90,30 @@ function NavButton({ href, children, className, onClick }) {
 export function Logo({ className, href = '#top' }) {
   return (
     <a href={href} aria-label={BRAND_NAME} className={cx('inline-flex min-h-11 items-center', className)}>
-      <BrandLogo />
+      <BrandLogo tile />
     </a>
   )
 }
 
-// Sticky white bar; a shadow fades in once the page scrolls. Below 1024 px the links move into a
+// Transparent bar at the top of the page; once the page scrolls a sky-blue glass pill appears
+// behind it, without moving anything (website review, 15 Dec 2026). The header keeps one height (h-17) so nothing below
+// moves when it changes. Below 1024 px the links move into a
 // menu that slides in (a-menu), closes on Escape or link click, and returns focus to its button.
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false)
+  // What the bar is floating over: "sky" (the hero and How it works) keeps the sky blue glass,
+  // anything else (the white and grey sections) gets white glass.
+  const [tone, setTone] = useState('sky')
   const [open, setOpen] = useState(false)
   const buttonRef = useRef(null)
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8)
+    const onScroll = () => {
+      setScrolled(window.scrollY > 8)
+      const under = document.elementsFromPoint?.(window.innerWidth / 2, 36) ?? []
+      const host = under.find((el) => !el.closest('header'))?.closest('[data-nav-tone]')
+      setTone(host ? host.dataset.navTone : 'light')
+    }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
@@ -119,16 +133,15 @@ export function Navbar() {
 
   return (
     <header
-      className={cx(
-        'nav-smooth sticky top-0 z-30 border-b-[0.5px]',
-        scrolled
-          ? 'border-line-2 bg-page/70 shadow-[0_8px_24px_-16px_rgb(16_17_18/0.25)] backdrop-blur-xl backdrop-saturate-150'
-          : 'border-transparent bg-page',
-      )}
+      className="sticky top-0 z-30 h-17 px-3 pt-2 md:px-6"
     >
       <nav
         aria-label="Main"
-        className={cx('nav-smooth mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 md:px-8', scrolled ? 'py-1' : 'py-3')}
+        className={cx(
+          // Same size and place in both states, so nothing moves: only the glass appears.
+          'nav-float mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-pill border py-1.5 pr-1.5 pl-3',
+          !scrolled ? 'border-transparent' : tone === 'sky' ? 'nav-glass' : 'nav-glass-white',
+        )}
       >
         <div className="flex items-center gap-8">
         <Logo />
@@ -146,16 +159,19 @@ export function Navbar() {
         </ul>
         </div>
         <div className="hidden items-center gap-3 lg:flex">
-          <NavButton href="/login">Sign in</NavButton>
+          <NavButton secondary href="/login">Sign in</NavButton>
           <NavButton href={DEMO}>Request a demo</NavButton>
         </div>
+        {/* Phones: the demo button stays in the bar, next to the menu button. */}
+        <div className="flex items-center gap-2 lg:hidden">
+        <NavButton href={DEMO} className="min-h-10 px-4 text-[13px] max-[359px]:hidden">Request a demo</NavButton>
         <button
           ref={buttonRef}
           type="button"
           aria-expanded={open}
           aria-controls="mobile-menu"
           onClick={() => setOpen((v) => !v)}
-          className={buttonClasses({ variant: 'secondary', size: 'icon', className: 'lg:hidden' })}
+          className={buttonClasses({ variant: 'secondary', size: 'icon', className: 'rounded-pill' })}
         >
           <span className="sr-only">{open ? 'Close menu' : 'Open menu'}</span>
           <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5">
@@ -166,9 +182,10 @@ export function Navbar() {
             )}
           </svg>
         </button>
+        </div>
       </nav>
       {open && (
-        <div id="mobile-menu" className="a-menu border-t border-line-1 bg-page px-4 pb-4 lg:hidden">
+        <div id="mobile-menu" className="a-menu mx-auto mt-2 max-w-6xl rounded-[20px] border-[0.5px] border-line-2 bg-page px-4 pb-4 shadow-[0_24px_48px_-24px_rgb(16_17_18/0.35)] lg:hidden">
           <ul className="flex flex-col gap-1 pt-2">
             <li>
               <p id="mobile-solutions" className="px-3 pt-2 pb-1 text-xs font-semibold tracking-wide text-text-2 uppercase">
@@ -192,7 +209,7 @@ export function Navbar() {
               </li>
             ))}
             <li className="pt-2">
-              <NavButton href="/login" className="w-full justify-center">
+              <NavButton secondary href="/login" className="w-full justify-center">
                 Sign in
               </NavButton>
             </li>
