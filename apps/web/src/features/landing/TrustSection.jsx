@@ -3,14 +3,15 @@ import { TRUST } from './content.js'
 // "Trust, privacy and support": what Deskavo keeps, how businesses stay separate, how support and
 // billing work (website review, P1). Each group has its own anchor for the footer links.
 
-export function TrustSection() {
+export function TrustSection({ level = 2 }) {
+  const Heading = `h${level}`
   return (
     <section id="trust" aria-labelledby="trust-title" className="scroll-mt-16 bg-page">
       <div className="mx-auto max-w-7xl border-x-[0.5px] border-line-2 px-4 py-14 md:px-12 md:py-24">
         <span className="inline-block rounded-control bg-blue-tint px-2.5 py-1 text-sm font-medium text-blue-ink">{TRUST.tag}</span>
-        <h2 id="trust-title" className="mt-5 max-w-3xl text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.03em] text-balance md:mt-6 md:text-[2.75rem] md:leading-[1.1]">
+        <Heading id="trust-title" className="mt-5 max-w-3xl text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.03em] text-balance md:mt-6 md:text-[2.75rem] md:leading-[1.1]">
           {TRUST.headline}
-        </h2>
+        </Heading>
         <p className="mt-3 max-w-3xl text-base leading-[1.55] text-text-2 md:mt-4 md:text-xl">{TRUST.sub}</p>
 
         <div className="mt-10 grid gap-4 md:mt-14 md:grid-cols-3 md:gap-5">

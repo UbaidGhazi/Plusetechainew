@@ -82,7 +82,7 @@ export default function Pricing() {
             <h2 id="pricing-cta-title" className="text-3xl font-semibold tracking-[-0.03em] md:text-4xl">{PRICING_CTA.title}</h2>
             <p className="mt-3 text-text-2">{PRICING_CTA.text}</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <a href="/subscriptions#demo" className={buttonClasses({ className: PURPLE_BUTTON })}>{PRICING_CTA.primary} ↗</a>
+              <a href="/demo" className={buttonClasses({ className: PURPLE_BUTTON })}>{PRICING_CTA.primary} ↗</a>
               <a href="/subscriptions#how" className={buttonClasses({ variant: 'secondary' })}>{PRICING_CTA.secondary}</a>
             </div>
           </div>
@@ -134,7 +134,7 @@ function PlanCard({ plan, index, tint }) {
           </a>
         )}
         <a
-          href={`/subscriptions?package=${plan.code}#demo`}
+          href={`/demo?package=${plan.code}`}
           aria-label={`Request a demo of ${plan.name}`}
           className={
             plan.comingSoon
@@ -264,7 +264,7 @@ function CompareTable() {
               {PLANS.map((p) => (
                 <td key={p.code} className={cx(cell(p.code), 'py-4')}>
                   <a
-                    href={`/subscriptions?package=${p.code}#demo`}
+                    href={`/demo?package=${p.code}`}
                     aria-label={`Request a demo of ${p.name} (from the comparison)`}
                     className="price-glass a-colors inline-flex min-h-9 items-center rounded-[8px] px-3 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
                   >

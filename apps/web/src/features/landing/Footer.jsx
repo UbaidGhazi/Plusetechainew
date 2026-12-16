@@ -1,24 +1,27 @@
 import { BRAND, FOOTER } from './content.js'
 
-// Full paths, so the footer works on /pricing too; on the landing page they just scroll, and
-// #demo opens the demo request form.
+// Full paths, so the footer works on every page; on the landing page they just scroll.
 const LINKS = [
   { href: '/pricing', label: 'Pricing' },
   { href: '/pricing#limits', label: 'Usage limits' },
   { href: '/subscriptions#how', label: 'How it works' },
-  { href: '/subscriptions#your-data', label: 'Privacy and data' },
-  { href: '/subscriptions#support', label: 'Support' },
-  { href: '/subscriptions#billing', label: 'Billing and cancellation' },
+  { href: '/demos', label: 'Demos' },
+  { href: '/trust#your-data', label: 'Privacy and data' },
+  { href: '/trust#support', label: 'Support' },
+  { href: '/trust#billing', label: 'Billing and cancellation' },
   { href: '/subscriptions#faq', label: 'FAQ' },
-  { href: '/subscriptions#demo', label: 'Request a demo' },
+  { href: '/demo', label: 'Request a demo' },
   { href: '/login', label: 'Sign in' },
 ]
-const DEMO = '/subscriptions#demo'
+const DEMO = '/demo'
 
-/** Dark footer: a large thin call to action, the Deskavo name, then the links in spaced capitals. */
+/**
+ * Dark footer: a large thin call to action, the Deskavo name, then the links in spaced capitals.
+ * A soft sky-blue glow rises from the bottom of the navy (.foot-sky).
+ */
 export function Footer() {
   return (
-    <footer className="cta-dark border-t border-white/10 px-5 pt-16 pb-28 text-white sm:pb-10 md:px-10 md:pt-24">
+    <footer className="cta-dark foot-sky px-5 pt-16 pb-28 text-white sm:pb-10 md:px-10 md:pt-24">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-14 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
           <a

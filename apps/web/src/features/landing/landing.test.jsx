@@ -1,11 +1,14 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest'
-import { render, screen, within, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { setupServer } from 'msw/node'
 import { http, HttpResponse, delay } from 'msw'
-import { PLANS, formatCad } from '@pulse/shared'
+import { PLANS } from '@pulse/shared'
 import Subscriptions from '../../pages/Subscriptions.jsx'
+import DemoRequest from '../../pages/DemoRequest.jsx'
+import { DemosSection } from './DemosSection.jsx'
+import { TrustSection } from './TrustSection.jsx'
 
 const server = setupServer()
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
@@ -33,10 +36,13 @@ function renderPage() {
   )
 }
 
-/** The form lives in a dialog that the round arrow in the dark call to action opens. */
-async function openForm(user) {
-  await user.click(screen.getByRole('button', { name: 'Open the demo request form' }))
-  return screen.findByRole('dialog', { name: 'Request a demo' })
+/** The form has its own page, /demo. */
+function renderDemo() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <DemoRequest />
+    </QueryClientProvider>,
+  )
 }
 
 async function fillValidForm(user) {
@@ -65,35 +71,36 @@ describe('landing content', () => {
   it('follows the page order from the website review', () => {
     renderPage()
     const sections = [...document.querySelectorAll('main section[id]')].map((el) => el.id)
-    const order = ['how', 'agents', 'demos', 'businesses', 'industries', 'plans', 'trust', 'faq']
+    const order = ['how', 'agents', 'businesses', 'industries', 'faq']
     expect(sections.filter((id) => order.includes(id))).toEqual(order)
     expect(sections.indexOf('how')).toBe(0)
+    // The demos, the plan comparison and Trust and support have their own pages now.
+    for (const id of ['demos', 'plans', 'trust', 'your-data']) expect(document.getElementById(id)).toBeNull()
     // The final call to action comes last, after the FAQ.
     const faq = document.getElementById('faq')
-    expect(faq.compareDocumentPosition(screen.getByRole('button', { name: /demo request form/i })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(faq.compareDocumentPosition(screen.getByRole('region', { name: /See every lead/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('links each working demo, lists the industries and compares the plans', () => {
+  it('lists the industries, with no strip of page links before the FAQ', () => {
     renderPage()
+    const industries = screen.getByRole('region', { name: 'Built for service businesses.' })
+    expect(within(industries).getAllByRole('listitem')).toHaveLength(10)
+    expect(within(industries).getByText(/does not give medical, legal or financial advice/)).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'More about Deskavo' })).toBeNull()
+  })
+
+  it('links each working demo on the demos page', () => {
+    render(<DemosSection level={1} />)
     const demos = screen.getByRole('region', { name: 'Try the assistants yourself.' })
+    expect(within(demos).getByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(within(demos).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
       '/solutions/ai-receptionist/demo',
       '/solutions/website-lead-desk/demo',
       '/solutions/whatsapp-lead-desk/demo',
     ])
-    const industries = screen.getByRole('region', { name: 'Built for service businesses.' })
-    expect(within(industries).getAllByRole('listitem')).toHaveLength(10)
-    expect(within(industries).getByText(/does not give medical, legal or financial advice/)).toBeInTheDocument()
-    const plans = screen.getByRole('region', { name: 'Compare the plans.' })
-    PLANS.forEach((p) => {
-      const row = within(plans).getByRole('link', { name: p.name }).closest('li')
-      expect(row).toHaveTextContent(formatCad(p.monthlyCents))
-      expect(row).toHaveTextContent(p.comingSoon ? 'Coming soon' : 'Available now')
-    })
-    expect(within(plans).getByRole('link', { name: 'Compare every plan' })).toHaveAttribute('href', '/pricing#compare')
   })
 
-  it('explains why Deskavo with five points, after the plan comparison', () => {
+  it('explains why Deskavo with five points, after the industries', () => {
     renderPage()
     const why = screen.getByRole('region', { name: 'The front desk with Full Context' })
     expect(within(why).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
@@ -104,20 +111,17 @@ describe('landing content', () => {
       'No surprise bills.',
     ])
     const sections = [...document.querySelectorAll('main section[id]')].map((el) => el.id)
-    expect(sections.indexOf('why')).toBe(sections.indexOf('plans') + 1)
+    expect(sections.indexOf('why')).toBe(sections.indexOf('industries') + 1)
   })
 
-  it('shows the growth graph after the dashboard and the promise quote after the FAQ', () => {
+  it('shows the growth graph after the dashboard, and no promise quote', () => {
     renderPage()
-    const promise = screen.getByRole('region', { name: 'Our promise' })
-    expect(within(promise).getByText(/Calls, chats and messages captured and organized/)).toBeInTheDocument()
-    expect(within(promise).getByText('Deskavo')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Our promise' })).toBeNull()
     const growth = screen.getByRole('region', { name: /Grow without missing a lead\./ })
     expect(within(growth).getAllByRole('definition').map((d) => d.textContent)).toEqual(['8', '1 inbox', '80%', '1 dashboard'])
     const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
     expect(follows(document.getElementById('businesses'), growth)).toBe(true)
     expect(follows(growth, document.getElementById('industries'))).toBe(true)
-    expect(document.getElementById('faq').compareDocumentPosition(promise) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('leaves the offers and usage limits off the landing page; the footer links Usage limits to pricing', () => {
@@ -127,7 +131,7 @@ describe('landing content', () => {
     expect(within(screen.getByRole('navigation', { name: 'Footer' })).getByRole('link', { name: 'Usage limits' })).toHaveAttribute('href', '/pricing#limits')
   })
 
-  it('lists the products in the navbar menu, next to Pricing and Demos', async () => {
+  it('lists the products in the navbar menu, next to Pricing, Demos and Trust', async () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Products' }))
@@ -140,7 +144,8 @@ describe('landing content', () => {
       '/solutions',
     ])
     const main = screen.getByRole('navigation', { name: 'Main' })
-    expect(within(main).getByRole('link', { name: 'Demos' })).toHaveAttribute('href', '/subscriptions#demos')
+    expect(within(main).getByRole('link', { name: 'Demos' })).toHaveAttribute('href', '/demos')
+    expect(within(main).getByRole('link', { name: 'Trust' })).toHaveAttribute('href', '/trust')
     expect(within(main).queryByRole('link', { name: 'Usage limits' })).toBeNull()
   })
 
@@ -160,7 +165,7 @@ describe('landing content', () => {
       expect(panel.getByText(plan.comingSoon ? 'Coming soon' : 'Available now')).toBeInTheDocument()
       expect(panel.getByRole('link', { name: `View plan: ${plan.name}` })).toHaveAttribute('href', `/pricing#plan-${plan.code}`)
       if (plan.comingSoon) {
-        expect(panel.getByRole('link', { name: `Request a demo of ${plan.name}` })).toHaveAttribute('href', `/subscriptions?package=${plan.code}#demo`)
+        expect(panel.getByRole('link', { name: `Request a demo of ${plan.name}` })).toHaveAttribute('href', `/demo?package=${plan.code}`)
         expect(panel.queryByRole('link', { name: /Choose this plan/ })).toBeNull()
       } else {
         expect(panel.getByRole('link', { name: `Choose this plan: ${plan.name}` })).toHaveAttribute('href', `/signup?plan=${plan.code}`)
@@ -178,8 +183,8 @@ describe('landing content', () => {
     PLANS.forEach((plan) => expect(within(document.getElementById(`agent-${plan.code}`)).getByText('Sample data')).toBeInTheDocument())
   })
 
-  it('explains privacy, support and billing, with an anchor for each and no promises not yet decided', () => {
-    renderPage()
+  it('explains privacy, support and billing on the trust page, with an anchor for each and no promises not yet decided', () => {
+    render(<TrustSection level={1} />)
     const trust = screen.getByRole('region', { name: 'Clear about your data, your plan and your support.' })
     for (const [id, title] of [['your-data', 'Privacy and your data'], ['support', 'Support'], ['billing', 'Plans and billing']]) {
       expect(within(trust).getByRole('article', { name: title })).toHaveAttribute('id', id)
@@ -193,7 +198,7 @@ describe('landing content', () => {
   it('answers common questions, with the plans available now taken from the plans config', async () => {
     const user = userEvent.setup()
     renderPage()
-    const faq = screen.getByRole('region', { name: 'Questions, answered.' })
+    const faq = screen.getByRole('region', { name: 'Frequently asked questions' })
     const question = within(faq).getByText('Which plans can I start today?')
     await user.click(question)
     const live = PLANS.filter((p) => !p.comingSoon).map((p) => p.name)
@@ -201,12 +206,24 @@ describe('landing content', () => {
     expect(question.closest('details')).toHaveAttribute('open')
   })
 
-  it('links the footer to privacy, support, billing and the FAQ', () => {
+  it('groups the questions by topic, one topic at a time', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const faq = screen.getByRole('region', { name: 'Frequently asked questions' })
+    expect(within(faq).getByText('Is there a setup fee?').closest('details')).toHaveAttribute('hidden')
+    await user.click(within(faq).getByRole('button', { name: /Plans and billing/ }))
+    expect(within(faq).getByRole('button', { name: /Plans and billing/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(faq).getByText('Is there a setup fee?').closest('details')).not.toHaveAttribute('hidden')
+    expect(within(faq).getByText('How do I get started?').closest('details')).toHaveAttribute('hidden')
+  })
+
+  it('links the footer to the demos, privacy, support, billing and the FAQ', () => {
     renderPage()
     const footer = screen.getByRole('contentinfo')
-    expect(within(footer).getByRole('link', { name: 'Privacy and data' })).toHaveAttribute('href', '/subscriptions#your-data')
-    expect(within(footer).getByRole('link', { name: 'Support' })).toHaveAttribute('href', '/subscriptions#support')
-    expect(within(footer).getByRole('link', { name: 'Billing and cancellation' })).toHaveAttribute('href', '/subscriptions#billing')
+    expect(within(footer).getByRole('link', { name: 'Privacy and data' })).toHaveAttribute('href', '/trust#your-data')
+    expect(within(footer).getByRole('link', { name: 'Support' })).toHaveAttribute('href', '/trust#support')
+    expect(within(footer).getByRole('link', { name: 'Billing and cancellation' })).toHaveAttribute('href', '/trust#billing')
+    expect(within(footer).getByRole('link', { name: 'Demos' })).toHaveAttribute('href', '/demos')
     expect(within(footer).getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/subscriptions#faq')
   })
 
@@ -244,22 +261,21 @@ describe('landing content', () => {
 })
 
 describe('inquiry form', () => {
-  it('keeps the form closed until the arrow is pressed, and closes it again', async () => {
-    const user = userEvent.setup()
+  it('has its own page with the next steps; the landing page links there instead of opening a dialog', () => {
     renderPage()
-    expect(screen.queryByRole('dialog')).toBeNull()
-    const dialog = await openForm(user)
-    expect(await within(dialog).findByLabelText(/^Name/)).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Close the form' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Open the demo request form' })).toHaveFocus()
+    expect(within(screen.getByRole('region', { name: /See every lead/ })).getByRole('link', { name: 'Request a demo' })).toHaveAttribute('href', '/demo')
+    expect(screen.queryByLabelText(/^Name/)).toBeNull()
+    cleanup()
+    renderDemo()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('See Deskavo with your own calls and leads.')
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Send the form', 'We contact you', 'A free 30-minute demo', 'Request a demo'])
+    expect(screen.getByLabelText(/^Name/)).toBeInTheDocument()
   })
 
   it('shows the spec 9 messages and sends nothing when invalid', async () => {
     const bodies = inquiryApi(() => HttpResponse.json({}, { status: 500 }))
     const user = userEvent.setup()
-    renderPage()
-    await openForm(user)
+    renderDemo()
     await user.click(await screen.findByRole('button', { name: 'Send request' }))
     expect(await screen.findByText('Enter your name.')).toBeInTheDocument()
     expect(screen.getByText('Enter an email or phone number.')).toBeInTheDocument()
@@ -275,8 +291,7 @@ describe('inquiry form', () => {
       return HttpResponse.json({ leadId: crypto.randomUUID(), reference: 'PL-001200' }, { status: 201 })
     })
     const user = userEvent.setup()
-    renderPage()
-    await openForm(user)
+    renderDemo()
     await fillValidForm(user)
     await user.click(screen.getByRole('button', { name: 'Send request' }))
     expect(screen.getByRole('button', { name: /Sending/ })).toBeDisabled()
@@ -290,8 +305,7 @@ describe('inquiry form', () => {
   it('shows the same success message for a duplicate', async () => {
     inquiryApi(() => HttpResponse.json({ leadId: crypto.randomUUID(), reference: 'PL-001100' }, { status: 200 }))
     const user = userEvent.setup()
-    renderPage()
-    await openForm(user)
+    renderDemo()
     await fillValidForm(user)
     await user.click(screen.getByRole('button', { name: 'Send request' }))
     expect(await screen.findByRole('heading', { name: /we have your request/ })).toBeInTheDocument()
@@ -303,8 +317,7 @@ describe('inquiry form', () => {
       n === 1 ? HttpResponse.error() : HttpResponse.json({ leadId: crypto.randomUUID(), reference: 'PL-001300' }, { status: 201 }),
     )
     const user = userEvent.setup()
-    renderPage()
-    await openForm(user)
+    renderDemo()
     await fillValidForm(user)
     await user.click(screen.getByRole('button', { name: 'Send request' }))
 
@@ -319,8 +332,7 @@ describe('inquiry form', () => {
   it('uses a new idempotency key for the next request', async () => {
     const bodies = inquiryApi((body, n) => HttpResponse.json({ leadId: crypto.randomUUID(), reference: `PL-00140${n}` }, { status: 201 }))
     const user = userEvent.setup()
-    renderPage()
-    await openForm(user)
+    renderDemo()
     await fillValidForm(user)
     await user.click(screen.getByRole('button', { name: 'Send request' }))
     await user.click(await screen.findByRole('button', { name: 'Send another request' }))
@@ -336,8 +348,7 @@ describe('inquiry form', () => {
       HttpResponse.json({ error: { code: 'slow_down', message: 'Too many attempts. Please wait a few minutes and try again.' } }, { status: 429 }),
     )
     const user = userEvent.setup()
-    renderPage()
-    await openForm(user)
+    renderDemo()
     await fillValidForm(user)
     await user.click(screen.getByRole('button', { name: 'Send request' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many attempts')
@@ -348,31 +359,28 @@ describe('inquiry form', () => {
       HttpResponse.json({ error: { code: 'invalid', message: 'Check the highlighted fields.', fieldErrors: { phone: ['Enter a valid phone number.'] } } }, { status: 422 }),
     )
     const user = userEvent.setup()
-    renderPage()
-    await openForm(user)
+    renderDemo()
     await fillValidForm(user)
     await user.click(screen.getByRole('button', { name: 'Send request' }))
     expect(await screen.findByText('Enter a valid phone number.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByLabelText('Phone')).toHaveFocus())
   })
 
-  it('opens the form from a #demo link, preselects the package from /pricing and focuses Name', async () => {
-    window.history.pushState({}, '', '/subscriptions?package=ai_receptionist#demo')
+  it('preselects the package from a plan link and does not jump to the Name field', async () => {
+    window.history.pushState({}, '', '/demo?package=ai_receptionist')
     try {
-      renderPage()
-      expect(await screen.findByRole('dialog', { name: 'Request a demo' })).toBeInTheDocument()
-      await waitFor(() => expect(screen.getByLabelText(/^Name/)).toHaveFocus())
-      expect(screen.getByLabelText('Package (optional)')).toHaveValue('ai_receptionist')
+      renderDemo()
+      await waitFor(() => expect(screen.getByLabelText('Package (optional)')).toHaveValue('ai_receptionist'))
+      expect(screen.getByLabelText(/^Name/)).not.toHaveFocus()
     } finally {
       window.history.pushState({}, '', '/')
     }
   })
 
   it('ignores a package code that is not a plan', async () => {
-    window.history.pushState({}, '', '/subscriptions?package=founding_offer')
+    window.history.pushState({}, '', '/demo?package=founding_offer')
     try {
-      renderPage()
-      await openForm(userEvent.setup())
+      renderDemo()
       expect(await screen.findByLabelText('Package (optional)')).toHaveValue('')
     } finally {
       window.history.pushState({}, '', '/')

@@ -20,6 +20,13 @@ export function SiteAssistant() {
     button.current?.focus()
   }, [])
 
+  // Other parts of the page (the FAQ's "Chat with us") open the assistant with this event.
+  useEffect(() => {
+    const show = () => setOpen(true)
+    window.addEventListener('deskavo:open-assistant', show)
+    return () => window.removeEventListener('deskavo:open-assistant', show)
+  }, [])
+
   return (
     <>
       {open && (

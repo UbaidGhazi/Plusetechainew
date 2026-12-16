@@ -7,17 +7,18 @@ import { BrandLogo, BRAND_NAME } from '../../components/BrandLogo.jsx'
 import { SOLUTION_COPY } from './content.js'
 
 // Full paths, so the bar works on /pricing too; on the landing page they just scroll.
-// Website review: logo, Products, Pricing, Demos, Sign in (Usage limits and How it works are in the footer).
+// Website review: logo, Products, Pricing, Demos, Trust, Sign in (Usage limits and How it works are in the footer).
 const LINKS = [
   { href: '/pricing', label: 'Pricing' },
-  { href: '/subscriptions#demos', label: 'Demos' },
+  { href: '/demos', label: 'Demos' },
+  { href: '/trust', label: 'Trust' },
 ]
 // After the three products with their own pages: the full list of eight, and the Solutions overview.
 const MORE_PRODUCT_LINKS = [
   { href: '/subscriptions#agents', label: 'All eight assistants' },
   { href: '/solutions', label: 'All solutions' },
 ]
-const DEMO = '/subscriptions#demo'
+const DEMO = '/demo'
 const SOLUTION_LINKS = SOLUTIONS.map((s) => ({
   href: `/solutions/${s.slug}`,
   label: planByCode(s.planCode).name,

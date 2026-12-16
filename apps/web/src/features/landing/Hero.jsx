@@ -1,5 +1,6 @@
-import { useEffect, useId, useRef } from 'react'
-import mark from '../../assets/deskavo-mark.png'
+import { useEffect, useRef } from 'react'
+import mark from '../../assets/deskavo-mark.svg'
+import markDark from '../../assets/deskavo-mark-dark.svg'
 import { cx } from '../../lib/cx.js'
 import { HERO } from './content.js'
 import { Reveal } from './Reveal.jsx'
@@ -7,6 +8,7 @@ import { AgentCards, MacWindow } from './AgentCards.jsx'
 import { useLoop } from './useLoop.js'
 import { ScaleToFit } from './ScaleToFit.jsx'
 import { SampleNote } from './SampleLabel.jsx'
+import { Mascot } from './Mascot.jsx'
 
 const clamp = (n) => Math.min(1, Math.max(0, n))
 
@@ -27,12 +29,9 @@ function useHeroScroll() {
       if (!el) return
       const vh = window.innerHeight
       const pinAt = Math.max(1, el.offsetHeight - vh)
-      el.style.top = `${Math.min(0, vh - el.offsetHeight)}px` // pin by the foot, so all of it is seen first
-      el.style.setProperty('--q', clamp(window.scrollY / pinAt).toFixed(3))
       // The mascot's walk gets at least ¾ of a screen of scrolling, so on a short phone hero it
       // doesn't dash across in one flick.
       el.style.setProperty('--w', clamp(window.scrollY / Math.max(pinAt, vh * 0.75)).toFixed(3))
-      el.style.setProperty('--p', clamp((window.scrollY - pinAt) / (vh * 0.9)).toFixed(3))
     }
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update)
@@ -59,16 +58,14 @@ export function Hero() {
   const ref = useHeroScroll()
 
   return (
-    <section ref={ref} data-nav-tone="sky" aria-labelledby="hero-title" className="hero hero-sky sticky z-0 -mt-17 overflow-hidden pt-17">
+    <section ref={ref} data-nav-tone="sky" aria-labelledby="hero-title" className="hero hero-sky relative -mt-17 overflow-hidden pt-17">
       <div className="hero-stage relative">
         <SkyDecor />
 
         <div className="hero-copy relative mx-auto flex max-w-5xl flex-col items-center justify-center px-4 pt-10 pb-10 text-center lg:pt-12 lg:pb-12">
           <Reveal index={0}>
             <a href="#how" className="hero-badge a-colors inline-flex min-h-11 items-center gap-2 rounded-pill py-1.5 pr-4 pl-1.5 text-[13px] font-medium sm:gap-2.5 sm:pr-5 text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue sm:text-[15px]">
-              <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-pill bg-page shadow-[0_2px_6px_rgb(20_19_66/0.15)]">
-                <img src={mark} alt="" className="h-4 w-auto" />
-              </span>
+              <img src={markDark} alt="" aria-hidden="true" width="46" height="56" className="ml-2 h-6 w-auto shrink-0" />
               {HERO.eyebrow}
             </a>
           </Reveal>
@@ -84,7 +81,7 @@ export function Hero() {
             {HERO.offer}
           </Reveal>
           <Reveal index={3} className="mt-8 flex flex-wrap justify-center gap-3 sm:gap-4">
-            <a href="#demo" className="hero-primary a-colors inline-flex min-h-13 items-center gap-2.5 rounded-pill px-7 text-base font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-navy sm:min-h-14 sm:px-8 sm:text-lg">
+            <a href="/demo" className="hero-primary a-colors inline-flex min-h-13 items-center gap-2.5 rounded-pill px-7 text-base font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-navy sm:min-h-14 sm:px-8 sm:text-lg">
               {HERO.primary}
               <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" />
@@ -157,52 +154,6 @@ function SkyDecor() {
       <Cloud className="top-[110px] left-[calc(50%+520px)] w-[240px] [animation-delay:-9s] max-sm:-top-5 max-sm:right-2 max-sm:left-auto max-sm:w-[80px] max-sm:opacity-70" />
       <Cloud className="top-[260px] right-[calc(50%+540px)] w-[300px] [animation-delay:-4s] max-sm:hidden" />
       <Cloud className="top-[560px] left-[calc(50%+600px)] w-[130px] opacity-70 [animation-delay:-14s] max-sm:hidden" />
-    </div>
-  )
-}
-
-/**
- * Deskavo's little helper on the corner of the dashboard: a soft blue-to-violet cloud with happy
- * closed eyes, that walks along the window's top edge as the page scrolls. Decorative only.
- */
-function Mascot({ className }) {
-  // Own gradient id per copy: the desktop copy is display:none on phones, and a gradient inside a
-  // hidden element would leave the phone copy without its colour.
-  const body = `mascot-body-${useId().replace(/:/g, '')}`
-  return (
-    <div aria-hidden="true" className={cx('pointer-events-none', className)}>
-      <svg viewBox="0 0 120 120" className="mascot relative size-full">
-        <defs>
-          <radialGradient id={body} gradientUnits="userSpaceOnUse" cx="48" cy="34" r="88">
-            <stop offset="0%" className="mascot-s1" />
-            <stop offset="35%" className="mascot-s2" />
-            <stop offset="70%" className="mascot-s3" />
-            <stop offset="100%" className="mascot-s4" />
-          </radialGradient>
-        </defs>
-        <g fill={`url(#${body})`}>
-          <circle cx="60" cy="62" r="30" />
-          <circle cx="40" cy="46" r="16" />
-          <circle cx="60" cy="38" r="17" />
-          <circle cx="80" cy="46" r="16" />
-          <circle cx="34" cy="68" r="15" />
-          <circle cx="86" cy="68" r="15" />
-          <circle cx="46" cy="86" r="14" />
-          <circle cx="74" cy="86" r="14" />
-          <ellipse cx="24" cy="76" rx="8" ry="6" />
-          <ellipse cx="96" cy="76" rx="8" ry="6" />
-          <ellipse className="mascot-foot" cx="48" cy="104" rx="8" ry="7" />
-          <ellipse className="mascot-foot mascot-foot-r" cx="72" cy="104" rx="8" ry="7" />
-        </g>
-        <ellipse cx="46" cy="40" rx="10" ry="6" className="mascot-shine" />
-        <g className="mascot-face" strokeWidth="3.4" strokeLinecap="round" fill="none">
-          <path d="M42 63q6-7 12 0" />
-          <path d="M66 63q6-7 12 0" />
-          <path d="M54 74q6 5 12 0" strokeWidth="2.6" />
-        </g>
-        <ellipse cx="40" cy="72" rx="6" ry="3.5" className="mascot-blush" />
-        <ellipse cx="80" cy="72" rx="6" ry="3.5" className="mascot-blush" />
-      </svg>
     </div>
   )
 }

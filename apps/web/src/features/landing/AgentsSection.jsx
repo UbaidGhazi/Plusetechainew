@@ -210,7 +210,7 @@ function AgentPanel({ agent, on, phone }) {
           <p className="mt-2 max-w-xl text-[0.9375rem] leading-[1.5] text-text-2 md:text-base">{agent.short}</p>
           <div className="mt-3.5 flex flex-wrap gap-2">
             {plan.comingSoon ? (
-              <a href={`/subscriptions?package=${plan.code}#demo`} aria-label={`${AGENT_ACTIONS.demo} of ${plan.name}`} className={cx(buttonClasses(), 'hero-primary rounded-pill')}>
+              <a href={`/demo?package=${plan.code}`} aria-label={`${AGENT_ACTIONS.demo} of ${plan.name}`} className={cx(buttonClasses(), 'hero-primary rounded-pill')}>
                 {AGENT_ACTIONS.demo}
               </a>
             ) : (

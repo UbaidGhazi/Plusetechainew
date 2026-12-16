@@ -1,25 +1,23 @@
-import mark from '../assets/deskavo-mark.png'
+import mark from '../assets/deskavo-mark.svg'
+import markDark from '../assets/deskavo-mark-dark.svg'
 import { cx } from '../lib/cx.js'
 
 export const BRAND_NAME = 'Deskavo'
 
 /**
- * Deskavo logo: the D speech-bubble mark and the name in Sora Bold, navy as in the brand file.
- * The mark is decorative; the name is the text, so screen readers hear "Deskavo" once.
- * onDark: the mark sits on a white tile and the name turns white (dark footer).
+ * Deskavo logo (17 Dec 2026): the D speech-bubble mark in sky blue to blue with a peach sound bar,
+ * and the name in Sora Bold, navy. The mark is decorative; the name is the text, so screen readers
+ * hear "Deskavo" once.
+ * onDark: the name turns white (navy footer); the mark needs no tile there.
  * compact: below 640 px only the mark shows (the name stays for screen readers).
- * tile: the mark sits on a white rounded tile, so it stays clear on the sky-blue hero.
+ * tile: the darker mark (blue to navy), with no background, so it stays clear on the sky-blue hero.
  */
 export function BrandLogo({ className, size = 'md', onDark = false, compact = false, tile = false }) {
-  const img = <img src={mark} alt="" aria-hidden="true" width="142" height="128" className={size === 'lg' ? 'h-8 w-auto' : 'h-7 w-auto'} />
+  const img = <img src={mark} alt="" aria-hidden="true" width="46" height="56" className={size === 'lg' ? 'h-9 w-auto' : 'h-8 w-auto'} />
   return (
     <span className={cx('inline-flex items-center', size === 'lg' ? 'gap-2.5' : 'gap-2', className)}>
-      {onDark ? (
-        <span className="grid place-items-center rounded-[10px] bg-page p-1.5">{img}</span>
-      ) : tile ? (
-        <span className="grid size-10 place-items-center rounded-[12px] border border-white/80 bg-page shadow-[0_4px_12px_-4px_rgb(20_19_66/0.3)]">
-          <img src={mark} alt="" aria-hidden="true" width="142" height="128" className="h-6 w-auto" />
-        </span>
+      {tile ? (
+        <img src={markDark} alt="" aria-hidden="true" width="46" height="56" className="h-9 w-auto drop-shadow-[0_4px_10px_rgb(20_19_66/0.25)]" />
       ) : (
         img
       )}

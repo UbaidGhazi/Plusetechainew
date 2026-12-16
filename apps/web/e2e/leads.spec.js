@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 
 test('acceptance 1: a landing-page inquiry becomes one lead that staff follow up by hand', async ({ page }, info) => {
   // Visitor sends the form.
-  await page.goto('/subscriptions#demo') // #demo opens the demo request form
+  await page.goto('/demo') // #demo opens the demo request form
   const name = `Dana ${info.project.name}`
   await page.getByLabel(/^Name/).fill(name)
   await page.getByLabel('Email').fill(`dana.${info.project.name}@example.test`)

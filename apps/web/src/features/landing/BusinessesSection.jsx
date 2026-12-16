@@ -153,16 +153,16 @@ export function BusinessesSection() {
   const b = BUSINESSES[index]
 
   return (
-    <section id="businesses" aria-labelledby="businesses-title" className="relative scroll-mt-16 overflow-hidden bg-soft">
+    <section id="businesses" aria-labelledby="businesses-title" className="biz-bg relative scroll-mt-16 overflow-hidden">
       <div aria-hidden="true" className="biz-lines pointer-events-none absolute inset-x-0 top-[38%] h-72" />
-      <div className="relative mx-auto max-w-7xl border-x-[0.5px] border-line-2 px-4 pt-14 pb-14 md:px-10 md:pt-28 md:pb-28">
+      <div className="relative mx-auto max-w-7xl px-4 pt-14 pb-14 md:px-10 md:pt-28 md:pb-28">
         <div className="mx-auto max-w-4xl text-center">
-          <span className="inline-block rounded-control bg-blue-tint px-2.5 py-1 text-sm font-medium text-blue-ink">{BUSINESSES_INTRO.tag}</span>
-          <h2 id="businesses-title" className="mt-5 text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.03em] text-balance md:mt-6 md:text-[2.75rem] md:leading-[1.1]">
+          <span className="biz-tag inline-block rounded-pill px-3 py-1 text-sm font-medium text-blue-ink">{BUSINESSES_INTRO.tag}</span>
+          <h2 id="businesses-title" className="mt-5 text-[1.75rem] text-navy leading-[1.15] font-semibold tracking-[-0.03em] text-balance md:mt-6 md:text-[2.75rem] md:leading-[1.1]">
             {BUSINESSES_INTRO.headline}
           </h2>
           <p className="mx-auto mt-3 max-w-3xl text-base leading-[1.55] text-pretty text-text-2 md:mt-4 md:text-xl">{BUSINESSES_INTRO.sub}</p>
-          <a href="#demo" className={buttonClasses({ variant: 'secondary', className: 'mt-8' })}>{BUSINESSES_INTRO.cta}</a>
+          <a href="/demo" className={buttonClasses({ variant: 'secondary', className: 'mt-8' })}>{BUSINESSES_INTRO.cta}</a>
         </div>
 
         <div ref={ref} className="mx-auto mt-10 max-w-6xl md:mt-24">
@@ -178,7 +178,7 @@ export function BusinessesSection() {
                 }}
                 className={cx(
                   'a-colors inline-flex min-h-11 items-center gap-2 rounded-pill border-[0.5px] px-3.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
-                  i === index ? 'border-navy bg-navy text-white' : 'border-line-4 bg-white/70 text-text hover:bg-white',
+                  i === index ? 'border-navy bg-navy text-white' : 'biz-chip text-text hover:bg-white',
                 )}
               >
                 <span aria-hidden="true" className={cx('size-2 rounded-pill bg-linear-to-br', x.tone)} />
@@ -196,7 +196,7 @@ export function BusinessesSection() {
               <article
                 key={b.id}
                 aria-label={`Example business record: ${b.name}`}
-                className="biz-in relative grid gap-6 rounded-[20px] border-[0.5px] border-white/80 bg-white/80 p-5 shadow-[0_30px_80px_-40px_rgb(76_29_149/0.45)] backdrop-blur-xl sm:grid-cols-[19rem_minmax(0,1fr)] sm:gap-8 sm:p-7"
+                className="biz-in biz-glass relative grid gap-6 rounded-[24px] p-5 sm:grid-cols-[19rem_minmax(0,1fr)] sm:gap-8 sm:p-7"
               >
                 <Profile b={b} />
                 <Highlights b={b} />
@@ -256,7 +256,7 @@ function Profile({ b }) {
 
 function Card({ title, icon, className, children }) {
   return (
-    <div className={cx('rounded-card border-[0.5px] border-line-3 bg-white/70 p-4', className)}>
+    <div className={cx('biz-card rounded-card p-4', className)}>
       <div className="flex items-center justify-between text-sm text-text-2">
         {title}
         <Icon d={icon} />
@@ -291,7 +291,7 @@ function Highlights({ b }) {
             <span className="font-mono">{used}</span> <span className="text-sm text-text-2">of {total}</span>
           </p>
           <div className="mt-2 h-1.5 rounded-pill bg-soft-2">
-            <div className={cx('h-full rounded-pill transition-[width] duration-700', used / total >= 0.8 ? 'bg-due-ink' : 'bg-purple')} style={{ width: `${(used / total) * 100}%` }} />
+            <div className={cx('h-full rounded-pill transition-[width] duration-700', used / total >= 0.8 ? 'bg-due-ink' : 'bg-blue')} style={{ width: `${(used / total) * 100}%` }} />
           </div>
         </Card>
         <Card title="Follow-up" icon={I.send}>
@@ -309,7 +309,7 @@ function Highlights({ b }) {
       <p className="mt-7 flex items-center gap-2 font-medium text-text-strong">
         <Icon d={I.pulse} /> Activity <Icon d="M6 4l4 4-4 4" className="size-3.5" />
       </p>
-      <ul className="mt-3 rounded-card border-[0.5px] border-line-3 bg-white/70 px-4">
+      <ul className="biz-card mt-3 rounded-card px-4">
         {b.activity.map(([who, verb, what, when], i) => (
           <li key={what} className={cx('flex items-center gap-3 py-3 text-sm', i > 0 && 'border-t-[0.5px] border-line-3')}>
             <span aria-hidden="true" className={cx('flex size-6 shrink-0 items-center justify-center rounded-pill text-[11px] font-semibold', who === 'Assistant' ? 'bg-assigned-bg text-assigned-ink' : 'bg-soft-2 text-text-2')}>

@@ -20,7 +20,7 @@ const FORM_FIELDS = new Set(Object.keys(EMPTY))
  * It opens in the demo dialog (DemoCta.jsx), which passes its own title and description
  * components so the dialog is named by the form's heading; focus starts on the Name field.
  */
-export function InquiryForm({ Heading = 'h2', Description = 'p' }) {
+export function InquiryForm({ Heading = 'h2', Description = 'p', autoFocus = true }) {
   const [idempotencyKey, setIdempotencyKey] = useState(null)
   const successRef = useRef(null)
   const [banner, setBanner] = useState(null) // error message shown above the submit button
@@ -66,14 +66,15 @@ export function InquiryForm({ Heading = 'h2', Description = 'p' }) {
     setBanner(null)
   }
 
-  // A plan's "Request a demo" on /pricing links here as /subscriptions?package=<code>#demo:
-  // pick that package. Either way the form opens with focus on the Name field.
+  // A plan's "Request a demo" links here as /demo?package=<code>: pick that package. In a dialog
+  // the form opens with focus on the Name field; on the /demo page it does not jump there.
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get('package')
     if (PLANS.some((p) => p.code === code)) setValue('package', code)
+    if (!autoFocus) return
     const id = setTimeout(() => setFocus('name'))
     return () => clearTimeout(id)
-  }, [setValue, setFocus])
+  }, [setValue, setFocus, autoFocus])
 
   useEffect(() => {
     if (send.isSuccess) successRef.current?.focus()

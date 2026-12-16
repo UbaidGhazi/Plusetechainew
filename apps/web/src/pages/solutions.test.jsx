@@ -54,7 +54,7 @@ describe.each(SOLUTIONS.map((s) => [s.slug, s]))('/solutions/%s', (slug, solutio
 
   it('links Request a demo to the form with this plan and Try the demo to the demo page', () => {
     renderAt(`/solutions/${slug}`)
-    expect(screen.getByRole('link', { name: `Request a demo of ${plan.name}` })).toHaveAttribute('href', `/subscriptions?package=${plan.code}#demo`)
+    expect(screen.getByRole('link', { name: `Request a demo of ${plan.name}` })).toHaveAttribute('href', `/demo?package=${plan.code}`)
     expect(screen.getByRole('link', { name: `Try the demo: ${plan.name}` })).toHaveAttribute('href', `/solutions/${slug}/demo`)
   })
 

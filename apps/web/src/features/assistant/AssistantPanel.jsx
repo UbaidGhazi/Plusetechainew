@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import mark from '../../assets/deskavo-mark.png'
+import mark from '../../assets/deskavo-mark.svg'
 import teamOne from '../../assets/team-1.webp'
 import teamTwo from '../../assets/team-2.webp'
 import { cx } from '../../lib/cx.js'
@@ -173,7 +173,7 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
         </button>
         <span className="flex shrink-0 -space-x-3" aria-hidden="true">
           <span className="grid size-9 place-items-center rounded-pill bg-soft-2 ring-2 ring-page">
-            <img src={mark} alt="" width="142" height="128" className="h-5 w-auto" />
+            <img src={mark} alt="" width="46" height="56" className="h-5 w-auto" />
           </span>
           <Photo src={teamOne} />
           <Photo src={teamTwo} />

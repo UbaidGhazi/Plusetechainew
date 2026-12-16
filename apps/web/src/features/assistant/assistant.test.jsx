@@ -45,7 +45,7 @@ describe('Deskavo assistant answers', () => {
 
   it('shows the demo link when the server says the chat reached its limit', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ state: 'limit', chatId: '0b6f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4' }), { status: 200 }))
-    expect(await assistantReply('one more?', { sessionId: 's' })).toEqual({ kind: 'limit', text: ASSISTANT_COPY.limit, action: { label: 'Request a demo', href: '/subscriptions#demo' } })
+    expect(await assistantReply('one more?', { sessionId: 's' })).toEqual({ kind: 'limit', text: ASSISTANT_COPY.limit, action: { label: 'Request a demo', href: '/demo' } })
   })
 
   it('falls back to Deskavo’s approved answers when the API isn’t there', async () => {
@@ -56,7 +56,7 @@ describe('Deskavo assistant answers', () => {
     const pricing = await assistantReply('How much does it cost?', { ask })
     expect(pricing).toEqual({ kind: 'pricing', text: ASSISTANT_COPY.pricing, action: { label: 'View pricing', href: '/pricing' } })
     expect(pricing.text).not.toMatch(/C\$|\d/)
-    expect(await assistantReply('Can you fix my roof?', { ask })).toEqual({ kind: 'handoff', text: ASSISTANT_COPY.handoff, action: { label: 'Request a demo', href: '/subscriptions#demo' } })
+    expect(await assistantReply('Can you fix my roof?', { ask })).toEqual({ kind: 'handoff', text: ASSISTANT_COPY.handoff, action: { label: 'Request a demo', href: '/demo' } })
   })
 })
 describe('Deskavo assistant chat', () => {
@@ -90,10 +90,10 @@ describe('Deskavo assistant chat', () => {
 
   it('shows the action link on a handoff, and following it closes the panel', async () => {
     const user = userEvent.setup()
-    const { onClose } = renderPanel({ getReply: async () => ({ kind: 'handoff', text: ASSISTANT_COPY.handoff, action: { label: 'Request a demo', href: '/subscriptions#demo' } }) })
+    const { onClose } = renderPanel({ getReply: async () => ({ kind: 'handoff', text: ASSISTANT_COPY.handoff, action: { label: 'Request a demo', href: '/demo' } }) })
     await user.type(screen.getByLabelText('Your question'), 'Can you fix my roof?{Enter}')
     const link = await screen.findByRole('link', { name: 'Request a demo' })
-    expect(link).toHaveAttribute('href', '/subscriptions#demo')
+    expect(link).toHaveAttribute('href', '/demo')
     link.addEventListener('click', (e) => e.preventDefault())
     await user.click(link)
     expect(onClose).toHaveBeenCalled()

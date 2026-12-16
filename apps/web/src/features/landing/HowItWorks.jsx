@@ -274,12 +274,22 @@ export function HowItWorks() {
   // Each time a card becomes the current one, its picture plays again.
   const [plays, setPlays] = useState(() => steps.map(() => 0))
 
-  // Where each card's centre sits in the row, and how far the page scrolls while pinned.
+  const [words, setWords] = useState(0)
+  const headline = HOW.headline.split(' ')
+
+  // Where the row sits for each step: the first card against the left edge, the last against the
+  // right edge, and every card between them in the centre. Also how far the page scrolls while pinned.
   const measure = () => {
     const cards = row.current ? [...row.current.children] : []
-    const centers = cards.map((c) => c.offsetLeft + c.offsetWidth / 2)
-    const travel = centers.length ? (centers[centers.length - 1] - centers[0]) * SLIDE : 0
-    return { centers, travel }
+    const vw = viewport.current?.clientWidth ?? 0
+    const pad = vw < 640 ? 16 : 32
+    const spots = cards.map((c, i) => {
+      if (i === 0) return pad - c.offsetLeft
+      if (i === cards.length - 1) return vw - pad - (c.offsetLeft + c.offsetWidth)
+      return vw / 2 - (c.offsetLeft + c.offsetWidth / 2)
+    })
+    const travel = spots.length > 1 ? Math.max(0, spots[0] - spots[spots.length - 1]) * SLIDE : 0
+    return { spots, travel }
   }
 
   useEffect(() => {
@@ -290,15 +300,20 @@ export function HowItWorks() {
       const el = pin.current
       if (!el || !viewport.current) return
       const vh = window.innerHeight
-      const { centers, travel } = measure()
+      const { spots, travel } = measure()
       el.style.height = `${Math.round(vh + travel)}px`
-      const p = travel ? clamp01(-el.getBoundingClientRect().top / travel) : 0
-      // Slide so the current card (between two steps: the point between them) sits in the centre.
+      const top = el.getBoundingClientRect().top
+      // The headline writes itself in, word by word, as the panel comes up the screen; it is
+      // complete before the panel pins and the cards start to move.
+      const k = Math.round(clamp01((vh * 0.92 - top) / (vh * 0.55)) * headline.length)
+      setWords((w) => (w === k ? w : k))
+      const p = travel ? clamp01(-top / travel) : 0
+      // Slide between the row's spots for the two steps either side of the scroll position.
       const f = p * last
       const i = Math.min(Math.floor(f), last)
-      const c = centers.length ? centers[i] + ((centers[Math.min(i + 1, last)] ?? centers[i]) - centers[i]) * (f - i) : 0
+      const x = spots.length ? spots[i] + ((spots[Math.min(i + 1, last)] ?? spots[i]) - spots[i]) * (f - i) : 0
       el.style.setProperty('--how-p', p.toFixed(4))
-      el.style.setProperty('--how-x', `${(viewport.current.clientWidth / 2 - c).toFixed(1)}px`)
+      el.style.setProperty('--how-x', `${x.toFixed(1)}px`)
       const step = Math.round(f)
       if (step !== shown) {
         shown = step
@@ -317,7 +332,7 @@ export function HowItWorks() {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)
     }
-  }, [last])
+  }, [last, headline.length])
 
   // A number on the line scrolls the page to that step's card.
   const goTo = (i) => {
@@ -337,24 +352,28 @@ export function HowItWorks() {
 
   return (
     <section id="how" data-nav-tone="sky" aria-labelledby="how-title" className="how-sky relative scroll-mt-16 rounded-[28px_28px_40px_40px] text-white">
-      {/* White fading into sky blue before the panel pins. */}
-      <div aria-hidden="true" className="h-40 sm:h-56" />
+      {/* A short white-to-sky-blue fade, so the heading sits close to the hero. */}
+      <div aria-hidden="true" className="h-10 sm:h-12" />
 
       <div ref={pin} className="relative">
-        <div className="sticky top-0 flex h-dvh flex-col justify-center overflow-hidden pt-20 pb-6">
-          <div className="mx-auto max-w-3xl px-6 text-center">
+        <div className="sticky top-0 flex h-dvh flex-col justify-start overflow-hidden pt-20 pb-6 sm:pt-22">
+          <div className="mx-auto max-w-5xl px-6 text-center">
             <p className="how-tag inline-flex items-center gap-2 rounded-pill px-4 py-1.5 text-sm font-semibold">
               <span aria-hidden="true" className="size-1.5 rounded-pill bg-white" />
               {HOW.tag}
             </p>
-            <h2 id="how-title" className="mt-4 text-[1.75rem] leading-[1.1] font-semibold tracking-[-0.035em] text-balance text-white sm:text-4xl lg:text-[2.75rem]">
-              {HOW.headline}
+            <h2 id="how-title" aria-label={HOW.headline} className="mt-4 text-[1.9rem] leading-[1.08] font-semibold tracking-[-0.035em] text-balance text-white sm:text-5xl lg:text-[3.5rem]">
+              {headline.map((w, n) => (
+                <span key={n} aria-hidden="true" className={cx('how-word', n < words && 'how-word-on')}>
+                  {w}{n < headline.length - 1 ? ' ' : ''}
+                </span>
+              ))}
             </h2>
-            <p className="how-sub mx-auto mt-3 max-w-xl text-[0.9375rem] leading-snug text-balance text-white/75 sm:text-[1.0625rem]">{HOW.sub}</p>
+            <p className={cx('how-sub how-word mx-auto mt-3 max-w-2xl text-[0.9375rem] leading-snug text-balance text-white/80 sm:mt-4 sm:text-lg', words >= headline.length && 'how-word-on')}>{HOW.sub}</p>
           </div>
 
           {/* The line: it fills as you scroll; each number jumps to its card. */}
-          <div className="mx-auto mt-5 w-full max-w-xl px-8 sm:mt-8">
+          <div className="mx-auto mt-5 w-full max-w-xl px-8 sm:mt-6">
             <div className="relative flex items-center justify-between">
               <span aria-hidden="true" className="absolute inset-x-3 top-1/2 h-0.5 -translate-y-1/2 overflow-hidden rounded-pill bg-white/20">
                 <span className="how-line block h-full rounded-pill bg-white" />
@@ -378,37 +397,43 @@ export function HowItWorks() {
             </div>
           </div>
 
-          <div ref={viewport} className="mt-6 w-full sm:mt-8">
-            <ol ref={row} className="how-row relative flex w-max gap-4 sm:gap-8">
+          <div ref={viewport} className="mt-6 w-full sm:mt-6">
+            <ol ref={row} className="how-row relative flex w-max gap-4 sm:gap-6">
               {steps.map((s, i) => {
                 const Scene = SCENES[s.key]
                 return (
-                  <li key={s.key} className={cx('how-card w-[82vw] max-w-[22rem] shrink-0 sm:w-[22rem]', i === active && 'how-card-on')}>
-                    <div aria-hidden="true" className="how-pic relative flex h-[min(18rem,36dvh)] items-center justify-center overflow-hidden rounded-[28px] sm:h-[13.5rem] sm:rounded-[24px]">
-                      <span className="absolute bottom-2.5 left-3 z-10 rounded-pill bg-page/85 px-2 py-0.5 text-[0.625rem] text-text-2">Sample</span>
+                  <li
+                    key={s.key}
+                    className={cx(
+                      'how-card how-tile relative flex shrink-0 flex-col overflow-hidden rounded-[30px]',
+                      'h-[clamp(24rem,calc(100dvh-370px),34rem)] w-[78vw] max-w-[22rem]',
+                      'sm:h-[clamp(20rem,calc(100dvh-365px),36rem)] sm:w-[clamp(17rem,calc((100dvh-365px)*0.78),27rem)] sm:max-w-none',
+                      // Short laptop screens: the line under the headline hides, so the cards get its room.
+                      '[@media(min-width:640px)_and_(max-height:680px)]:h-[calc(100dvh-300px)] [@media(min-width:640px)_and_(max-height:680px)]:w-[20rem]',
+                      i === active && 'how-card-on',
+                    )}
+                  >
+                    {/* Portrait card: the picture takes the top two-thirds, then a short fade into dark navy
+                        glass that holds the title, one or two lines of text and the agents' icons. */}
+                    <div aria-hidden="true" className="how-pic relative flex basis-[66%] flex-none items-center justify-center overflow-hidden">
+                      <span className="absolute bottom-6 left-3 z-10 rounded-pill bg-page/85 px-2 py-0.5 text-[0.625rem] text-text-2">Sample</span>
                       <div key={plays[i]} className={cx('how-fit w-[24rem] shrink-0', s.key === 'schedule' && 'how-fit-tall')}>
                         <Scene />
                       </div>
                     </div>
-                    <div className="mt-5 flex gap-4 px-1 sm:mt-4 sm:block">
-                      {/* On phones each card also carries its number. */}
-                      <span aria-hidden="true" className="pt-1 font-mono text-sm text-white/55 sm:hidden">
-                        {String(i + 1).padStart(2, '0')}
-                      </span>
-                      <div>
-                        <h3 className="text-xl font-semibold tracking-[-0.01em] text-white sm:text-[1.0625rem]">{s.title}</h3>
-                        <p className="mt-1.5 text-base leading-snug text-white/75 sm:mt-1 sm:text-[0.9375rem]">{s.short}</p>
-                        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Agents in this step">
+                    <div className="how-tile-text relative flex min-h-0 flex-1 flex-col justify-end px-5 pb-5 sm:px-6 sm:pb-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <h3 className="text-lg leading-tight font-semibold tracking-[-0.01em] text-white sm:text-xl">{s.title}</h3>
+                        <ul className="how-chips flex shrink-0 gap-1 pt-0.5" aria-label="Agents in this step">
                           {s.agents.map((code) => (
-                            <li key={code} className="inline-flex items-center gap-1.5 rounded-pill border border-white/15 bg-white/10 py-0.5 pr-2.5 pl-0.5 text-xs font-medium">
-                              <span className={cx('how-agent grid size-5 place-items-center rounded-pill', `how-agent-${code}`)}>
-                                <AgentIcon code={code} className="size-3" />
-                              </span>
-                              {planByCode(code)?.name}
+                            <li key={code} title={planByCode(code)?.name} className={cx('how-agent grid size-6 place-items-center rounded-pill ring-1 ring-white/25', `how-agent-${code}`)}>
+                              <AgentIcon code={code} className="size-3" />
+                              <span className="sr-only">{planByCode(code)?.name}</span>
                             </li>
                           ))}
                         </ul>
                       </div>
+                      <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-white/75 sm:text-[0.9375rem]">{s.short}</p>
                     </div>
                   </li>
                 )

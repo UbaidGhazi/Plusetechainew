@@ -38,7 +38,8 @@ export const routes = [
   { path: '/pricing', ...page(() => import('./pages/Pricing.jsx')) },
   // Plan request (step 6): no account is created until Deskavo approves it.
   { path: '/signup', ...page(() => import('./pages/Signup.jsx')) },
-  // Solutions: the landing navbar and footer around lazy-loaded product pages.
+  // Solutions, the demo request page, the demos and Trust and support: the landing navbar and
+  // footer around lazy-loaded pages.
   {
     lazy: async () => ({ Component: (await import('./layouts/SiteLayout.jsx')).SiteLayout }),
     hydrateFallbackElement: <PageLoading />,
@@ -46,6 +47,9 @@ export const routes = [
       { path: '/solutions', ...page(() => import('./pages/Solutions.jsx')) },
       { path: '/solutions/:slug', ...page(() => import('./pages/Solution.jsx')) },
       { path: '/solutions/:slug/demo', ...page(() => import('./pages/SolutionDemo.jsx')) },
+      { path: '/demo', ...page(() => import('./pages/DemoRequest.jsx')) },
+      { path: '/demos', ...page(() => import('./pages/Demos.jsx')) },
+      { path: '/trust', ...page(() => import('./pages/Trust.jsx')) },
     ],
   },
   {

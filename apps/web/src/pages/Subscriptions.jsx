@@ -4,16 +4,12 @@ import { Hero } from '../features/landing/Hero.jsx'
 import { AgentsSection } from '../features/landing/AgentsSection.jsx'
 import { BusinessesSection } from '../features/landing/BusinessesSection.jsx'
 import { HowItWorks } from '../features/landing/HowItWorks.jsx'
-import { TrustSection } from '../features/landing/TrustSection.jsx'
 import { FaqSection } from '../features/landing/FaqSection.jsx'
-import { DemosSection } from '../features/landing/DemosSection.jsx'
 import { IndustriesSection } from '../features/landing/IndustriesSection.jsx'
-import { PlansSection } from '../features/landing/PlansSection.jsx'
 import { Footer } from '../features/landing/Footer.jsx'
 import { SiteAssistant } from '../features/assistant/SiteAssistant.jsx'
 import { DemoCta } from '../features/landing/DemoCta.jsx'
 import { WhySection } from '../features/landing/WhySection.jsx'
-import { PromiseSection } from '../features/landing/PromiseSection.jsx'
 import { GrowthSection } from '../features/landing/GrowthSection.jsx'
 import { usePageMeta } from '../lib/seo.js'
 
@@ -21,10 +17,15 @@ import { usePageMeta } from '../lib/seo.js'
 export default function Subscriptions() {
   usePageMeta('/subscriptions')
   // Arriving from another page with a section in the link (/subscriptions#how from /pricing):
-  // jump there once the page has rendered. #demo opens the demo request form (DemoCta).
+  // jump there once the page has rendered. Links shared before the demo form, the demos and
+  // Trust and support had their own pages forward there.
   useEffect(() => {
     const id = window.location.hash.slice(1)
-    if (id && id !== 'demo') document.getElementById(id)?.scrollIntoView()
+    const moved = { demo: '/demo', demos: '/demos', trust: '/trust', 'your-data': '/trust#your-data', support: '/trust#support', billing: '/trust#billing', plans: '/pricing' }
+    if (moved[id]) {
+      const [path, section] = moved[id].split('#')
+      window.location.replace(`${path}${window.location.search}${section ? `#${section}` : ''}`)
+    } else if (id) document.getElementById(id)?.scrollIntoView()
   }, [])
 
   return (
@@ -36,26 +37,18 @@ export default function Subscriptions() {
       <main id="main">
         <Hero />
         {/* Page order from the website review (09 Dec 2026): hero, how it works, the eight assistants,
-            demos, the multi-business dashboard, industries, plan comparison, trust and support, FAQ,
-            final call to action. Why Deskavo, the growth stats and the promise sit between them. */}
-        {/* Everything after the hero slides up over it (see .hero-cover in index.css). */}
-        <div className="hero-cover">
-          <HowItWorks />
-          <AgentsSection />
-          <DemosSection />
-          <BusinessesSection />
-          <GrowthSection />
-          <IndustriesSection />
-          <PlansSection />
-          <WhySection />
-          {/* The rest rides up over Why Deskavo the same way (.why-cover in index.css). */}
-          <div className="why-cover">
-            <TrustSection />
-            <FaqSection />
-            <PromiseSection />
-            <DemoCta />
-          </div>
-        </div>
+            the multi-business dashboard, industries, FAQ, final call to action. Why Deskavo, the
+            growth stats sit between them. The demos, the plan comparison and Trust and support have
+            their own pages (16 Dec 2026), reached from the navbar and footer. Sections scroll
+            normally: nothing pins or slides over another (the promise quote went on 16 Dec 2026). */}
+        <HowItWorks />
+        <AgentsSection />
+        <BusinessesSection />
+        <GrowthSection />
+        <IndustriesSection />
+        <WhySection />
+        <FaqSection />
+        <DemoCta />
       </main>
       <div className="cta-dark relative z-10">
         <Footer />

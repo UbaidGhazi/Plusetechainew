@@ -344,7 +344,7 @@ export const TRUST = {
         'Customers reach support from the Support link at the foot of their dashboard.',
         'Before you subscribe, ask us anything through the demo request form.',
       ],
-      link: { href: '/subscriptions#demo', label: 'Contact us' },
+      link: { href: '/demo', label: 'Contact us' },
     },
     {
       id: 'billing',
@@ -364,18 +364,28 @@ export const TRUST = {
 /** Questions and answers before the final call to action. `{live}` is filled with the plans available now. */
 export const FAQ = {
   tag: 'FAQ',
-  headline: 'Questions, answered.',
+  headline: 'Frequently asked questions',
+  sub: 'Grouped by topic. Pick one to see its questions.',
+  help: 'Still need help? Chat with us.',
+  // Topics in the order they are shown; each question names its topic. The questions keep their
+  // order (the assistant's knowledge numbers them faq:site:1 to 10).
+  groups: [
+    { id: 'start', label: 'Getting started' },
+    { id: 'assistant', label: 'How the assistant works' },
+    { id: 'billing', label: 'Plans and billing' },
+    { id: 'data', label: 'Your data' },
+  ],
   items: [
-    { q: 'Which plans can I start today?', a: 'Available now: {live}. The other assistants are coming soon; you can request a demo of any of them.' },
-    { q: 'Will customers know they are talking to an AI?', a: 'Yes. The AI Receptionist says it is an AI at the start of every call, and website chat replies are labelled as AI.' },
-    { q: 'What does the AI answer, and what goes to my team?', a: 'It answers only from the information you approve. Prices, advice, availability and anything new go to your team as a lead with an owner and a due time.' },
-    { q: 'Does it book appointments by itself?', a: 'No. Booking requests go to your team, who confirm each appointment based on availability.' },
-    { q: 'What happens when I reach my monthly allowance?', a: 'We let you know at 80%. At the limit, each plan says what happens: for example, calls go to voicemail and your callback inbox, or website visitors see a contact form. Nothing is charged automatically.' },
-    { q: 'Can I manage more than one business?', a: 'Yes. One dashboard shows the leads, calls, chats and usage of each business you run, and each business’s records are kept separate.' },
-    { q: 'Do you record calls or keep chat messages?', a: 'No. We keep the details your team needs to follow up (name, contact details and request), not call recordings, transcripts or chat message text.' },
-    { q: 'How do I get started?', a: 'Choose a plan or request a free 30-minute demo. We set up your channels, approved answers and routing with you, then walk your team through it.' },
-    { q: 'Is there a setup fee?', a: 'Some plans have a one-time setup fee. Each plan’s monthly price and setup fee are on the pricing page, in Canadian dollars before tax.' },
-    { q: 'How do I change or cancel my plan?', a: 'Contact us. Cancellation terms are confirmed with you before your plan starts.' },
+    { group: 'start', q: 'Which plans can I start today?', a: 'Available now: {live}. The other assistants are coming soon; you can request a demo of any of them.' },
+    { group: 'assistant', q: 'Will customers know they are talking to an AI?', a: 'Yes. The AI Receptionist says it is an AI at the start of every call, and website chat replies are labelled as AI.' },
+    { group: 'assistant', q: 'What does the AI answer, and what goes to my team?', a: 'It answers only from the information you approve. Prices, advice, availability and anything new go to your team as a lead with an owner and a due time.' },
+    { group: 'assistant', q: 'Does it book appointments by itself?', a: 'No. Booking requests go to your team, who confirm each appointment based on availability.' },
+    { group: 'billing', q: 'What happens when I reach my monthly allowance?', a: 'We let you know at 80%. At the limit, each plan says what happens: for example, calls go to voicemail and your callback inbox, or website visitors see a contact form. Nothing is charged automatically.' },
+    { group: 'start', q: 'Can I manage more than one business?', a: 'Yes. One dashboard shows the leads, calls, chats and usage of each business you run, and each business’s records are kept separate.' },
+    { group: 'data', q: 'Do you record calls or keep chat messages?', a: 'No. We keep the details your team needs to follow up (name, contact details and request), not call recordings, transcripts or chat message text.' },
+    { group: 'start', q: 'How do I get started?', a: 'Choose a plan or request a free 30-minute demo. We set up your channels, approved answers and routing with you, then walk your team through it.' },
+    { group: 'billing', q: 'Is there a setup fee?', a: 'Some plans have a one-time setup fee. Each plan’s monthly price and setup fee are on the pricing page, in Canadian dollars before tax.' },
+    { group: 'billing', q: 'How do I change or cancel my plan?', a: 'Contact us. Cancellation terms are confirmed with you before your plan starts.' },
   ],
 }
 
@@ -400,9 +410,20 @@ export const FOOTER = {
 }
 
 /** Dark call to action above the footer; the round arrow opens the demo request form. */
+/** /demo: the demo request page around the form. */
+export const DEMO_PAGE = {
+  tag: 'Request a demo',
+  title: 'See Deskavo with your own calls and leads.',
+  steps: [
+    { title: 'Send the form', text: 'Tell us about your business and which channels you want covered.' },
+    { title: 'We contact you', text: 'A member of the Deskavo team gets in touch to understand what you need.' },
+    { title: 'A free 30-minute demo', text: 'We show how Deskavo answers your calls, chats and forms, and keeps leads organized.' },
+  ],
+}
+
 export const DEMO_CTA = {
   lead: 'See every lead',
   soft: 'you are missing',
   text: 'No pitch deck and no pressure. A free 30-minute demo of how Deskavo answers your calls, chats and forms, and keeps your leads organized for follow-up.',
-  open: 'Open the demo request form',
+  open: 'Request a demo',
 }

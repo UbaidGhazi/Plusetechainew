@@ -43,6 +43,18 @@ export const PAGE_META = {
     title: 'WhatsApp Lead Desk demo · Deskavo',
     description: 'Play the customer, then answer as staff with saved replies, labels and a booking. Sample data.',
   },
+  '/demo': {
+    title: 'Request a demo · Deskavo',
+    description: 'Tell us about your business and what you need. A member of the Deskavo team will contact you to arrange a free demo.',
+  },
+  '/demos': {
+    title: 'Try the demos · Deskavo',
+    description: 'Working demos of the AI Receptionist, Website Lead Desk and WhatsApp Lead Desk, with sample businesses and sample data.',
+  },
+  '/trust': {
+    title: 'Trust and support · Deskavo',
+    description: 'What Deskavo keeps, how each business stays separate, how support works and how plans and billing work.',
+  },
   '/signup': {
     title: 'Choose a plan · Deskavo',
     description: 'Choose a Deskavo plan and send your request. We confirm the details with you before anything starts.',

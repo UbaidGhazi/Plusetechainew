@@ -75,28 +75,6 @@
   .pillar-lines { --line: 0.5px; }
 }
 
-/* Scroll (driven by Hero.jsx): movement only, no fading or blur. --q: the copy lifts while the
-   dashboard rises into the space it leaves and grows a little. --p: the pinned hero eases back as
-   the next section slides over it. */
-.hero { --q: 0; --p: 0; }
-.hero-stage {
-  transform: translateY(calc(var(--p) * 40px)) scale(calc(1 - var(--p) * 0.05));
-  transform-origin: 50% 100%;
-  will-change: transform;
-}
-.hero-copy { transform: translateY(calc(var(--q) * -60px)); }
-.hero-window {
-  transform: translateY(calc(var(--q) * -110px)) scale(calc(1 + var(--q) * 0.04));
-  transform-origin: 50% 0;
-}
-/* The sections after the hero ride up over it like a sheet. */
-.hero-cover {
-  position: relative;
-  z-index: 10;
-  background: var(--color-page);
-  border-radius: 28px 28px 0 0;
-  box-shadow: 0 -24px 48px -24px rgb(76 29 149 / 0.25), 0 -0.5px 0 var(--color-line-3);
-}
 /* Agent cards round the hero dashboard (features/landing/AgentCards.jsx). */
 .agent-amber { color: #ffb35c; }
 .agent-lilac { color: #c4a5ff; }
@@ -157,19 +135,36 @@
   #agents .scene-move { animation-duration: 650ms !important; }
 }
 
-/* Business dashboard section (features/landing/BusinessesSection.jsx). */
+/* Business dashboard section (features/landing/BusinessesSection.jsx): the site's cream, sky blue and
+   peach, with the sample dashboard as frosted glass over soft colour. */
+.biz-bg {
+  background:
+    radial-gradient(42% 50% at 0% 35%, rgb(196 224 250 / 0.7), transparent 70%),
+    radial-gradient(45% 40% at 100% 58%, rgb(253 214 190 / 0.6), transparent 70%),
+    linear-gradient(180deg, #fffdfa 0%, #fdf7f1 50%, #f7f3ee 100%);
+}
+.biz-tag { background: rgb(255 255 255 / 0.7); box-shadow: 0 2px 10px -4px rgb(20 19 66 / 0.2); }
+.biz-chip { background: rgb(255 255 255 / 0.6); border-color: rgb(255 255 255 / 0.9); box-shadow: 0 4px 14px -10px rgb(20 19 66 / 0.35); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .biz-lines {
-  background: linear-gradient(90deg, rgb(124 77 230 / 0.12) 1px, transparent 1px) 0 0 / 14px 100%;
+  background: linear-gradient(90deg, rgb(55 101 235 / 0.1) 1px, transparent 1px) 0 0 / 14px 100%;
   -webkit-mask: linear-gradient(to bottom, transparent, #000 40%, #000 60%, transparent);
   mask: linear-gradient(to bottom, transparent, #000 40%, #000 60%, transparent);
 }
 .biz-glow {
   background:
-    radial-gradient(35% 45% at 15% 30%, rgb(38 109 240 / 0.14), transparent 70%),
-    radial-gradient(35% 45% at 85% 75%, rgb(155 105 255 / 0.18), transparent 70%);
-  filter: blur(8px);
+    radial-gradient(38% 48% at 12% 28%, rgb(127 182 245 / 0.45), transparent 70%),
+    radial-gradient(38% 48% at 88% 78%, rgb(251 190 150 / 0.5), transparent 70%);
+  filter: blur(14px);
 }
-.biz-summary { background: linear-gradient(135deg, rgb(255 255 255 / 0.8), rgb(241 235 255 / 0.7)); }
+.biz-glass {
+  background: linear-gradient(150deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.5));
+  border: 1px solid rgb(255 255 255 / 0.85);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 40px 90px -45px rgb(20 19 66 / 0.45);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  backdrop-filter: blur(22px) saturate(1.3);
+}
+.biz-card { background: rgb(255 255 255 / 0.62); border: 0.5px solid rgb(255 255 255 / 0.95); box-shadow: 0 10px 24px -20px rgb(20 19 66 / 0.35); }
+.biz-summary { background: linear-gradient(135deg, rgb(234 244 254 / 0.9), rgb(253 236 224 / 0.75)); }
 @keyframes biz-in { from { opacity: 0; translate: 0 8px; } }
 .biz-in { animation: biz-in 450ms var(--ease-out-soft) both; }
 
@@ -217,21 +212,49 @@
 
 /* Dark call to action and footer (DemoCta.jsx, Footer.jsx): near-black, thin type. */
 .cta-dark { background: var(--color-navy); }
+/* The footer: navy with a soft sky-blue glow rising from the bottom. */
+.foot-sky {
+  background:
+    radial-gradient(60% 70% at 50% 120%, rgb(127 182 245 / 0.45), transparent 70%),
+    radial-gradient(35% 50% at 100% 100%, rgb(159 202 246 / 0.25), transparent 70%),
+    linear-gradient(180deg, var(--color-navy) 0%, #1c2a6b 100%);
+}
 /* Short rules either side of the soft second line, as in the brand reference. */
 .cta-rule { position: relative; }
 @media (min-width: 1024px) {
   .cta-rule::before, .cta-rule::after {
-    content: ""; position: absolute; top: 55%; width: 4.5rem; height: 1px; background: rgb(255 255 255 / 0.3);
+    content: ""; position: absolute; top: 55%; width: 4.5rem; height: 1px; background: rgb(20 19 66 / 0.3);
   }
   .cta-rule::before { left: -6rem; }
   .cta-rule::after { right: -6rem; }
 }
-/* Round arrow that opens the form: thin ring that fills softly on hover. */
-.cta-orb {
-  border: 1px solid rgb(255 255 255 / 0.25);
-  transition: background-color 400ms var(--ease-out-soft), border-color 400ms var(--ease-out-soft), scale 400ms var(--ease-out-soft);
+/* The call to action (DemoCta.jsx): the FAQ's cream at the top, sky blue behind the words, then a
+   last band that runs from that sky blue into the footer's navy. */
+.cta-sky {
+  background:
+    radial-gradient(45% 25% at 0% 30%, rgb(255 255 255 / 0.4), transparent 70%),
+    linear-gradient(
+      180deg,
+      #fdf8f3 0%,
+      #eaf4fe 12%,
+      #d6e8fb 30%,
+      #c4ddf9 calc(100% - 26rem),
+      #abcdf5 calc(100% - 22rem),
+      #8cb5ef calc(100% - 18rem),
+      #6b95e2 calc(100% - 14rem),
+      #4c70c9 calc(100% - 10.5rem),
+      #34489c calc(100% - 7rem),
+      #222a6c calc(100% - 3.5rem),
+      var(--color-navy) 100%
+    );
 }
-.cta-orb:hover { background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.6); scale: 1.05; }
+.cta-soft { color: #2d55c8; }
+/* Navy round arrow that opens the form, with a soft sky glow; it grows a little on hover. */
+.cta-orb {
+  box-shadow: 0 18px 40px -14px rgb(20 19 66 / 0.6), 0 0 0 10px rgb(255 255 255 / 0.35);
+  transition: box-shadow 400ms var(--ease-out-soft), scale 400ms var(--ease-out-soft);
+}
+.cta-orb:hover { scale: 1.05; box-shadow: 0 22px 46px -14px rgb(20 19 66 / 0.7), 0 0 0 14px rgb(255 255 255 / 0.45); }
 .cta-orb-arrow { transition: translate 400ms var(--ease-out-soft); }
 .cta-orb:hover .cta-orb-arrow { translate: 2px -2px; }
 .foot-big .foot-arrow { transition: translate 400ms var(--ease-out-soft); }
@@ -433,52 +456,41 @@
   background: var(--why-bg);
 }
 
-/* Why Deskavo pins like the hero; its content lifts and fades as the next sheet covers it. */
-.why-section { --w: 0; }
-.why-stage {
-  opacity: calc(1 - var(--w) * 0.7);
-  transform: translateY(calc(var(--w) * -90px)) scale(calc(1 - var(--w) * 0.06));
-  transform-origin: 50% 100%;
-  will-change: transform, opacity;
-}
-/* The sections after Why Deskavo ride up over it, like the sheet after the hero. */
-.why-cover {
-  position: relative;
-  z-index: 10;
-  background: var(--color-page);
-  border-radius: 28px 28px 0 0;
-  box-shadow: 0 -24px 48px -24px rgb(0 0 0 / 0.45), 0 -0.5px 0 var(--color-line-3);
-}
-.why-cover > :first-child { border-radius: 28px 28px 0 0; }
 
-/* The promise (PromiseSection.jsx): a fine dot grid behind a large serif line. */
-.promise-dots {
-  background-color: var(--color-page);
-  background-image: radial-gradient(rgb(36 38 41 / 0.13) 0.8px, transparent 0.9px);
-  background-size: 16px 16px;
-}
-.promise-serif {
-  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, Cambria, "Times New Roman", serif;
-  font-weight: 400;
-}
-.promise-fade { color: #7b8494; }
 
 /* Built to grow (GrowthSection.jsx): the blue line draws upward and the ruled area under it
    fills in with --g (0 → 1, from scrolling). */
 .growth { --g: 0; }
+.growth-bg {
+  background:
+    radial-gradient(50% 45% at 85% 60%, rgb(196 224 250 / 0.55), transparent 70%),
+    linear-gradient(180deg, #f7f3ee 0%, #fbf7f2 20%, #fffcf8 55%, #fffdfa 100%);
+}
+.growth-stat { border-left-color: #7fb6f5; }
+/* The chart fades out at its foot and sides, so it melts into the next section instead of ending in a line. */
+.growth-chart {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent);
+}
+.growth-area {
+  -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
+}
 .growth-line {
-  stroke: var(--color-blue);
-  stroke-width: 2.25px;
+  stroke-width: 3px;
   stroke-dasharray: 1;
   stroke-dashoffset: calc(1 - var(--g));
 }
 .growth-area { clip-path: inset(0 calc((1 - var(--g)) * 100%) 0 0); }
-.growth-rule { fill: rgb(38 109 240 / 0.22); }
-.growth-wash-top { stop-color: rgb(38 109 240 / 0.12); }
-.growth-wash-bottom { stop-color: rgb(38 109 240 / 0.02); }
+.growth-glow { stroke: rgb(127 182 245 / 0.35); stroke-width: 12px; filter: blur(4px); }
+.growth-stroke-start { stop-color: #9fcaf6; }
+.growth-stroke-mid { stop-color: #3765eb; }
+.growth-stroke-end { stop-color: #141342; }
+.growth-rule { fill: rgb(20 19 66 / 0.12); }
+.growth-wash-top { stop-color: rgb(127 182 245 / 0.38); }
+.growth-wash-bottom { stop-color: rgb(196 224 250 / 0.04); }
 
 @media (prefers-reduced-motion: reduce) {
-  .why-stage { opacity: 1; transform: none; }
   .growth-line { stroke-dashoffset: 0; }
   .growth-area { clip-path: none; }
 }
@@ -587,8 +599,6 @@
 /* Navbar buttons in the hero style: the white one keeps dark text. */
 .nav-cta.hero-secondary { color: var(--color-dark-1); }
 .nav-cta.hero-primary:hover, .nav-cta.hero-secondary:hover { translate: 0 -1px; }
-/* Smooth the scroll movement: each wheel step eases instead of jumping. */
-.hero-stage, .hero-copy, .hero-window { transition: transform 380ms cubic-bezier(0.22, 0.8, 0.3, 1); }
 
 /* How it works (features/landing/HowItWorks.jsx): white into sky blue into deep navy. The panel
    pins and the cards slide sideways (--how-x, --how-p set by the component), the current card
@@ -596,7 +606,7 @@
 .how-sky {
   --how-p: 0;
   --how-x: 0px;
-  background: linear-gradient(180deg, #ffffff 0, #e3f0fd 50px, #a3cdf5 110px, #6aa2ec 170px, #4479e0 240px, #3a68d8 420px,
+  background: linear-gradient(180deg, #ffffff 0, #cfe4fb 24px, #8fbdf2 60px, #5a92e8 100px, #4479e0 140px, #3a68d8 320px,
     #2f5bcc 30%, #2a4cb4 48%, #223a8c 66%, #18235c 84%, #0e1230 100%);
 }
 .how-tag {
@@ -609,17 +619,31 @@
 .how-node-off { background: rgb(20 30 90 / 0.55); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35); }
 .how-node-on { box-shadow: 0 0 0 5px rgb(255 255 255 / 0.2), 0 6px 18px -4px rgb(10 20 60 / 0.55); }
 .how-pic {
-  background: linear-gradient(180deg, #ddecfd 0%, #eef3fb 55%, #fbeee3 100%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7), 0 30px 60px -30px rgb(5 10 40 / 0.65);
+  background: linear-gradient(180deg, #ddecfd 0%, #eef3fb 60%, #e9eef8 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 86%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 86%, transparent 100%);
 }
+/* How it works cards: portrait, the picture fading into dark navy glass, like a photo card. */
+.how-tile {
+  background: linear-gradient(180deg, #c9dcf6 0%, #b5cdf0 56%, #22306f 70%, #121a45 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22), 0 34px 70px -34px rgb(5 10 40 / 0.8);
+}
+.how-tile-text { background: linear-gradient(180deg, rgb(18 26 69 / 0) 0%, rgb(18 26 69 / 0.4) 40%); }
 .how-card { transition: opacity 420ms ease, scale 420ms ease; opacity: 0.45; scale: 0.92; }
 .how-card-on { opacity: 1; scale: 1; }
 .how-fit { scale: 0.6; }
-.how-fit.how-fit-tall { scale: 0.52; }
+.how-fit.how-fit-tall { scale: 0.5; }
+@media (min-height: 860px) { .how-fit { scale: 0.66; } .how-fit.how-fit-tall { scale: 0.56; } }
+/* Short laptop screens: the taller pictures leave no room for the agent tags under each card. */
+/* The headline's words appear one by one as the section comes up the screen (HowItWorks.jsx). */
+.how-word { opacity: 0.08; transition: opacity 260ms ease; }
+.how-word-on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .how-word { opacity: 1; transition: none; } }
 /* Short phone screens: drop the pill and the small sentence so the pinned panel fits. */
 @media (max-width: 639px) and (max-height: 740px) { .how-sub, .how-tag { display: none; } }
+@media (min-width: 640px) and (max-height: 680px) { .how-sub { display: none; } .how-pic { flex-basis: 56%; } }
 /* Phones: larger pictures, as in the reference. */
-@media (max-width: 639px) { .how-fit { scale: 0.74; } .how-fit.how-fit-tall { scale: 0.62; } }
+@media (max-width: 639px) { .how-fit { scale: 0.66; } .how-fit.how-fit-tall { scale: 0.54; } }
 
 /* The eight assistants as one app window (features/landing/AgentsSection.jsx). */
 .agents-window {
@@ -654,4 +678,73 @@
   .agents-extra {
     display: none;
   }
+}
+
+/* Industries: sky blue glass cards on the reference's warm cream, three navy cards with a sky blue
+   glow for contrast, and the phone carousel's arrows and dots (IndustriesSection.jsx). */
+.ind-bg {
+  background:
+    radial-gradient(45% 55% at 100% 55%, rgb(253 214 190 / 0.55), transparent 70%),
+    radial-gradient(40% 50% at 0% 40%, rgb(196 224 250 / 0.6), transparent 70%),
+    linear-gradient(180deg, #fffdfa 0%, #fdf7f1 55%, #fbf3ec 100%);
+}
+.ind-card { box-shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 18px 40px -28px rgb(20 19 66 / 0.35); }
+.ind-card-light { background: linear-gradient(165deg, rgb(255 255 255 / 0.9) 0%, rgb(234 244 254 / 0.85) 60%, rgb(214 233 252 / 0.8) 100%); border: 1px solid rgb(255 255 255 / 0.95); backdrop-filter: blur(8px); }
+.ind-card-light .ind-name { color: var(--color-navy); }
+.ind-card-light .ind-use { color: #55607a; }
+.ind-card-navy {
+  background:
+    radial-gradient(85% 60% at 100% 100%, rgb(127 182 245 / 0.55), transparent 70%),
+    radial-gradient(70% 55% at 0% 0%, rgb(55 101 235 / 0.45), transparent 70%),
+    var(--color-navy);
+  border: 1px solid rgb(157 190 240 / 0.25);
+}
+.ind-card-navy .ind-name { color: #ffffff; }
+.ind-card-navy .ind-use { color: #cdd7f2; }
+.ind-panel { background: rgb(255 255 255 / 0.92); border: 0.5px solid rgb(203 213 234 / 0.9); box-shadow: 0 10px 24px -18px rgb(20 19 66 / 0.35); }
+.ind-notice { background: linear-gradient(135deg, #141342, #23306e); box-shadow: 0 14px 28px -16px rgb(20 19 66 / 0.55); }
+.ind-dark-panel { background: rgb(255 255 255 / 0.1); border: 0.5px solid rgb(255 255 255 / 0.18); }
+.ind-rec { background: #ff5a5f; box-shadow: 0 0 8px rgb(255 90 95 / 0.8); }
+.ind-urgent { background: linear-gradient(135deg, #141342, #2a2a8a); box-shadow: 0 14px 28px -16px rgb(20 19 66 / 0.6); }
+.ind-chip-blue { background: #e3f0fd; color: #1f47b8; }
+.ind-chip-peach { background: #fde6d6; color: #9a4a17; }
+.ind-chip-glass { background: rgb(255 255 255 / 0.14); color: #eef1fb; border: 0.5px solid rgb(255 255 255 / 0.2); }
+.ind-card-light .ind-pic .ind-chip-glass { background: #141342; color: #f3f5fd; }
+.ind-slot { background: #eef5fe; color: #3a4564; }
+.ind-slot-on { background: #3765eb; color: #fff; }
+.ind-check { background: #3765eb; }
+.ind-bubble-in { background: rgb(255 255 255 / 0.95); color: #141342; box-shadow: 0 8px 20px -14px rgb(20 19 66 / 0.4); }
+.ind-bubble-out { background: #141342; color: #f3f5fd; }
+.ind-arrow { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: #ffffff; color: var(--color-navy); border: 0.5px solid rgb(203 213 234 / 0.9); box-shadow: 0 8px 20px -14px rgb(20 19 66 / 0.45); transition: opacity 0.2s; }
+.ind-arrow:disabled { opacity: 0.35; }
+.ind-arrow:focus-visible, .ind-dot:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
+.ind-dot { background: rgb(20 19 66 / 0.18); }
+.ind-dot-on { background: var(--color-navy); }
+
+/* The demo request page (DemoRequest.jsx). */
+.demo-page {
+  background:
+    radial-gradient(45% 55% at 100% 30%, rgb(253 214 190 / 0.5), transparent 70%),
+    radial-gradient(40% 50% at 0% 60%, rgb(196 224 250 / 0.6), transparent 70%),
+    linear-gradient(180deg, #fffdfa 0%, #fbf3ec 100%);
+}
+
+
+/* FAQ (FaqSection.jsx): cream with sky and peach, the mascot, and soft glass rows. */
+.faq-bg {
+  background:
+    radial-gradient(38% 45% at 0% 20%, rgb(196 224 250 / 0.6), transparent 70%),
+    radial-gradient(40% 40% at 100% 50%, rgb(253 214 190 / 0.5), transparent 70%),
+    linear-gradient(180deg, #fffdfa 0%, #fdf8f3 100%);
+}
+.faq-mascot { animation: faq-float 4s ease-in-out infinite; }
+@keyframes faq-float { 50% { translate: 0 -6px; } }
+@media (prefers-reduced-motion: reduce) { .faq-mascot { animation: none; } }
+.faq-item { transition: background-color 0.2s, box-shadow 0.2s; }
+.faq-item:hover { background: rgb(255 255 255 / 0.5); }
+.faq-item[open] {
+  background: linear-gradient(150deg, rgb(255 255 255 / 0.85), rgb(234 244 254 / 0.75));
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.95), 0 14px 30px -22px rgb(20 19 66 / 0.4);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }

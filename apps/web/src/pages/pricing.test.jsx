@@ -17,7 +17,7 @@ describe('pricing page', () => {
       expect(card.getByText(`Monthly allowance: ${plan.limitsText}`)).toBeInTheDocument()
       expect(card.getByText(plan.comingSoon ? 'Coming soon' : 'Available now')).toBeInTheDocument()
       expect(plans[i]).toHaveAttribute('id', `plan-${plan.code}`)
-      expect(card.getByRole('link', { name: `Request a demo of ${plan.name}` })).toHaveAttribute('href', `/subscriptions?package=${plan.code}#demo`)
+      expect(card.getByRole('link', { name: `Request a demo of ${plan.name}` })).toHaveAttribute('href', `/demo?package=${plan.code}`)
     })
   })
 
@@ -53,7 +53,7 @@ describe('pricing page', () => {
   it('has a call to action and the footer, and never shows the private offer or checkout', () => {
     render(<Pricing />)
     expect(screen.getByRole('heading', { name: 'Not sure which plan fits?' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Request a demo ↗/ })).toHaveAttribute('href', '/subscriptions#demo')
+    expect(screen.getByRole('link', { name: /Request a demo ↗/ })).toHaveAttribute('href', '/demo')
     expect(screen.getByRole('contentinfo')).toBeInTheDocument()
     const text = document.body.textContent
     expect(text).not.toMatch(/C\$50(?![0-9])/)

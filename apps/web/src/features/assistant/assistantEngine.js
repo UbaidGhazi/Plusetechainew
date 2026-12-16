@@ -20,7 +20,7 @@ export const ASSISTANT_COPY = {
 }
 
 export const ACTIONS = {
-  demo: { label: 'Request a demo', href: '/subscriptions#demo' },
+  demo: { label: 'Request a demo', href: '/demo' },
   pricing: { label: 'View pricing', href: '/pricing' },
   signin: { label: 'Sign in', href: '/login' },
 }
