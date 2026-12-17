@@ -130,7 +130,8 @@ export const SAMPLE = {
 export const BUSINESSES_INTRO = {
   tag: 'One dashboard',
   headline: 'Multiple businesses. One powerful dashboard.',
-  sub: 'Manage customer inquiries, calls, conversations, appointments and subscription usage across your businesses from one centralized workspace. Monitor performance, assign responsibilities and track outstanding customer requests while keeping each business’s information organized and separate.',
+  // Two sentences (website review, 17 Dec 2026).
+  sub: 'See customer inquiries and follow-ups across your businesses in one workspace. Each business’s information stays separate.',
   cta: 'Request a demo',
 }
 
@@ -289,6 +290,8 @@ export const DEMOS = {
   headline: 'Try the assistants yourself.',
   sub: 'Working demos with sample businesses and sample data.',
   cta: 'Try the demo',
+  sample: 'Every demo uses a sample business and sample data.',
+  request: 'Want to see it with your own business? Request a demo.',
   items: {
     'ai-receptionist': 'Call a sample line, ask a question and leave a callback request. Watch it reach the right business’s inbox.',
     'website-lead-desk': 'Ask the chat on a sample website a question. It answers from approved FAQs and hands anything else to a person.',
@@ -302,21 +305,23 @@ export const INDUSTRIES = {
   headline: 'Built for service businesses.',
   sub: 'Wherever customers call, chat or message to ask, book or get a quote.',
   note: 'Deskavo handles inquiries and requests. It does not give medical, legal or financial advice.',
+  // One request and what happens to it, per industry (website review, 17 Dec 2026). Only what the
+  // product does: capture, answer from approved information, assign, staff confirm or call back.
   items: [
-    { name: 'Real estate', use: 'Buyer and seller inquiries, viewing requests' },
-    { name: 'Cleaning', use: 'Quote requests and service bookings' },
-    { name: 'Automotive', use: 'Service calls and appointment requests' },
-    { name: 'Dental', use: 'Administrative questions and scheduling requests' },
-    { name: 'Restaurants', use: 'Reservation requests and common questions' },
-    { name: 'Plumbing and HVAC', use: 'Urgent inquiries and callback requests' },
-    { name: 'Travel', use: 'Trip inquiries and consultation requests' },
-    { name: 'Professional services', use: 'New client intake' },
-    { name: 'Beauty and wellness', use: 'Booking requests' },
-    { name: 'Retail', use: 'Product questions' },
+    { name: 'Real estate', use: 'Viewing request captured → assigned to an agent' },
+    { name: 'Cleaning', use: 'Quote request captured → assigned for a callback' },
+    { name: 'Automotive', use: 'Service call answered → appointment request for staff' },
+    { name: 'Dental', use: 'Scheduling question captured → front desk confirms' },
+    { name: 'Restaurants', use: 'Opening hours answered → reservation request saved' },
+    { name: 'Plumbing and HVAC', use: 'Urgent call after hours → callback first thing' },
+    { name: 'Travel', use: 'Trip inquiry captured → consultation request for staff' },
+    { name: 'Professional services', use: 'New client inquiry → intake details for staff' },
+    { name: 'Beauty and wellness', use: 'Booking request captured → staff confirms the time' },
+    { name: 'Retail', use: 'Product question answered from your approved FAQs' },
   ],
 }
 
-/** Compact plan comparison on the landing page; the full table is on /pricing#compare. */
+/** Compact plan comparison on the landing page; plans are on /pricing. */
 export const PLANS_INTRO = {
   tag: 'Plans',
   headline: 'Compare the plans.',

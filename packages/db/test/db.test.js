@@ -33,7 +33,7 @@ const insertLead = (row) => {
 describe('migrations', () => {
   it('records each migration and changes nothing on a second run', async () => {
     const { rows } = await db.query('select name from schema_migrations order by name')
-    expect(rows.map((r) => r.name)).toEqual(['001_init.sql', '002_sessions.sql', '003_notifications.sql', '004_chat_sessions.sql', '005_voice.sql', '006_whatsapp_leads.sql', '007_dashboards.sql', '008_business_dashboard.sql', '009_admin_panel.sql', '010_plan_requests.sql', '011_product_names.sql', '012_site_agent.sql', '013_agent_knowledge.sql', '014_agent_ai_usage.sql', '015_agent_appointments.sql', '016_lead_emails.sql'])
+    expect(rows.map((r) => r.name)).toEqual(['001_init.sql', '002_sessions.sql', '003_notifications.sql', '004_chat_sessions.sql', '005_voice.sql', '006_whatsapp_leads.sql', '007_dashboards.sql', '008_business_dashboard.sql', '009_admin_panel.sql', '010_plan_requests.sql', '011_product_names.sql', '012_site_agent.sql', '013_agent_knowledge.sql', '014_agent_ai_usage.sql', '015_agent_appointments.sql', '016_lead_emails.sql', '017_whatsapp_agent.sql', '018_whatsapp_handoff.sql'])
     expect(await migrate(db)).toEqual([])
   })
 })

@@ -30,28 +30,11 @@ describe('pricing page', () => {
     expect(screen.getAllByText('200 call minutes')).toHaveLength(2) // AI Receptionist and Unified Lead Desk
   })
 
-  it('compares all 8 plans in one table, with values from the plans config', () => {
+  it('has no comparison table and no usage limits section (removed 17 Dec 2026)', () => {
     render(<Pricing />)
-    const table = screen.getByRole('table', { name: 'Compare every plan' })
-    const headers = within(table).getAllByRole('columnheader').map((th) => th.textContent)
-    PLANS.forEach((plan) => expect(headers.some((h) => h.endsWith(plan.name))).toBe(true))
-
-    const row = (name) => within(table).getByRole('row', { name: new RegExp(`^${name}`) })
-    // A missing item shows "—" and says "Not included" to screen readers; keep the words.
-    const cells = (name) => within(row(name)).getAllByRole('cell').map((td) => td.textContent.replace('—', ''))
-    const ordered = [...PLANS.filter((p) => !p.comingSoon), ...PLANS.filter((p) => p.comingSoon)]
-    expect(cells('Monthly')).toEqual(ordered.map((p) => formatCad(p.monthlyCents)))
-    expect(cells('Setup')).toEqual(ordered.map((p) => setupText(p)))
-    expect(cells('Call minutes')).toEqual(ordered.map((p) => (p.allowances.voiceMinutes ? String(p.allowances.voiceMinutes) : 'Not included')))
-    expect(cells('Answers phone calls').filter((c) => c === 'Included')).toHaveLength(2)
-  })
-
-  it('has the usage limits table, saying what happens at the limit', () => {
-    render(<Pricing />)
-    const table = screen.getByRole('table', { name: /what happens at the limit/i })
-    expect(within(table).getAllByRole('row')).toHaveLength(9)
-    expect(within(table).getByText('Calls go to voicemail and your callback inbox.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'What happens at the limit →' })).toHaveAttribute('href', '#limits')
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(document.getElementById('compare')).toBeNull()
+    expect(document.getElementById('limits')).toBeNull()
   })
 
   it('has a call to action and the footer, and never shows the private offer or checkout', () => {

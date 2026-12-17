@@ -8,18 +8,16 @@ import { SiteAssistant } from '../features/assistant/SiteAssistant.jsx'
 import { Reveal } from '../features/landing/Reveal.jsx'
 import { PlanStatus } from '../features/landing/PlanStatus.jsx'
 import { usePageMeta } from '../lib/seo.js'
-import { UsageLimits } from '../features/landing/UsageLimits.jsx'
-import { ALLOWANCE_LABELS, BRAND, COMPARE, LIMITS_INTRO, PRICING, PRICING_CTA, PRICING_GROUPS, PRICING_INTRO } from '../features/landing/content.js'
+import { ALLOWANCE_LABELS, PRICING, PRICING_CTA, PRICING_GROUPS, PRICING_INTRO } from '../features/landing/content.js'
 
 // /pricing: the four plans available now first, then the four coming soon in their own group
-// (website review, 17 Dec 2026). Cards are 4 across from 1024 px, 2 on tablets, 1 on phones. Each
+// (website review, 17 Dec 2026); no comparison or limits table (removed 17 Dec 2026). Cards are 4 across from 1024 px, 2 on tablets, 1 on phones. Each
 // card has a soft pastel wash at the top, then the price, the buttons and what is included. Only a
 // plan available now can be chosen (royal blue button); every plan offers a demo. Prices, setup and
 // allowances come from packages/shared/plans.js; wording from content.js.
 
 const LIVE = PLANS.filter((p) => !p.comingSoon)
 const SOON = PLANS.filter((p) => p.comingSoon)
-const ORDERED = [...LIVE, ...SOON]
 
 // Pastel wash per card, in group order.
 const TINT = ['price-peach', 'price-blue', 'price-cyan', 'price-lilac']
@@ -34,7 +32,7 @@ function Check() {
 
 export default function Pricing() {
   usePageMeta('/pricing')
-  // Arriving from another page with a section in the link (/pricing#limits): jump there once rendered.
+  // Arriving from another page with a plan in the link (/pricing#plan-…): jump there once rendered.
   useEffect(() => {
     const id = window.location.hash.slice(1)
     if (id) document.getElementById(id)?.scrollIntoView()
@@ -63,18 +61,8 @@ export default function Pricing() {
             <PlanGroup id="available" title={PRICING_GROUPS.live.title} text={PRICING_GROUPS.live.text} plans={LIVE} className="mt-14 md:mt-20" />
             <PlanGroup id="coming-soon" title={PRICING_GROUPS.soon.title} text={PRICING_GROUPS.soon.text} plans={SOON} className="mt-16 md:mt-20" />
 
-            <CompareTable />
-
-            <p className="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-sm text-text-2">
-              <span className="max-w-2xl">{LIMITS_INTRO.text}</span>
-              <a href="#limits" className="a-colors font-medium text-blue-ink hover:underline focus-visible:outline-2 focus-visible:outline-blue">
-                What happens at the limit →
-              </a>
-            </p>
           </div>
         </section>
-
-        <UsageLimits />
 
         <section aria-labelledby="pricing-cta-title" className="px-4 pb-16 md:pb-24">
           <div className="price-cta relative mx-auto max-w-6xl overflow-hidden rounded-[24px] border-[0.5px] border-line-3 px-6 py-12 text-center md:px-12 md:py-16">
@@ -167,126 +155,6 @@ function PlanCard({ plan, index, tint }) {
             </li>
           ))}
         </ul>
-      </div>
-    </Reveal>
-  )
-}
-
-// Allowance rows: every allowance any plan has, in the label order of ALLOWANCE_LABELS.
-const ALLOWANCE_ROWS = Object.keys(ALLOWANCE_LABELS).filter((key) => PLANS.some((p) => key in p.allowances))
-const FEATURED = PLANS.find((p) => PRICING[p.code].featured)?.code
-const capitalize = (s) => s[0].toUpperCase() + s.slice(1)
-
-function Yes() {
-  return (
-    <>
-      <svg aria-hidden="true" viewBox="0 0 16 16" className="mx-auto size-4 text-assigned-ink">
-        <path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      <span className="sr-only">Included</span>
-    </>
-  )
-}
-
-function No() {
-  return (
-    <>
-      <span aria-hidden="true" className="text-muted-2">—</span>
-      <span className="sr-only">Not included</span>
-    </>
-  )
-}
-
-/** All eight plans side by side. Scrolls sideways on narrow screens with the row labels kept in view. */
-function CompareTable() {
-  const cell = (code) => cx('px-3 py-3 text-center', code === FEATURED && 'bg-assigned-bg/40')
-  const label = 'sticky left-0 z-10 bg-page px-4 py-3 text-left font-normal text-text'
-
-  const group = (title) => (
-    <tr>
-      <th colSpan={ORDERED.length + 1} scope="colgroup" className="bg-soft px-4 py-2.5 text-left text-xs font-semibold tracking-wide text-text-2 uppercase">
-        <span className="sticky left-4">{title}</span>
-      </th>
-    </tr>
-  )
-
-  return (
-    <Reveal id="compare" className="mx-auto mt-20 scroll-mt-24 lg:w-[88vw] xl:w-[70vw]">
-      <div className="text-center">
-        <h2 id="compare-title" className="text-3xl font-semibold tracking-[-0.03em] md:text-4xl">{COMPARE.title}</h2>
-        <p className="mt-3 text-text-2">{COMPARE.text}</p>
-      </div>
-
-      <div className="mt-10 overflow-x-auto rounded-[20px] border-[0.5px] border-line-3 bg-page shadow-[0_18px_40px_-30px_rgb(16_17_18/0.25)]">
-        <table aria-labelledby="compare-title" className="w-full min-w-[60rem] border-collapse text-sm">
-          <thead>
-            <tr className="border-b-[0.5px] border-line-3">
-              <th scope="col" className="sticky left-0 z-10 w-[17%] bg-page px-4 py-4 text-left font-medium text-text-2">Plan</th>
-              {ORDERED.map((p) => (
-                <th key={p.code} scope="col" className={cx(cell(p.code), 'align-bottom font-semibold text-text-strong')}>
-                  {p.code === FEATURED && <span className="mb-1.5 block text-[10px] font-medium text-assigned-ink">{PRICING[p.code].tag[0]}</span>}
-                  {p.name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="[&>tr+tr]:border-t-[0.5px] [&>tr+tr]:border-line-3">
-            {group('Price')}
-            <tr>
-              <th scope="row" className={label}>Monthly</th>
-              {ORDERED.map((p) => (
-                <td key={p.code} className={cx(cell(p.code), 'text-base font-semibold text-text-strong')}>{formatCad(p.monthlyCents)}</td>
-              ))}
-            </tr>
-            <tr>
-              <th scope="row" className={label}>Setup</th>
-              {ORDERED.map((p) => (
-                <td key={p.code} className={cx(cell(p.code), 'text-text-2')}>{setupText(p)}</td>
-              ))}
-            </tr>
-
-            {group('Each month')}
-            {ALLOWANCE_ROWS.map((key) => (
-              <tr key={key}>
-                <th scope="row" className={label}>{capitalize(ALLOWANCE_LABELS[key][1])}</th>
-                {ORDERED.map((p) => (
-                  <td key={p.code} className={cx(cell(p.code), 'font-mono text-text-strong')}>{key in p.allowances ? p.allowances[key] : <No />}</td>
-                ))}
-              </tr>
-            ))}
-
-            {group('What it does')}
-            {COMPARE.features.map(([name, codes]) => (
-              <tr key={name}>
-                <th scope="row" className={label}>{name}</th>
-                {ORDERED.map((p) => (
-                  <td key={p.code} className={cell(p.code)}>{codes.includes(p.code) ? <Yes /> : <No />}</td>
-                ))}
-              </tr>
-            ))}
-            <tr>
-              <th scope="row" className={label}>{COMPARE.every}</th>
-              {ORDERED.map((p) => (
-                <td key={p.code} className={cell(p.code)}><Yes /></td>
-              ))}
-            </tr>
-
-            <tr>
-              <th scope="row" className={cx(label, 'py-4')}><span className="sr-only">Request a demo</span></th>
-              {ORDERED.map((p) => (
-                <td key={p.code} className={cx(cell(p.code), 'py-4')}>
-                  <a
-                    href={`/demo?package=${p.code}`}
-                    aria-label={`Request a demo of ${p.name} (from the comparison)`}
-                    className="a-colors inline-flex min-h-9 items-center rounded-[8px] border border-line-2 bg-page px-3 text-xs font-medium whitespace-nowrap hover:bg-soft-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
-                  >
-                    Request
-                  </a>
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
       </div>
     </Reveal>
   )

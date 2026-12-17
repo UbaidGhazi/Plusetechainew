@@ -1,7 +1,7 @@
 import { inquiryFormSchema } from '@pulse/shared'
 
 // Demo requests, appointments and "talk to a person" in the chat (docs/agent.md, step 5). The agent
-// asks, one at a time: name, an email or phone number, for an appointment the day and time that suit
+// asks, one at a time: name, an email or phone number, for an appointment (and a demo on WhatsApp) the day and time that suit
 // the visitor, the business name (optional), then consent. Only after a
 // clear yes is the request put in the outbox (agent/outbox.js), which makes the lead. A no, or
 // "cancel", drops the details from the chat state.
@@ -30,14 +30,15 @@ const TIME_WORDS = /\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b|\b(today|tomorrow|to
 /** A "yes" to the reply before, which offered a demo. */
 export const isYes = (text) => YES.test(text) && text.trim().length <= 40
 
-export function startContact(kind, locale = 'en') {
+/** askWhen: also ask the day and time for a demo (WhatsApp). */
+export function startContact(kind, locale = 'en', { askWhen = false } = {}) {
   const text =
     kind === 'handoff'
       ? t(locale, 'Of course. A person from the team will get back to you. What is your name?', 'Bien sûr. Une personne de l’équipe vous répondra. Quel est votre nom ?')
       : kind === 'appointment'
         ? t(locale, 'Happy to set up an appointment with the team. What is your name?', 'Avec plaisir, organisons un rendez-vous avec l’équipe. Quel est votre nom ?')
         : t(locale, 'Great, let’s set up a free 30-minute demo. What is your name?', 'Parfait, organisons une démo gratuite de 30 minutes. Quel est votre nom ?')
-  return { reply: ask(text), contact: { kind, step: 'name' } }
+  return { reply: ask(text), contact: { kind, step: 'name', ...(askWhen ? { askWhen: true } : {}) } }
 }
 
 const cancelled = (locale) => ({
@@ -78,7 +79,7 @@ export function continueContact(text, contact, locale = 'en') {
     }
     c.email = check.data.email ?? null
     c.phone = check.data.phone ?? null
-    if (c.kind === 'appointment') {
+    if (c.kind === 'appointment' || (c.kind === 'demo_request' && c.askWhen)) {
       c.step = 'when'
       return { reply: ask(t(locale, 'What day and time suit you best? For example: Tuesday afternoon. The team will confirm the time with you.', 'Quel jour et quelle heure vous conviennent le mieux ? Par exemple : mardi après-midi. L’équipe vous confirmera l’heure.')), contact: c }
     }
@@ -117,7 +118,9 @@ export function continueContact(text, contact, locale = 'en') {
     const text =
       c.kind === 'appointment'
         ? t(locale, `Thank you, ${c.name}. Your appointment request (${c.preferredTime}) is with the team. A person will confirm the time with you.`, `Merci, ${c.name}. Votre demande de rendez-vous (${c.preferredTime}) est transmise à l’équipe. Une personne vous confirmera l’heure.`)
-        : t(locale, `Thank you, ${c.name}. Your request is with the team, and a person will get back to you.`, `Merci, ${c.name}. Votre demande est transmise à l’équipe, et une personne vous répondra.`)
+        : c.kind === 'demo_request' && c.preferredTime
+          ? t(locale, `Thank you, ${c.name}. Your demo request (${c.preferredTime}) is with the team. A person will confirm the time with you.`, `Merci, ${c.name}. Votre demande de démo (${c.preferredTime}) est transmise à l’équipe. Une personne vous confirmera l’heure.`)
+          : t(locale, `Thank you, ${c.name}. Your request is with the team, and a person will get back to you.`, `Merci, ${c.name}. Votre demande est transmise à l’équipe, et une personne vous répondra.`)
     return {
       reply: {
         kind: 'contact_sent',

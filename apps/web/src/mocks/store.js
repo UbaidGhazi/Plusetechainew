@@ -74,7 +74,10 @@ export function createStore({ now = () => new Date() } = {}) {
     if (u.role === 'lead_staff') return ['leads']
     if (u.role === 'admin') return []
     if (tenantOf(businessId)?.status === 'onboarding') return [] // only the setup page (step 6)
-    return screensFor(u.role, subscriptionOf(businessId))
+    const sub = subscriptionOf(businessId)
+    // A WhatsApp number Deskavo added opens the WhatsApp screen (plan Section 12 test build), as in the API.
+    const extraAgents = db.channels.some((c) => c.businessId === businessId && c.kind === 'whatsapp') ? ['whatsapp'] : []
+    return screensFor(u.role, sub && { ...sub, extraAgents })
   }
   /** Businesses the user may reach through one screen (leads by default): all for admins. */
   function scope(u, screen = 'leads') {
@@ -124,6 +127,7 @@ export function createStore({ now = () => new Date() } = {}) {
   const channelView = (c) => ({
     id: c.id, businessId: c.businessId, kind: c.kind, state: c.state,
     monthlyLimit: c.monthlyLimit, allowedDomains: c.allowedDomains, phoneNumber: c.phoneNumber,
+    ...(c.kind === 'whatsapp' ? { linkStatus: c.linkStatus ?? null, linkSeenAt: c.linkSeenAt ?? null } : {}),
   })
 
   const businessView = (b) => ({
@@ -530,6 +534,38 @@ export function createStore({ now = () => new Date() } = {}) {
     return channelView(c)
   }
 
+  // WhatsApp numbers (plan Section 12, step 8), as the API does them.
+  function addWhatsApp(u, businessId, { phoneNumber, monthlyLimit }) {
+    const b = business(businessId)
+    if (!b) return { status: 404 }
+    const fail = (message) => ({ status: 409, fieldErrors: { phoneNumber: [message] } })
+    if (db.channels.some((c) => c.businessId === businessId && c.kind === 'whatsapp')) return fail('This business already has a WhatsApp number.')
+    const clash = db.channels.find((c) => c.phoneNumber && c.phoneNumber.replace(/\D/g, '') === phoneNumber)
+    if (clash?.kind === 'voice') return fail('That is a voice receptionist number. Use the business’s own WhatsApp number.')
+    if (clash) return fail('Another business already uses this WhatsApp number.')
+    const c = { id: newId(), businessId, kind: 'whatsapp', state: 'on', monthlyLimit, siteKey: null, allowedDomains: [], phoneNumber, linkStatus: null, linkSeenAt: null }
+    db.channels.push(c)
+    log({ tenantId: b.tenantId, businessId, actorId: u.id, action: 'channel.whatsapp_added', entityType: 'channel', entityId: c.id, details: { numberEnding: phoneNumber.slice(-4), monthlyLimit } })
+    return { status: 201, channel: channelView(c) }
+  }
+
+  function whatsAppNumbers() {
+    const items = db.channels
+      .filter((c) => c.kind === 'whatsapp')
+      .map((c) => {
+        const b = business(c.businessId)
+        const t = byId(db.tenants, b.tenantId)
+        const leads = db.leads.filter((l) => l.businessId === b.id && l.channel === 'whatsapp')
+        return {
+          id: c.id, state: c.state, phoneNumber: c.phoneNumber, linkStatus: c.linkStatus ?? null, linkSeenAt: c.linkSeenAt ?? null,
+          businessId: b.id, businessName: b.name, tenantId: t.id, tenantName: t.name, tenantStatus: t.status, lastMessageAt: null,
+          newLeads: leads.filter((l) => l.status === 'new').length, leads30Days: leads.length,
+          conversationsUsed: 0, conversationsLimit: c.monthlyLimit, cycleEnd: null,
+        }
+      })
+    return { items }
+  }
+
   function listActivity({ level, tenantId, page = 1, pageSize = 50 } = {}) {
     const items = db.activity
       .filter((a) => (!level || a.level === level) && (!tenantId || a.tenantId === tenantId))
@@ -740,6 +776,33 @@ export function createStore({ now = () => new Date() } = {}) {
     db.memberships = db.memberships.filter((m) => m.userId !== id)
     log({ tenantId: u.tenantId, actorId: u.id, action: 'team.removed', entityType: 'user', entityId: id })
     return true
+  }
+
+  // The owner's WhatsApp screen (plan Section 12, step 9). The mock has no gateway, so no QR code
+  // unless a test puts one in db.waQr[businessId] (an SVG string).
+  function appWhatsApp(u) {
+    const items = scope(u, 'whatsapp').flatMap((businessId) => {
+      const c = db.channels.find((x) => x.businessId === businessId && x.kind === 'whatsapp')
+      if (!c) return []
+      const svg = c.linkStatus === 'connected' ? null : db.waQr?.[businessId]
+      return [{
+        businessId, businessName: business(businessId).name, phoneNumber: c.phoneNumber, assistant: c.state,
+        linkStatus: c.linkStatus ?? null, linkSeenAt: c.linkSeenAt ?? null, qr: svg ? { svg, at: new Date().toISOString() } : null,
+        conversationsUsed: 0, conversationsLimit: c.monthlyLimit,
+        newLeads: db.leads.filter((l) => l.businessId === businessId && l.channel === 'whatsapp' && l.status === 'new').length,
+      }]
+    })
+    return { items }
+  }
+  function appWhatsAppAssistant(u, businessId, assistant) {
+    if (!scope(u, 'whatsapp').includes(businessId)) return { status: 404 }
+    const c = db.channels.find((x) => x.businessId === businessId && x.kind === 'whatsapp')
+    if (!c) return { status: 404 }
+    if (c.state === 'off') return { status: 409, message: 'Deskavo has turned WhatsApp off for this business. Contact Deskavo to turn it back on.' }
+    const from = c.state
+    c.state = assistant
+    log({ tenantId: business(businessId).tenantId, businessId, actorId: u.id, action: 'channel.state_changed', entityType: 'channel', entityId: c.id, details: { kind: 'whatsapp', from, to: assistant, by: 'owner' } })
+    return { status: 204 }
   }
 
   const appSettings = (u) => ({ notifyEmail: u.notifyEmail !== false, email: u.email, mfaEnabled: Boolean(u.mfaEnabled) })
@@ -1171,10 +1234,10 @@ export function createStore({ now = () => new Date() } = {}) {
     db, userByEmail, scope, me, members,
     listLeads, exportLeads, getLead, findLead, patchLead, createManualLead, listNotes, addNote, history,
     createInquiry, usage, usageCsv,
-    staffTenant, listTenants, getTenant, createTenant, changeTenantStatus, updateBusiness, liveFaqs, publishFaqs, updateChannel, listActivity,
+    staffTenant, listTenants, getTenant, createTenant, changeTenantStatus, updateBusiness, liveFaqs, publishFaqs, updateChannel, addWhatsApp, whatsAppNumbers, listActivity,
     widgetConfig, chat,
     appOverview, appCalls, appChatWidget, appBusinesses, appBusiness, appUpdateHours, appChangeRequest,
-    appAgents, appBilling, appTeam, appInvite, appRemove, appSettings, appUpdateSettings,
+    appAgents, appBilling, appTeam, appInvite, appRemove, appSettings, appUpdateSettings, appWhatsApp, appWhatsAppAssistant,
     adminOverview, access, updateSubscription, billingStatus, listRequests, decideRequest, listPlans, createPlanVersion,
     listUsers, createUser, updateUser, resetMfa, enableMfa,
     createPlanRequest, listPlanRequests, decidePlanRequest, appSetup, submitActivation,

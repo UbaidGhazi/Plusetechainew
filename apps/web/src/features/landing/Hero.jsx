@@ -230,7 +230,7 @@ function AppWindow({ full = false, step = null }) {
         <div aria-hidden="true" className="flex text-left text-[13px]">
           <div className={cx('w-44 shrink-0 border-r-[0.5px] border-line-3 p-2.5', show('md:block', 'block'))}>
             <div className="mb-3 flex items-center gap-2 px-1.5 font-semibold text-text-strong">
-              <img src={mark} alt="" className="h-4 w-auto" />
+              <img src={mark} alt="" width="46" height="56" className="h-4 w-auto" />
               Deskavo
               <Icon d="M5 6.5 8 9.5l3-3" />
             </div>

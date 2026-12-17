@@ -110,8 +110,8 @@ export function AgentsSection() {
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 md:gap-5 md:p-5 lg:flex-row">
-              <nav aria-label="Assistants" className="shrink-0 lg:w-[17rem]">
-                <ul ref={strip} className="flex gap-2 overflow-x-auto [scrollbar-width:none] lg:flex-col lg:overflow-visible">
+              <nav aria-label="Assistants" className="shrink-0 lg:min-h-0 lg:w-[17rem] lg:overflow-y-auto lg:[scrollbar-width:none]">
+                <ul ref={strip} className="flex gap-2 overflow-x-auto [scrollbar-width:none] lg:flex-col lg:gap-1.5 lg:overflow-visible">
                   {AGENTS.map((a, i) => {
                     const plan = planByCode(a.code)
                     const on = i === active
@@ -119,13 +119,13 @@ export function AgentsSection() {
                     const group = i === 0 ? 'Available now' : plan.comingSoon && !planByCode(AGENTS[i - 1].code).comingSoon ? 'Coming soon' : null
                     return (
                       <li key={a.code} className="shrink-0">
-                        {group && <p className={cx('hidden px-3.5 pb-1.5 text-xs font-medium text-text-2 lg:block', i > 0 && 'pt-2')}>{group}</p>}
+                        {group && <p className={cx('hidden px-3.5 pb-1 text-xs font-medium text-text-2 lg:block', i > 0 && 'pt-1.5')}>{group}</p>}
                         <a
                           href={`#agent-${a.code}`}
                           onClick={(e) => goTo(e, i)}
                           aria-current={on ? 'true' : undefined}
                           className={cx(
-                            'agents-tab flex min-h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue lg:min-h-12 lg:text-[15px]',
+                            'agents-tab flex min-h-11 items-center gap-2.5 rounded-[14px] px-3.5 text-sm font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue lg:min-h-11 lg:text-[15px]',
                             on ? 'agents-tab-on' : 'text-text-strong',
                           )}
                         >

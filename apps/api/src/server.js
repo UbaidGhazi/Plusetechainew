@@ -7,6 +7,7 @@ import { createBrokenChatProvider } from './chat.js'
 import { demoProviderFromEnv } from './demo/providers.js'
 import { assistantProviderFromEnv } from './assistant/providers.js'
 import { agentModelsFromEnv } from './agent/models.js'
+import { transcriberFromEnv } from './whatsapp/transcribe.js'
 import { ensureLocalSiteKnowledge } from './agent/knowledge.js'
 import { createLeadMailer, leadMailSenderFromEnv } from './leadEmails.js'
 
@@ -47,8 +48,11 @@ const demoProvider = demoProviderFromEnv(env)
 const assistantProvider = assistantProviderFromEnv(env)
 // The website agent (docs/agent.md): local search and no AI calls unless SITE_AGENT_AI=gemini.
 let agentModels
+// The WhatsApp agent: the same switch, its own setting (WHATSAPP_AGENT_AI=gemini), off by default.
+let whatsappModels
 try {
   agentModels = agentModelsFromEnv(env)
+  whatsappModels = agentModelsFromEnv({ ...env, SITE_AGENT_AI: env.WHATSAPP_AGENT_AI || 'local' }, { chatTimeoutMs: 15_000 })
 } catch (err) {
   console.error(err.message)
   process.exit(1)
@@ -83,6 +87,10 @@ const app = buildApp({
   ...(chatProvider ? { chatProvider } : {}),
   // Signs phone receptionist events from the voice provider (or the simulator). Unset: voice is off.
   voiceSecret: env.VOICE_WEBHOOK_SECRET || undefined,
+  whatsappSecret: env.WHATSAPP_WEBHOOK_SECRET || undefined,
+  whatsappModels,
+  // WhatsApp voice notes: Gemini writes them down when WHATSAPP_AGENT_AI=gemini; otherwise "please type".
+  whatsappTranscriber: transcriberFromEnv(env),
   // Public demos: Claude picks approved sample FAQs when ANTHROPIC_API_KEY is set, otherwise scripted.
   demoProvider,
   demoRateLimit: { max: Number(env.DEMO_RATE_LIMIT_MAX) || 20, timeWindow: '1 minute' },

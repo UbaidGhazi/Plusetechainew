@@ -43,14 +43,14 @@ export const LEAD_CHANNEL_LABELS = Object.freeze({
  */
 export const MANUAL_LEAD_SOURCES = Object.freeze(['manual', 'whatsapp'])
 
-export const CHANNEL_KINDS = Object.freeze(['voice', 'web_chat', 'form'])
+export const CHANNEL_KINDS = Object.freeze(['voice', 'web_chat', 'form', 'whatsapp'])
 export const CHANNEL_STATES = Object.freeze(['on', 'off', 'fallback'])
 
 // onboarding: approved from a plan request, the owner is setting up; nothing is live yet (step 6).
 export const TENANT_STATUSES = Object.freeze(['active', 'suspended', 'cancelled', 'onboarding'])
 export const TENANT_ACTIONS = Object.freeze(['activate', 'suspend', 'cancel'])
 
-export const USAGE_KINDS = Object.freeze(['voice_minutes', 'chat_session', 'ai_reply'])
+export const USAGE_KINDS = Object.freeze(['voice_minutes', 'chat_session', 'ai_reply', 'wa_conversation'])
 export const ACTIVITY_LEVELS = Object.freeze(['info', 'warning', 'error'])
 
 export const PAGE_SIZE = 25

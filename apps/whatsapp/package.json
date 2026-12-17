@@ -1,0 +1,21 @@
+{
+  "name": "@pulse/whatsapp",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run",
+    "start": "node --env-file-if-exists=../../.env scripts/start.js"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@pulse/voice": "^0.0.0",
+    "baileys": "^7.2.3",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.4",
+    "zod": "^4.6.7"
+  }
+}

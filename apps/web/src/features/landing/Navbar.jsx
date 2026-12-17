@@ -88,7 +88,11 @@ function NavButton({ href, children, className, onClick, secondary = false }) {
   )
 }
 
-export function Logo({ className, href = '#top' }) {
+// The logo always leads to the landing page's hero: on the landing page it scrolls up, on every
+// other page (pricing, demos, request a demo, trust, products) it opens the landing page.
+export function Logo({ className, href }) {
+  const onLanding = typeof window !== 'undefined' && window.location.pathname === '/subscriptions'
+  href ??= onLanding ? '#top' : '/subscriptions'
   return (
     <a href={href} aria-label={BRAND_NAME} className={cx('inline-flex min-h-11 items-center', className)}>
       <BrandLogo tile />

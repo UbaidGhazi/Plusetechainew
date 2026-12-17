@@ -185,3 +185,39 @@ describe('/admin/activity', () => {
     expect(screen.getByText('Who')).toBeInTheDocument()
   })
 })
+
+describe('WhatsApp numbers (plan Section 12, step 8)', () => {
+  beforeEach(() => signInAs('admin@pulse.test'))
+
+  it('adds a business’s WhatsApp number on the Channels tab, shows it not linked, then lists it on /admin/whatsapp', { timeout: 20_000 }, async () => {
+    const user = userEvent.setup()
+    const router = renderApp(`/admin/tenants/${IDS.tenants.harbour}?tab=channels`)
+    await user.click(await screen.findByRole('button', { name: 'Add WhatsApp number for Harbour Business A' }, { timeout: 10_000 }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add a WhatsApp number for Harbour Business A' })
+    await user.type(within(dialog).getByLabelText('WhatsApp number'), '555')
+    await user.click(within(dialog).getByRole('button', { name: 'Add number' }))
+    expect(await within(dialog).findAllByText('Enter the WhatsApp number with its country code, like +1 902 555 0100.')).not.toHaveLength(0)
+
+    await user.clear(within(dialog).getByLabelText('WhatsApp number'))
+    await user.type(within(dialog).getByLabelText('WhatsApp number'), '+1 902 555 0101')
+    await user.click(within(dialog).getByRole('button', { name: 'Add number' }))
+    expect(await screen.findByText('WhatsApp number added for Harbour Business A')).toBeInTheDocument()
+    const row = await screen.findByRole('group', { name: 'WhatsApp for Harbour Business A' })
+    expect(row.closest('li')).toHaveTextContent('+19025550101')
+    expect(row.closest('li')).toHaveTextContent('Not linked yet')
+    expect(screen.queryByRole('button', { name: 'Add WhatsApp number for Harbour Business A' })).toBeNull()
+    expect(store.db.channels.find((c) => c.kind === 'whatsapp')).toMatchObject({ phoneNumber: '19025550101', monthlyLimit: 300 })
+
+    await router.navigate('/admin/whatsapp')
+    const table = await screen.findByRole('table', { name: 'WhatsApp numbers' }, { timeout: 10_000 })
+    expect(within(table).getByRole('link', { name: 'Harbour Business A' })).toHaveAttribute('href', `/admin/tenants/${IDS.tenants.harbour}`)
+    expect(table).toHaveTextContent('+19025550101')
+    expect(table).toHaveTextContent('Not linked yet')
+  })
+
+  it('says how to add a number when there are none', async () => {
+    renderApp('/admin/whatsapp')
+    expect(await screen.findByText('No WhatsApp numbers yet', {}, { timeout: 10_000 })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', '/admin/whatsapp')
+  })
+})

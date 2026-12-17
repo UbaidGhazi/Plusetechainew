@@ -88,6 +88,7 @@ export const routes = [
               { path: '/admin/users', ...page(() => import('./pages/admin/Users.jsx')) },
               { path: '/admin/activity', ...page(() => import('./pages/Activity.jsx')) },
               { path: '/admin/agent', ...page(() => import('./pages/admin/Agent.jsx')) },
+              { path: '/admin/whatsapp', ...page(() => import('./pages/admin/WhatsApp.jsx')) },
             ],
           },
           { element: <RequireRole roles={['lead_staff']} />, children: [leadRoutes('/leads')] },
@@ -101,6 +102,7 @@ export const routes = [
               screen('leads', leadRoutes(APP_SCREEN_PATHS.leads)),
               screen('calls', { path: APP_SCREEN_PATHS.calls, ...page(() => import('./pages/app/Calls.jsx')) }),
               screen('chat_widget', { path: APP_SCREEN_PATHS.chat_widget, ...page(() => import('./pages/app/ChatWidget.jsx')) }),
+              screen('whatsapp', { path: APP_SCREEN_PATHS.whatsapp, ...page(() => import('./pages/app/WhatsApp.jsx')) }),
               {
                 element: <RequireScreen screen="businesses" />,
                 children: [

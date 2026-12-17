@@ -120,7 +120,8 @@ export function registerAuth(app, { db, secureCookies = false, allowedOrigins = 
  */
 export async function businessesFor(db, { user_id, role, tenant_id }) {
   const sql = `select b.id, b.name, b.time_zone as "timeZone", t.id as "tenantId", t.name as "tenantName",
-                      t.status as "tenantStatus", s.plan_code as "planCode", s.closed_screens as "closedScreens"
+                      t.status as "tenantStatus", s.plan_code as "planCode", s.closed_screens as "closedScreens",
+                      array(select c.kind from channels c where c.business_id = b.id and c.kind = 'whatsapp') as "extraAgents"
                  from businesses b join tenants t on t.id = b.tenant_id
                  left join subscriptions s on s.business_id = b.id`
   const member = `join memberships m on m.business_id = b.id and m.user_id = $1`

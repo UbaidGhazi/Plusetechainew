@@ -21,12 +21,13 @@ export function createChatStore(db, { now = () => Date.now() } = {}) {
   const iso = (ms) => new Date(ms).toISOString()
 
   /** A new chat for this business. Returns its id. */
-  async function startChat({ businessId, locale = 'en' }) {
+  /** state: what the chat starts with (WhatsApp carries the visitor's memory into a new chat). */
+  async function startChat({ businessId, locale = 'en', state = {} }) {
     const t = now()
     const { rows } = await db.query(
-      `insert into agent_chats (business_id, locale, created_at, last_seen_at, delete_after)
-       values ($1, $2, $3, $3, $4) returning id`,
-      [businessId, locale, iso(t), iso(t + CHAT_RETENTION_DAYS * DAY_MS)],
+      `insert into agent_chats (business_id, locale, state, created_at, last_seen_at, delete_after)
+       values ($1, $2, $3, $4, $4, $5) returning id`,
+      [businessId, locale, JSON.stringify(state), iso(t), iso(t + CHAT_RETENTION_DAYS * DAY_MS)],
     )
     return rows[0].id
   }

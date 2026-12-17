@@ -23,6 +23,13 @@ export const useAgents = () => useQuery({ queryKey: [KEY, 'agents'], queryFn: ()
 export const useBilling = () => useQuery({ queryKey: [KEY, 'billing'], queryFn: () => api('/app/billing') })
 export const useTeam = () => useQuery({ queryKey: [KEY, 'team'], queryFn: () => api('/app/team') })
 export const useSettings = () => useQuery({ queryKey: [KEY, 'settings'], queryFn: () => api('/app/settings') })
+/** While a number is not linked, check every few seconds: a new QR code, or the link coming up. */
+export const useWhatsApp = () =>
+  useQuery({
+    queryKey: [KEY, 'whatsapp'],
+    queryFn: () => api('/app/whatsapp'),
+    refetchInterval: (query) => (query.state.data?.items.some((n) => n.linkStatus !== 'connected') ? 4_000 : false),
+  })
 
 /** Any change here can show up on several screens, so every dashboard query is refreshed. */
 function useAppMutation(mutationFn) {
@@ -35,6 +42,8 @@ export const useChangeRequest = () => useAppMutation((body) => api('/app/change-
 export const useInvite = () => useAppMutation((body) => api('/app/team', { method: 'POST', body }))
 export const useRemoveMember = () => useAppMutation((id) => api(`/app/team/${id}`, { method: 'DELETE' }))
 export const useUpdateSettings = () => useAppMutation((body) => api('/app/settings', { method: 'PATCH', body }))
+export const useWhatsAppAssistant = () =>
+  useAppMutation(({ businessId, assistant }) => api(`/app/whatsapp/${businessId}`, { method: 'PATCH', body: { assistant } }))
 
 // Setup of a new account (step 6): only while the account is onboarding; otherwise 404.
 export const useSetup = () => useQuery({ queryKey: [KEY, 'setup'], queryFn: () => api('/app/setup') })

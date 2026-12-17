@@ -72,10 +72,10 @@ const RULES = [
 ]
 
 // Small talk: answered kindly, then back to Deskavo.
-const HOW_ARE_YOU = /^(hi+|hel+o+|hey+|bonjour|salut)?[\s!.,]*(how are you( doing| today)?|how('s| is) it going|how('s| is) your day|how do you do|what'?s up|wh?at'?s up|sup|ça va|comment ça va|comment allez-vous|vous allez bien)\b[\s\w,'’]*[?!.]*$/i
+const HOW_ARE_YOU = /^(hi+|hel+o+|hlo+|hlw|hey+|salam|aoa|bonjour|salut)?[\s!.,]*(how are you( doing| today)?|how('s| is) it going|how('s| is) your day|how do you do|what'?s up|wh?at'?s up|sup|ça va|comment ça va|comment allez-vous|vous allez bien)\b[\s\w,'’]*[?!.]*$/i
 const WHAT_DOING = /\b(what are you doing|what (are you|do you) do(ing)? here|what can you do|what can you help( me)? with|how can you help( me)?|what do you help with|que faites-vous|que fais-tu|comment pouvez-vous m'aider)\b/i
 const BYE = /^(ok(ay)?[\s,]*)?(thanks?( you)?[\s,!.]*)?(bye+|goodbye|good night|see (you|ya)( later)?|talk (to you )?later|have a (good|nice|great) (day|one|evening)|au revoir|bonne (journée|soirée)|à plus)\b[\s!.,]*$/i
-const GREETING = /^(hi+|hel+o+|hey+|hiya|yo|good (morning|afternoon|evening)|bonjour|salut|bonsoir|allo)( there)?\b[\s!.,]*$/i
+const GREETING = /^(hi+|hel+o+|hlo+|hlw|hel+ow|hy+|hai|hey+|hiya|yo|good (morning|afternoon|evening)|salaam|salam|slam|aoa|a?ss?alamu?\s*o?\s*[ae]?lai?kum|a?ss?alam[ou]?\s*alaikum|bonjour|salut|bonsoir|allo)( there| bro| sir)?\b[\s!.,]*$/i
 const THANKS = /^(thanks?( you)?( so much)?|thx|ty|cheers|great|perfect|ok(ay)?|cool|nice|got it|merci( beaucoup)?|parfait|super)\b[\s!.,]*$/i
 const WHO = /\b(are you (a )?(bot|robot|human|ai|real)|who are you|es-tu un robot|êtes-vous un robot|est-ce une ia)\b/i
 

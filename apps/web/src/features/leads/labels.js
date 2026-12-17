@@ -15,6 +15,13 @@ export function formatDateTime(iso) {
 
 const FIELD_LABELS = { nextAction: 'next action', dueDate: 'due date', name: 'contact name', email: 'email', phone: 'phone', request: 'request' }
 
+const WHATSAPP_HANDOFF = {
+  handoff: 'WhatsApp question for the team (not in the approved answers)',
+  booking: 'WhatsApp booking request: confirm a time',
+  person: 'WhatsApp customer asked for a person',
+  limit: 'WhatsApp customer waiting (assistant limit reached)',
+}
+
 /** One readable line per history entry. Corrections name the fields, never the values. */
 export function describeActivity(entry) {
   const d = entry.details ?? {}
@@ -32,6 +39,12 @@ export function describeActivity(entry) {
       const show = (v) => (d.field === 'dueDate' ? formatDate(v) : v || 'none')
       return `Changed ${field} from ${show(d.from)} to ${show(d.to)}`
     }
+    case 'whatsapp.lead_updated':
+      return `Updated from WhatsApp: ${(d.fields ?? []).map((f) => FIELD_LABELS[f] ?? f).join(', ')}`
+    case 'whatsapp.handoff':
+      return WHATSAPP_HANDOFF[d.reason] ?? 'WhatsApp customer is waiting for the team'
+    case 'whatsapp.staff_replied':
+      return `Staff replied on WhatsApp; the assistant is paused for ${d.minutes ?? 60} minutes`
     case 'notification.sent':
       return 'Owner notified'
     case 'notification.failed':

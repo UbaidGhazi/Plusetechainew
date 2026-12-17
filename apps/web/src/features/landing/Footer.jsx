@@ -3,7 +3,6 @@ import { BRAND, FOOTER } from './content.js'
 // Full paths, so the footer works on every page; on the landing page they just scroll.
 const LINKS = [
   { href: '/pricing', label: 'Pricing' },
-  { href: '/pricing#limits', label: 'Usage limits' },
   { href: '/subscriptions#how', label: 'How it works' },
   { href: '/demos', label: 'Demos' },
   { href: '/trust#your-data', label: 'Privacy and data' },

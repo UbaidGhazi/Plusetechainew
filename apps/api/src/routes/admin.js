@@ -7,6 +7,8 @@ import {
   routingSchema,
   tenantCreateSchema,
   tenantStatusChangeSchema,
+  whatsappChannelCreateSchema,
+  whatsappDigits,
 } from '@pulse/shared'
 import { sendError } from '../errors.js'
 import { nearLimit, usageRows } from '../usage.js'
@@ -22,7 +24,8 @@ const STATUS_ACTION = { activate: 'tenant.activated', suspend: 'tenant.suspended
 const BUSINESS_COLUMNS = `b.id, b.tenant_id as "tenantId", b.name, b.time_zone as "timeZone", b.hours,
   b.callback_inbox as "callbackInbox", b.fallback_destination as "fallbackDestination"`
 const CHANNEL_COLUMNS = `c.id, c.business_id as "businessId", c.kind, c.state, c.monthly_limit as "monthlyLimit",
-  c.allowed_domains as "allowedDomains", c.phone_number as "phoneNumber"`
+  c.allowed_domains as "allowedDomains", c.phone_number as "phoneNumber",
+  c.link_status as "linkStatus", c.link_seen_at as "linkSeenAt"`
 
 export default async function adminRoutes(app, { now = () => Date.now() }) {
   const { db } = app
@@ -302,6 +305,60 @@ export default async function adminRoutes(app, { now = () => Date.now() }) {
       return view[0]
     })
     return channel ?? sendError(reply, 404)
+  })
+
+  // A WhatsApp number for a business (plan Section 12, step 8). It starts on, not yet linked: the
+  // owner links it by QR (step 9) or the gateway does in the test build. One per business, and a
+  // number belongs to one business only. A voice receptionist number is refused: it is not WhatsApp.
+  app.post('/api/admin/businesses/:id/whatsapp', { config: adminOnly }, async (request, reply) => {
+    const input = parse(whatsappChannelCreateSchema, request.body, reply)
+    if (!input) return reply
+    const conflict = (field, message) => ({ conflict: { message, fieldErrors: { [field]: [message] } } })
+    const result = await db.transaction(async (tx) => {
+      const business = await findBusiness(tx, request.params.id, { lock: true })
+      if (!business) return null
+      const { rows: own } = await tx.query(`select 1 from channels where business_id = $1 and kind = 'whatsapp'`, [business.id])
+      if (own.length) return conflict('phoneNumber', 'This business already has a WhatsApp number.')
+      const { rows: taken } = await tx.query(`select kind, phone_number from channels where phone_number is not null`)
+      const clash = taken.find((c) => whatsappDigits(c.phone_number) === input.phoneNumber)
+      if (clash?.kind === 'voice') return conflict('phoneNumber', 'That is a voice receptionist number. Use the business’s own WhatsApp number.')
+      if (clash) return conflict('phoneNumber', 'Another business already uses this WhatsApp number.')
+      const { rows } = await tx.query(
+        `insert into channels (business_id, kind, state, phone_number, monthly_limit) values ($1, 'whatsapp', 'on', $2, $3) returning id`,
+        [business.id, input.phoneNumber, input.monthlyLimit],
+      )
+      await log(tx, request, {
+        tenantId: business.tenant_id, businessId: business.id, action: 'channel.whatsapp_added', entityType: 'channel', entityId: rows[0].id,
+        details: { numberEnding: input.phoneNumber.slice(-4), monthlyLimit: input.monthlyLimit },
+      })
+      const { rows: view } = await tx.query(`select ${CHANNEL_COLUMNS} from channels c where c.id = $1`, [rows[0].id])
+      return { channel: view[0] }
+    })
+    if (!result) return sendError(reply, 404)
+    if (result.conflict) return sendError(reply, 409, result.conflict)
+    return reply.code(201).send(result.channel)
+  })
+
+  // Every WhatsApp number: link, this cycle's conversations, and customers waiting for the team.
+  app.get('/api/admin/whatsapp', { config: adminOnly }, async () => {
+    const { rows } = await db.query(
+      `select c.id, c.state, c.phone_number as "phoneNumber", c.link_status as "linkStatus", c.link_seen_at as "linkSeenAt",
+              b.id as "businessId", b.name as "businessName", t.id as "tenantId", t.name as "tenantName", t.status as "tenantStatus",
+              (select max(last_message_at) from wa_conversations w where w.channel_id = c.id) as "lastMessageAt",
+              (select count(*)::int from leads l where l.business_id = b.id and l.channel = 'whatsapp' and l.status = 'new') as "newLeads",
+              (select count(*)::int from leads l where l.business_id = b.id and l.channel = 'whatsapp'
+                 and l.created_at > now() - interval '30 days') as "leads30Days"
+         from channels c join businesses b on b.id = c.business_id join tenants t on t.id = b.tenant_id
+        where c.kind = 'whatsapp'
+        order by t.name, b.name`,
+    )
+    const usage = rows.length ? await usageRows(db, { businessIds: rows.map((r) => r.businessId), now: new Date(now()) }) : []
+    return {
+      items: rows.map((r) => {
+        const u = usage.find((x) => x.businessId === r.businessId)
+        return { ...r, conversationsUsed: u?.waConversationsUsed ?? 0, conversationsLimit: u?.waConversationsLimit ?? null, cycleEnd: u?.cycleEnd ?? null }
+      }),
+    }
   })
 
   // ---------- activity log ----------

@@ -1,7 +1,10 @@
 import { APP_SCREEN_LABELS, CHANGE_REQUEST_KIND_LABELS, INVOICE_STATUS_LABELS, ROLE_LABELS, planByCode } from '@pulse/shared'
 import { describeActivity } from '../leads/labels.js'
 
-export const CHANNEL_KIND_LABELS = { voice: 'Voice', web_chat: 'Web chat', form: 'Web form' }
+export const CHANNEL_KIND_LABELS = { voice: 'Voice', web_chat: 'Web chat', form: 'Web form', whatsapp: 'WhatsApp' }
+/** The WhatsApp gateway's link, in words. Null: never linked yet. */
+export const LINK_STATUS_LABELS = { connected: 'Linked', reconnecting: 'Reconnecting', needs_relink: 'Needs linking again' }
+export const LINK_STATUS_CLASSES = { connected: 'bg-mint text-booked-ink', reconnecting: 'bg-due-bg text-due-ink', needs_relink: 'bg-danger-bg text-danger' }
 export const CHANNEL_STATE_LABELS = { on: 'On', off: 'Off', fallback: 'Fallback' }
 export const CHANNEL_STATE_HELP = {
   on: 'AI answers on this channel.',
@@ -42,7 +45,7 @@ export const TIME_ZONES = [
 /** 'America/St_Johns' -> 'St Johns' */
 export const zoneLabel = (tz) => tz.replace('America/', '').replace('_', ' ')
 
-const USAGE_KIND = { voice_minutes: 'voice minutes', chat_session: 'chat sessions' }
+const USAGE_KIND = { voice_minutes: 'voice minutes', chat_session: 'chat sessions', wa_conversation: 'WhatsApp conversations' }
 const FALLBACK_REASONS = {
   provider_timeout: 'provider timed out',
   provider_failure: 'provider failed',
@@ -76,6 +79,10 @@ export function describeAdminActivity(entry) {
       return `FAQ version ${d.version} published (${d.items} answers)`
     case 'channel.state_changed':
       return `${CHANNEL_KIND_LABELS[d.kind] ?? d.kind} turned ${CHANNEL_STATE_LABELS[d.to]?.toLowerCase() ?? d.to}`
+    case 'channel.whatsapp_added':
+      return `WhatsApp number ending ${d.numberEnding} added${d.monthlyLimit != null ? ` (${d.monthlyLimit} conversations a month)` : ''}`
+    case 'whatsapp.needs_relink':
+      return 'WhatsApp link lost: the number needs linking again'
     case 'usage.warning':
       return `${d.used} of ${d.limit} ${USAGE_KIND[d.kind] ?? d.kind} used`
     case 'usage.cap_reached':

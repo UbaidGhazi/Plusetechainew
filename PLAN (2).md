@@ -113,6 +113,23 @@ How to use with Claude Code (plan mode first, /clear between sections):
 
 **Done when:** Babatunde reviews the evidence and signs off.
 
+## Section 12: WhatsApp agent (approved 17 Dec 2026, test build)
+A new agent (its own code, not the website chat's) that answers customers on a business's WhatsApp number from its approved FAQs, in English or French, by text or voice note, and collects and updates leads in the existing lead tracker. Baileys links the number (unofficial: ban risk, test numbers and an allowlist only until a pilot is approved). LangGraph runs the agent; Gemini only with approval, a rules-only fallback otherwise.
+- [x] 1. Gateway (apps/whatsapp): Baileys link per number, QR, reconnect, allowlist, batching, per-chat queue, signed events, simulator
+- [x] 2. Data: whatsapp channel kind, conversations, messages, events; usage kind for conversations
+- [x] 3. API events: signature, duplicates, business and plan lookup, conversation limits, lead create and update
+- [x] 4. Knowledge: FAQ search across English and French
+- [x] 5. Agent graph (LangGraph): understand, route, retrieve, compose, verify, save
+- [x] 6. Voice notes: English and French, audio deleted after transcription
+- [x] 7. Handoff: staff alerts, staff take-over pauses the agent
+- [x] 8. Admin: register a business, plan, WhatsApp overview, usage
+- [x] 9. Owner: link WhatsApp by QR in the dashboard, status, settings
+- [ ] 10. Staff: WhatsApp conversation on the lead page, reply from the dashboard, take over
+- [ ] 11. Tests: the 12 agent tests in the simulator, permissions, dashboard flows
+- [ ] 12. Live test on a spare number with two test phones
+
+**Done when:** the 12 agent tests pass in the simulator and on the test number, and every WhatsApp lead shows and updates in the lead tracker.
+
 ## Order notes
 - Sections 0-3 come first. Sections 9 and 10 can run alongside 4-8.
 - Handoff expects staging of voice and website intake in Dec 14-18.

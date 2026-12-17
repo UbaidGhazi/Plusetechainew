@@ -12,6 +12,7 @@ import {
   planVersionCreateSchema,
   subscriptionUpdateSchema,
   channelUpdateSchema,
+  whatsappChannelCreateSchema,
   chatRequestSchema,
   faqSetSchema,
   fieldErrors,
@@ -157,6 +158,14 @@ export function createHandlers(store, { defaultEmail = null } = {}) {
       if (r.error === 'conflict') return problem(409, { message: 'Your setup is already with Deskavo. You will hear back soon.' })
       if (r.error) return problem(422, { fieldErrors: { [r.field]: [r.message] } })
       return HttpResponse.json(r.request, { status: 201 })
+    })),
+    http.get(`${API}/app/whatsapp`, route(['owner'], ({ user }) => (store.scope(user, 'whatsapp').length ? HttpResponse.json(store.appWhatsApp(user)) : problem(404)))),
+    http.patch(`${API}/app/whatsapp/:businessId`, route(['owner'], async ({ request, params, user }) => {
+      const body = await readJson(request)
+      if (!['on', 'fallback'].includes(body?.assistant)) return problem(422, { fieldErrors: { assistant: ['Choose who answers.'] } })
+      const r = store.appWhatsAppAssistant(user, params.businessId, body.assistant)
+      if (r.status === 204) return new HttpResponse(null, { status: 204 })
+      return problem(r.status, r.message ? { message: r.message } : {})
     })),
     http.get(`${API}/app/agents`, app('agents', ({ user }) => HttpResponse.json(store.appAgents(user)))),
     http.get(`${API}/app/billing`, app('billing', ({ user }) => HttpResponse.json(store.appBilling(user)))),
@@ -464,6 +473,14 @@ export function createHandlers(store, { defaultEmail = null } = {}) {
       const c = store.updateChannel(user, params.id, data)
       return c ? HttpResponse.json(c) : problem(404)
     })),
+    http.post(`${API}/admin/businesses/:id/whatsapp`, route(adminOnly, async ({ request, params, user }) => {
+      const { data, invalid } = parse(whatsappChannelCreateSchema, await readJson(request))
+      if (invalid) return invalid
+      const out = store.addWhatsApp(user, params.id, data)
+      if (out.status === 201) return HttpResponse.json(out.channel, { status: 201 })
+      return problem(out.status, out.fieldErrors ? { message: out.fieldErrors.phoneNumber[0], fieldErrors: out.fieldErrors } : {})
+    })),
+    http.get(`${API}/admin/whatsapp`, route(adminOnly, () => HttpResponse.json(store.whatsAppNumbers()))),
     http.get(`${API}/admin/activity`, route(adminOnly, ({ request }) => {
       const q = query(request)
       return HttpResponse.json(store.listActivity({ level: q.level, tenantId: q.tenantId, page: Number(q.page) || 1 }))

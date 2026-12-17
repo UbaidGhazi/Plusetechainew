@@ -52,16 +52,27 @@ export function createSiteAgent({ db, knowledge, models, businessId, outbox = nu
 
   return {
     store,
-    startChat: ({ locale = 'en' } = {}) => store.startChat({ businessId, locale }),
-    reply: async ({ chatId, messageId, text }) => {
+    startChat: ({ locale = 'en', state } = {}) => store.startChat({ businessId, locale, state }),
+    /**
+     * keepRequests (WhatsApp): a demo or appointment request is handed back as result.requests
+     * instead of going to the outbox, so the caller puts it on its own lead (no second lead).
+     */
+    reply: async ({ chatId, messageId, text, keepRequests = false }) => {
       let queued = false
+      let requests = []
+      let memory = null
       const result = await store.runTurn({
         chatId,
         businessId,
         messageId,
         text,
         turn: async (state) => {
-          const out = await graph.invoke({ text, saved: state })
+          const out = await graph.invoke({ text, saved: state, channel: keepRequests ? 'whatsapp' : 'web' })
+          if (keepRequests) {
+            requests = out.outbox ?? []
+            memory = out.next?.memory ?? null
+            return { reply: out.out, state: out.next, locale: out.locale, outbox: [] }
+          }
           queued = Boolean(out.outbox?.length)
           return { reply: out.out, state: out.next, locale: out.locale, outbox: out.outbox ?? [] }
         },
@@ -71,7 +82,7 @@ export function createSiteAgent({ db, knowledge, models, businessId, outbox = nu
         // A demo request was saved with this turn: make its lead now rather than at the next timer run.
         if (queued) outbox?.kick()
       }
-      return result
+      return keepRequests ? { ...result, requests, memory } : result
     },
   }
 }

@@ -52,6 +52,14 @@ export function UsageCards({ rows, capHref }) {
           </div>
           <Meter label={`Voice minutes, ${r.businessName}`} used={r.voiceMinutesUsed} limit={r.voiceMinutesLimit} unit="min" />
           <Meter label={`Chat sessions, ${r.businessName}`} used={r.chatSessionsUsed} limit={r.chatSessionsLimit} unit="chats" />
+          {r.waConversationsUsed != null &&
+            (r.waConversationsLimit != null ? (
+              <UsageMeter label={`WhatsApp conversations, ${r.businessName}`} used={r.waConversationsUsed} limit={r.waConversationsLimit} unit="chats" />
+            ) : (
+              <p className="text-sm text-text-2">
+                WhatsApp conversations, {r.businessName}: {r.waConversationsUsed.toLocaleString()} (no monthly cap)
+              </p>
+            ))}
           <ChannelStates channels={r.channels} />
           {capHref && (
             <Link to={capHref(r)} className="inline-flex min-h-11 items-center text-sm font-medium text-blue underline-offset-4 hover:underline">

@@ -12,6 +12,7 @@ import adminPanelRoutes from './routes/adminPanel.js'
 import planRequestRoutes from './routes/planRequests.js'
 import widgetRoutes from './routes/widget.js'
 import voiceRoutes from './routes/voice.js'
+import whatsappRoutes from './routes/whatsapp.js'
 import demoRoutes from './routes/demo.js'
 import { createScriptedDemoProvider } from './demo/providers.js'
 import assistantRoutes from './routes/assistant.js'
@@ -21,6 +22,10 @@ import { LocalEmbeddings } from './agent/models.js'
 import { createKnowledge } from './agent/knowledge.js'
 import { createAgentOutbox } from './agent/outbox.js'
 import { createSiteAgent } from './agent/agent.js'
+import { createWhatsAppAgent } from './whatsapp/agent.js'
+import { createWaKnowledge } from './whatsapp/knowledge.js'
+import { createLinkCodes } from './whatsapp/linkCodes.js'
+import appWhatsAppRoutes from './routes/appWhatsApp.js'
 import agentChatRoutes from './routes/agentChat.js'
 import { createFaqChatProvider } from './chat.js'
 import { createNotifier, createDevSender } from './notifications.js'
@@ -48,6 +53,11 @@ import { createDevAuthProvider } from './auth/providers.js'
  *   voiceSecret        VOICE_WEBHOOK_SECRET: signs voice provider events; voice events get 503 without it
  *   voiceAiProvider    answers callers from approved FAQs (same interface as chatProvider)
  *   voiceRateLimit     { max, timeWindow } per IP for POST /api/voice/events
+ *   whatsappSecret     WHATSAPP_WEBHOOK_SECRET: signs WhatsApp gateway events; they get 503 without it
+ *   whatsappAgent      answers WhatsApp customers; default: the LangGraph agent (whatsapp/agent.js)
+ *   whatsappModels     { chat, embeddings } for that agent; local search and no AI calls by default
+ *   whatsappTranscriber  writes down voice notes (whatsapp/transcribe.js); none by default ("please type")
+ *   whatsappRateLimit  { max, timeWindow } per IP for POST /api/whatsapp/events
  *   demoProvider       picks approved FAQs for the public demos (demo/providers.js); scripted by default
  *   demoRateLimit      { max, timeWindow } per IP for POST /api/demo/chat
  *   demoDailyBudgetUsd model spend per day for the demos; past it, scripted answers
@@ -77,6 +87,11 @@ export function buildApp({
   voiceSecret,
   voiceAiProvider = chatProvider,
   voiceRateLimit = { max: 600, timeWindow: '1 minute' },
+  whatsappSecret,
+  whatsappAgent,
+  whatsappModels = { chat: null, embeddings: new LocalEmbeddings() },
+  whatsappTranscriber = null,
+  whatsappRateLimit = { max: 600, timeWindow: '1 minute' },
   demoProvider = createScriptedDemoProvider(),
   demoRateLimit = { max: 20, timeWindow: '1 minute' },
   demoDailyBudgetUsd = 1,
@@ -118,6 +133,9 @@ export function buildApp({
     : null
   app.decorate('siteAgent', siteAgent)
 
+  // WhatsApp link QR codes from the gateway, for the owner's WhatsApp screen (memory only).
+  app.decorate('waLinkCodes', createLinkCodes({ now }))
+
   app.get('/api/health', { config: { access: 'visitor' } }, async () => ({ status: 'ok' }))
 
   app.register(async (scope) => {
@@ -132,6 +150,15 @@ export function buildApp({
     await scope.register(planRequestRoutes, { rateLimit: inquiryRateLimit, now, log: (line) => app.log.info(line) })
     await scope.register(widgetRoutes, { provider: chatProvider, rateLimit: chatRateLimit, now, ...(widgetDir ? { widgetDir } : {}) })
     await scope.register(voiceRoutes, { secret: voiceSecret, aiProvider: voiceAiProvider, notifier: app.notifier, rateLimit: voiceRateLimit, now })
+    const waAgent =
+      whatsappAgent ??
+      createWhatsAppAgent({
+        knowledge: createWaKnowledge({ embeddings: whatsappModels.embeddings }),
+        chat: whatsappModels.chat,
+        log: (level, msg, details) => app.log[level]?.(details ?? {}, msg),
+      })
+    await scope.register(whatsappRoutes, { secret: whatsappSecret, agent: waAgent, transcriber: whatsappTranscriber, notifier: app.notifier, rateLimit: whatsappRateLimit, siteAgent, siteBusinessId: inquiryBusinessId, now })
+    await scope.register(appWhatsAppRoutes, { now })
     await scope.register(demoRoutes, { provider: demoProvider, rateLimit: demoRateLimit, dailyBudgetUsd: demoDailyBudgetUsd, ...(now ? { now } : {}) })
     await scope.register(agentAdminRoutes, { knowledge: app.agentKnowledge, businessId: inquiryBusinessId, outbox: app.agentOutbox, ...(now ? { now } : {}) })
     if (siteAgent) await scope.register(agentChatRoutes, { agent: siteAgent, rateLimit: agentRateLimit })

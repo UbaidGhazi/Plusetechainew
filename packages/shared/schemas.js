@@ -447,6 +447,9 @@ export const channelSchema = z.object({
   monthlyLimit: z.number().int().nullable(),
   allowedDomains: z.array(z.string()),
   phoneNumber: z.string().nullable(),
+  // WhatsApp only: how the gateway's link is doing (null until it first connects).
+  linkStatus: z.enum(['connected', 'reconnecting', 'needs_relink']).nullable().optional(),
+  linkSeenAt: z.string().nullable().optional(),
 })
 
 export const businessSchema = z.object({
@@ -507,6 +510,9 @@ export const usageRowSchema = z.object({
   voiceMinutesLimit: z.number().nullable(),
   chatSessionsUsed: z.number(),
   chatSessionsLimit: z.number().nullable(),
+  // Only for a business with a WhatsApp channel.
+  waConversationsUsed: z.number().optional(),
+  waConversationsLimit: z.number().nullable().optional(),
   channels: z.array(z.object({ kind: channelKindSchema, state: channelStateSchema })),
 })
 

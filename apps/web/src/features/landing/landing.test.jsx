@@ -93,7 +93,7 @@ describe('landing content', () => {
     render(<DemosSection level={1} />)
     const demos = screen.getByRole('region', { name: 'Try the assistants yourself.' })
     expect(within(demos).getByRole('heading', { level: 1 })).toBeInTheDocument()
-    expect(within(demos).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual([
+    expect(within(demos).getAllByRole('link', { name: /^Try the demo/ }).map((a) => a.getAttribute('href'))).toEqual([
       '/solutions/ai-receptionist/demo',
       '/solutions/website-lead-desk/demo',
       '/solutions/whatsapp-lead-desk/demo',
@@ -124,11 +124,11 @@ describe('landing content', () => {
     expect(follows(growth, document.getElementById('industries'))).toBe(true)
   })
 
-  it('leaves the offers and usage limits off the landing page; the footer links Usage limits to pricing', () => {
+  it('leaves the offers and usage limits off the landing page and the footer', () => {
     renderPage()
     expect(screen.queryByRole('region', { name: 'Three ways to start.' })).toBeNull()
     expect(document.getElementById('limits')).toBeNull()
-    expect(within(screen.getByRole('navigation', { name: 'Footer' })).getByRole('link', { name: 'Usage limits' })).toHaveAttribute('href', '/pricing#limits')
+    expect(within(screen.getByRole('navigation', { name: 'Footer' })).queryByRole('link', { name: 'Usage limits' })).toBeNull()
   })
 
   it('lists the products in the navbar menu, next to Pricing, Demos and Trust', async () => {

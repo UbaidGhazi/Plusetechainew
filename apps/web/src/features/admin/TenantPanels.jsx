@@ -6,11 +6,14 @@ import { Button, ConfirmDialog, EmptyState, ErrorState, Field, Skeleton, useToas
 import { ApiError } from '../../lib/apiClient.js'
 import { cx } from '../../lib/cx.js'
 import { formatDate, formatDateTime } from '../leads/labels.js'
-import { useBillingStatus, useFaqs, usePublishFaqs, useTenantStatus, useUpdateBusiness, useUpdateChannel, useUpdateRouting, useUsage } from './api.js'
+import { useAddWhatsApp, useBillingStatus, useFaqs, usePublishFaqs, useTenantStatus, useUpdateBusiness, useUpdateChannel, useUpdateRouting, useUsage } from './api.js'
+import { FormDialog } from '../app/parts.jsx'
 import {
   CHANNEL_KIND_LABELS,
   CHANNEL_STATE_HELP,
   CHANNEL_STATE_LABELS,
+  LINK_STATUS_CLASSES,
+  LINK_STATUS_LABELS,
   STATE_CLASSES,
   TENANT_STATUS_LABELS,
   TIME_ZONES,
@@ -260,15 +263,61 @@ export function RoutingPanel({ tenant }) {
 
 // ---------- Channels: each switched on its own ----------
 
+/** Plan Section 12, step 8: a business's WhatsApp number. Linking it by QR comes after. */
+function AddWhatsApp({ business, tenantId }) {
+  const add = useAddWhatsApp(tenantId)
+  const toast = useToast()
+  return (
+    <FormDialog
+      trigger={`Add WhatsApp number for ${business.name}`}
+      title={`Add a WhatsApp number for ${business.name}`}
+      description="The assistant answers customers who message this number. It starts working once the number is linked."
+      submitLabel="Add number"
+      onSubmit={async (form) => {
+        const limit = String(form.get('monthlyLimit') ?? '').trim()
+        await add.mutateAsync({ businessId: business.id, phoneNumber: form.get('phoneNumber'), monthlyLimit: limit === '' ? null : Number(limit) })
+        toast({ title: `WhatsApp number added for ${business.name}`, variant: 'success' })
+      }}
+    >
+      {(errors) => (
+        <>
+          <Field id={`wa-number-${business.id}`} name="phoneNumber" label="WhatsApp number" help="With the country code, like +1 902 555 0100." inputMode="tel" autoComplete="off" error={errors.phoneNumber} />
+          <Field
+            id={`wa-limit-${business.id}`}
+            name="monthlyLimit"
+            type="number"
+            min="0"
+            label="Conversations a month"
+            help="One conversation is one customer in 24 hours. Leave empty for no cap."
+            defaultValue="300"
+            error={errors.monthlyLimit}
+          />
+        </>
+      )}
+    </FormDialog>
+  )
+}
+
 function ChannelRow({ channel, business, tenantId, onAsk }) {
   const label = CHANNEL_KIND_LABELS[channel.kind]
   return (
     <li className="flex flex-col gap-3 border-t border-line-1 pt-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <p className="font-medium text-text-strong">{label}</p>
+        <p className="font-medium text-text-strong">
+          {label}
+          {channel.kind === 'whatsapp' && channel.phoneNumber && <span className="ml-2 font-mono text-sm font-normal text-text-2">+{channel.phoneNumber}</span>}
+        </p>
         <p className="text-sm text-text-2">
           Now:{' '}
           <span className={cx('rounded-pill px-2 py-0.5 text-xs font-medium', STATE_CLASSES[channel.state])}>{CHANNEL_STATE_LABELS[channel.state]}</span>
+          {channel.kind === 'whatsapp' && (
+            <>
+              {' '}
+              <span className={cx('rounded-pill px-2 py-0.5 text-xs font-medium', LINK_STATUS_CLASSES[channel.linkStatus] ?? 'bg-soft-2 text-text-2')}>
+                {LINK_STATUS_LABELS[channel.linkStatus] ?? 'Not linked yet'}
+              </span>
+            </>
+          )}
         </p>
       </div>
       <div role="group" aria-label={`${label} for ${business.name}`} className="inline-flex overflow-hidden rounded-control border border-line-2">
@@ -319,6 +368,11 @@ export function ChannelsPanel({ tenant }) {
             </ul>
           ) : (
             <p className="text-sm text-text-2">No channels set up for this business.</p>
+          )}
+          {!b.channels.some((c) => c.kind === 'whatsapp') && (
+            <div className="mt-4 border-t border-line-1 pt-4">
+              <AddWhatsApp business={b} tenantId={tenant.id} />
+            </div>
           )}
         </BusinessCard>
       ))}

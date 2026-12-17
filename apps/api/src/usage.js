@@ -36,7 +36,8 @@ export async function usageRows(db, { businessIds = null, cycle = 'current', now
   const { rows: sums } = await db.query(
     `select c.business_id,
             coalesce(sum(e.quantity) filter (where e.kind = 'voice_minutes'), 0)::float as voice,
-            coalesce(sum(e.quantity) filter (where e.kind = 'chat_session'), 0)::float as chat
+            coalesce(sum(e.quantity) filter (where e.kind = 'chat_session'), 0)::float as chat,
+            coalesce(sum(e.quantity) filter (where e.kind = 'wa_conversation'), 0)::float as wa
        from unnest($1::uuid[], $2::date[], $3::date[]) as c(business_id, start_day, end_day)
        join businesses b on b.id = c.business_id
        left join usage_events e on e.business_id = c.business_id
@@ -51,8 +52,9 @@ export async function usageRows(db, { businessIds = null, cycle = 'current', now
 
   const round = (n) => Math.round(Number(n) * 100) / 100
   return businesses.map((b, i) => {
-    const sum = sums.find((s) => s.business_id === b.id) ?? { voice: 0, chat: 0 }
+    const sum = sums.find((s) => s.business_id === b.id) ?? { voice: 0, chat: 0, wa: 0 }
     const own = channels.filter((c) => c.business_id === b.id)
+    const wa = own.some((c) => c.kind === 'whatsapp')
     const cap = (kind, allowance) => own.find((c) => c.kind === kind)?.monthly_limit ?? b.allowances?.[allowance] ?? null
     return {
       businessId: b.id,
@@ -64,6 +66,7 @@ export async function usageRows(db, { businessIds = null, cycle = 'current', now
       voiceMinutesLimit: cap('voice', 'voiceMinutes'),
       chatSessionsUsed: round(sum.chat),
       chatSessionsLimit: cap('web_chat', 'chatSessions'),
+      ...(wa ? { waConversationsUsed: round(sum.wa), waConversationsLimit: cap('whatsapp', 'waConversations') } : {}),
       channels: own.map((c) => ({ kind: c.kind, state: c.state })),
     }
   })
@@ -72,7 +75,8 @@ export async function usageRows(db, { businessIds = null, cycle = 'current', now
 /** True when any metered allowance is at 80% or more. */
 export const nearLimit = (r) =>
   (r.voiceMinutesLimit != null && r.voiceMinutesLimit > 0 && r.voiceMinutesUsed >= r.voiceMinutesLimit * USAGE_WARN_RATIO) ||
-  (r.chatSessionsLimit != null && r.chatSessionsLimit > 0 && r.chatSessionsUsed >= r.chatSessionsLimit * USAGE_WARN_RATIO)
+  (r.chatSessionsLimit != null && r.chatSessionsLimit > 0 && r.chatSessionsUsed >= r.chatSessionsLimit * USAGE_WARN_RATIO) ||
+  (r.waConversationsLimit != null && r.waConversationsLimit > 0 && r.waConversationsUsed >= r.waConversationsLimit * USAGE_WARN_RATIO)
 
 export const usageCsv = (rows) =>
   toCsv(rows, [
@@ -83,4 +87,6 @@ export const usageCsv = (rows) =>
     ['Voice minutes limit', (r) => r.voiceMinutesLimit],
     ['Chat sessions used', (r) => r.chatSessionsUsed],
     ['Chat sessions limit', (r) => r.chatSessionsLimit],
+    ['WhatsApp conversations used', (r) => r.waConversationsUsed ?? ''],
+    ['WhatsApp conversations limit', (r) => r.waConversationsLimit ?? ''],
   ])

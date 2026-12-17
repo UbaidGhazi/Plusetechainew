@@ -5,13 +5,14 @@ import { planByCode } from './plans.js'
 
 /** Business dashboard screens, in sidebar order. */
 export const APP_SCREENS = Object.freeze([
-  'overview', 'leads', 'calls', 'chat_widget', 'businesses', 'agents', 'usage', 'billing', 'team', 'settings',
+  'overview', 'leads', 'calls', 'chat_widget', 'whatsapp', 'businesses', 'agents', 'usage', 'billing', 'team', 'settings',
 ])
 export const APP_SCREEN_LABELS = Object.freeze({
   overview: 'Overview',
   leads: 'Leads',
   calls: 'Calls',
   chat_widget: 'Chat widget',
+  whatsapp: 'WhatsApp',
   businesses: 'Businesses',
   agents: 'Agents',
   usage: 'Usage',
@@ -20,7 +21,7 @@ export const APP_SCREEN_LABELS = Object.freeze({
   settings: 'Settings',
 })
 /** Screens that need an agent the plan switches on. The rest come with every live plan. */
-export const SCREEN_AGENTS = Object.freeze({ calls: 'voice', chat_widget: 'web_chat' })
+export const SCREEN_AGENTS = Object.freeze({ calls: 'voice', chat_widget: 'web_chat', whatsapp: 'whatsapp' })
 /** Screens an admin may close for one business (Dashboard access). */
 export const CLOSABLE_SCREENS = Object.freeze(['calls', 'chat_widget', 'agents', 'usage'])
 
@@ -30,22 +31,26 @@ const ROLE_SCREENS = Object.freeze({
   business_staff: Object.freeze(['overview', 'leads', 'calls', 'agents', 'usage', 'settings']),
 })
 
-/** Screens the plan opens, before role and admin changes. */
-export function planScreens(planCode) {
+/**
+ * Screens the plan opens, before role and admin changes. extraAgents: agents Deskavo switched on
+ * for this business outside its plan (the WhatsApp agent test build: a WhatsApp number an admin added).
+ */
+export function planScreens(planCode, extraAgents = []) {
   const plan = planByCode(planCode)
   if (!plan || plan.comingSoon) return []
-  return APP_SCREENS.filter((s) => !SCREEN_AGENTS[s] || plan.agents.includes(SCREEN_AGENTS[s]))
+  const agents = [...plan.agents, ...extraAgents]
+  return APP_SCREENS.filter((s) => !SCREEN_AGENTS[s] || agents.includes(SCREEN_AGENTS[s]))
 }
 
 /**
  * Screens one person sees for one business.
- * subscription: { planCode, closedScreens: [] } or null (no live plan: nothing opens).
+ * subscription: { planCode, closedScreens: [], extraAgents?: [] } or null (no live plan: nothing opens).
  */
 export function screensFor(role, subscription) {
   const allowed = ROLE_SCREENS[role]
   if (!allowed || !subscription) return []
   const closed = subscription.closedScreens ?? []
-  return planScreens(subscription.planCode).filter((s) => allowed.includes(s) && !closed.includes(s))
+  return planScreens(subscription.planCode, subscription.extraAgents ?? []).filter((s) => allowed.includes(s) && !closed.includes(s))
 }
 
 /** Agents a plan can switch on, with the short setup guide shown on the Agents screen. */

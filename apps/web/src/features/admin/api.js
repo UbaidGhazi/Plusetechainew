@@ -62,6 +62,19 @@ export const useUpdateRouting = (tenantId) =>
 export const useUpdateChannel = (tenantId) =>
   useAdminMutation(({ id, ...body }) => api(`/admin/channels/${id}`, { method: 'PATCH', body }), tenantId)
 
+// ---------- WhatsApp (plan Section 12, step 8) ----------
+
+export const useWhatsAppNumbers = () => useQuery({ queryKey: ['admin', 'whatsapp'], queryFn: () => api('/admin/whatsapp') })
+export function useAddWhatsApp(tenantId) {
+  const queryClient = useQueryClient()
+  const mutation = useAdminMutation(({ businessId, ...body }) => api(`/admin/businesses/${businessId}/whatsapp`, { method: 'POST', body }), tenantId)
+  return { ...mutation, mutateAsync: async (v) => {
+    const out = await mutation.mutateAsync(v)
+    queryClient.invalidateQueries({ queryKey: ['admin', 'whatsapp'] })
+    return out
+  } }
+}
+
 // ---------- step 4: overview, dashboard access, approvals, plans, billing status, users ----------
 
 export const useAdminOverview = () => useQuery({ queryKey: ['admin', 'overview'], queryFn: () => api('/admin/overview') })

@@ -164,12 +164,15 @@ export function createGeminiChatModel({ apiKey, model = 'gemini-3.1-flash-lite',
   }
 }
 
-/** { chat, embeddings } for the agent: Gemini only when explicitly switched on, else local and no chat model. */
-export function agentModelsFromEnv(env = process.env) {
+/**
+ * { chat, embeddings } for the agent: Gemini only when explicitly switched on, else local and no chat model.
+ * chatTimeoutMs: the WhatsApp agent waits longer than the website chat (customers expect a pause there).
+ */
+export function agentModelsFromEnv(env = process.env, { chatTimeoutMs } = {}) {
   if (env.SITE_AGENT_AI === 'gemini') {
     if (!env.GEMINI_API_KEY) throw new Error('SITE_AGENT_AI=gemini needs GEMINI_API_KEY.')
     return {
-      chat: createGeminiChatModel({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || undefined }),
+      chat: createGeminiChatModel({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || undefined, ...(chatTimeoutMs ? { timeoutMs: chatTimeoutMs } : {}) }),
       embeddings: new GeminiEmbeddings({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_EMBEDDING_MODEL || undefined }),
     }
   }

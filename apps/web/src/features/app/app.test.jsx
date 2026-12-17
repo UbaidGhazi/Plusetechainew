@@ -180,3 +180,63 @@ describe('/app screens', () => {
     expect(store.userByEmail('a@harbour.test').notifyEmail).toBe(false)
   })
 })
+
+describe('WhatsApp (plan Section 12, step 9)', () => {
+  /** Harbour's owner, after Deskavo added a WhatsApp number to Business A. */
+  function ownerWithWhatsApp({ linkStatus = null, qr = null, state = 'on' } = {}) {
+    signInAs('both@harbour.test')
+    store.db.channels.push({ id: 'wa-channel', businessId: IDS.businesses.harbourA, kind: 'whatsapp', state, monthlyLimit: 100, siteKey: null, allowedDomains: [], phoneNumber: '19025550101', linkStatus, linkSeenAt: linkStatus ? new Date().toISOString() : null })
+    if (qr) store.db.waQr = { [IDS.businesses.harbourA]: qr }
+    queryClient.setQueryData(ME_KEY, store.me(store.userByEmail('both@harbour.test')))
+  }
+
+  it('has no WhatsApp screen without a number', async () => {
+    signInAs('both@harbour.test')
+    renderApp('/app')
+    await screen.findByRole('link', { name: /^New\s*\d+\s*leads$/ })
+    expect(within(nav()).queryByRole('link', { name: 'WhatsApp' })).toBeNull()
+  })
+
+  it('shows the QR code with the steps to link, until the number is linked', async () => {
+    ownerWithWhatsApp({ qr: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>' })
+    renderApp('/app')
+    const user = userEvent.setup()
+    await screen.findByRole('link', { name: /^New\s*\d+\s*leads$/ })
+    await user.click(within(nav()).getByRole('link', { name: 'WhatsApp' }))
+    const img = await screen.findByRole('img', { name: 'QR code to link WhatsApp for Harbour Business A' })
+    expect(img.getAttribute('src')).toMatch(/^data:image\/svg\+xml;utf8,/)
+    expect(screen.getByText('Not linked yet')).toBeInTheDocument()
+    expect(screen.getByText('Open WhatsApp on the phone with +19025550101.')).toBeInTheDocument()
+  })
+
+  it('says it is linked, and the owner can let the team answer instead', async () => {
+    ownerWithWhatsApp({ linkStatus: 'connected' })
+    const user = userEvent.setup()
+    renderApp('/app/whatsapp')
+    expect(await screen.findByText(/Your WhatsApp is linked/)).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /QR code/ })).toBeNull()
+    expect(screen.getByRole('radio', { name: /The assistant answers/ })).toBeChecked()
+
+    await user.click(screen.getByRole('radio', { name: /Your team answers/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Your team answers?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Change' }))
+    expect(await screen.findByText('Your team answers on WhatsApp')).toBeInTheDocument()
+    expect(store.db.channels.find((c) => c.kind === 'whatsapp').state).toBe('fallback')
+    await waitFor(() => expect(screen.getByRole('radio', { name: /Your team answers/ })).toBeChecked())
+  })
+
+  it('tells the owner when Deskavo turned WhatsApp off', async () => {
+    ownerWithWhatsApp({ state: 'off', linkStatus: 'connected' })
+    renderApp('/app/whatsapp')
+    expect(await screen.findByText(/Deskavo has turned WhatsApp off for this business/)).toBeInTheDocument()
+    expect(screen.queryByRole('radio')).toBeNull()
+  })
+
+  it('is not open to business staff', async () => {
+    signInAs('a@harbour.test')
+    store.db.channels.push({ id: 'wa-channel', businessId: IDS.businesses.harbourA, kind: 'whatsapp', state: 'on', monthlyLimit: 100, siteKey: null, allowedDomains: [], phoneNumber: '19025550101' })
+    queryClient.setQueryData(ME_KEY, store.me(store.userByEmail('a@harbour.test')))
+    renderApp('/app/whatsapp')
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+  })
+})

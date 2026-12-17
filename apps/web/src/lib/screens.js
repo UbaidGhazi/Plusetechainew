@@ -5,6 +5,7 @@ export const APP_SCREEN_PATHS = Object.freeze({
   leads: '/app/leads',
   calls: '/app/calls',
   chat_widget: '/app/chat-widget',
+  whatsapp: '/app/whatsapp',
   businesses: '/app/businesses',
   agents: '/app/agents',
   usage: '/app/usage',
