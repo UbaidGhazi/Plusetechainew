@@ -13,7 +13,8 @@ import { clamp01 } from './useScrollVars.js'
 // buttons (a sliding row on phones and tablets), on the right the current one's words, a sky blue
 // card with its plan, and a layered scene of its work (AgentScenes.jsx, decoration only). Scrolling
 // down moves to the next assistant and its button turns navy; a button jumps to its assistant.
-// Nothing moves by itself.
+// Nothing moves by itself. The four live assistants come first, under "Available now", then the
+// four coming soon (website review, 17 Dec 2026).
 
 const STEP = 0.6 // screen heights scrolled per assistant
 
@@ -114,8 +115,11 @@ export function AgentsSection() {
                   {AGENTS.map((a, i) => {
                     const plan = planByCode(a.code)
                     const on = i === active
+                    // A small label before the first live assistant and the first coming-soon one (wide screens).
+                    const group = i === 0 ? 'Available now' : plan.comingSoon && !planByCode(AGENTS[i - 1].code).comingSoon ? 'Coming soon' : null
                     return (
                       <li key={a.code} className="shrink-0">
+                        {group && <p className={cx('hidden px-3.5 pb-1.5 text-xs font-medium text-text-2 lg:block', i > 0 && 'pt-2')}>{group}</p>}
                         <a
                           href={`#agent-${a.code}`}
                           onClick={(e) => goTo(e, i)}

@@ -50,7 +50,7 @@ export default function Solution() {
             <p className="mt-5 text-lg text-text-2 md:text-xl">{copy.lead}</p>
             <p className="mt-6 text-lg font-semibold text-text-strong" data-testid="product-price">{priceLine(plan)}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href={requestHref} className={buttonClasses()}>{L.requestDemo}</a>
+              <a href={requestHref} className={buttonClasses({ variant: 'brand' })}>{L.requestDemo}</a>
               <Link to={demoHref} className={buttonClasses({ variant: 'secondary' })}>{L.tryDemo}</Link>
             </div>
           </Reveal>
@@ -97,7 +97,7 @@ export default function Solution() {
           <h2 id="product-cta-title" className="text-3xl font-semibold tracking-[-0.03em] md:text-4xl">{L.ctaTitle}</h2>
           <p className="mt-3 text-text-2">{L.ctaText}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <a href={requestHref} aria-label={`${L.requestDemo} of ${plan.name}`} className={buttonClasses()}>{L.requestDemo}</a>
+            <a href={requestHref} aria-label={`${L.requestDemo} of ${plan.name}`} className={buttonClasses({ variant: 'brand' })}>{L.requestDemo}</a>
             <Link to={demoHref} aria-label={`${L.tryDemo}: ${plan.name}`} className={buttonClasses({ variant: 'secondary' })}>{L.tryDemo}</Link>
           </div>
         </section>

@@ -4,14 +4,17 @@ import { PLANS, formatCad, setupText } from '@pulse/shared'
 import Pricing from './Pricing.jsx'
 
 describe('pricing page', () => {
-  it('has one h1 and all 8 plans with prices, setup and limits from the plans config', () => {
+  it('has one h1 and all 8 plans, the four available now first, with prices, setup and limits from the plans config', () => {
     render(<Pricing />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Simple monthly plans.Pick what your front desk needs.')
-    const plans = within(screen.getByRole('region', { name: /Simple monthly plans/ })).getAllByRole('listitem').filter((li) => li.querySelector('h2'))
+    const plans = within(screen.getByRole('region', { name: /Simple monthly plans/ })).getAllByRole('listitem').filter((li) => li.querySelector('h3'))
     expect(plans).toHaveLength(8)
-    PLANS.forEach((plan, i) => {
+    const ordered = [...PLANS.filter((p) => !p.comingSoon), ...PLANS.filter((p) => p.comingSoon)]
+    expect(within(screen.getByRole('group', { name: 'Available now' })).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(ordered.slice(0, 4).map((p) => p.name))
+    expect(within(screen.getByRole('group', { name: 'Coming soon' })).queryByRole('link', { name: /Choose this plan/ })).toBeNull()
+    ordered.forEach((plan, i) => {
       const card = within(plans[i])
-      expect(card.getByRole('heading', { level: 2, name: plan.name })).toBeInTheDocument()
+      expect(card.getByRole('heading', { level: 3, name: plan.name })).toBeInTheDocument()
       expect(card.getByText(formatCad(plan.monthlyCents))).toBeInTheDocument()
       expect(card.getByText(setupText(plan))).toBeInTheDocument()
       expect(card.getByText(`Monthly allowance: ${plan.limitsText}`)).toBeInTheDocument()
@@ -36,9 +39,10 @@ describe('pricing page', () => {
     const row = (name) => within(table).getByRole('row', { name: new RegExp(`^${name}`) })
     // A missing item shows "—" and says "Not included" to screen readers; keep the words.
     const cells = (name) => within(row(name)).getAllByRole('cell').map((td) => td.textContent.replace('—', ''))
-    expect(cells('Monthly')).toEqual(PLANS.map((p) => formatCad(p.monthlyCents)))
-    expect(cells('Setup')).toEqual(PLANS.map((p) => setupText(p)))
-    expect(cells('Call minutes')).toEqual(PLANS.map((p) => (p.allowances.voiceMinutes ? String(p.allowances.voiceMinutes) : 'Not included')))
+    const ordered = [...PLANS.filter((p) => !p.comingSoon), ...PLANS.filter((p) => p.comingSoon)]
+    expect(cells('Monthly')).toEqual(ordered.map((p) => formatCad(p.monthlyCents)))
+    expect(cells('Setup')).toEqual(ordered.map((p) => setupText(p)))
+    expect(cells('Call minutes')).toEqual(ordered.map((p) => (p.allowances.voiceMinutes ? String(p.allowances.voiceMinutes) : 'Not included')))
     expect(cells('Answers phone calls').filter((c) => c === 'Included')).toHaveLength(2)
   })
 

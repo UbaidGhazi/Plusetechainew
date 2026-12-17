@@ -9,18 +9,20 @@ import { Reveal } from '../features/landing/Reveal.jsx'
 import { PlanStatus } from '../features/landing/PlanStatus.jsx'
 import { usePageMeta } from '../lib/seo.js'
 import { UsageLimits } from '../features/landing/UsageLimits.jsx'
-import { ALLOWANCE_LABELS, BRAND, COMPARE, LIMITS_INTRO, PRICING, PRICING_CTA, PRICING_INTRO } from '../features/landing/content.js'
+import { ALLOWANCE_LABELS, BRAND, COMPARE, LIMITS_INTRO, PRICING, PRICING_CTA, PRICING_GROUPS, PRICING_INTRO } from '../features/landing/content.js'
 
-// /pricing: eight simple cards, 4 across from 1280 px (in 70% of the screen), 2 on tablets and
-// small laptops, 1 on phones. Each card has a soft pastel wash at the top (peach, blue, cyan,
-// lilac in turn), then the price, a purple button and what is included. Prices, setup and allowances come from
-// packages/shared/plans.js; wording from content.js.
+// /pricing: the four plans available now first, then the four coming soon in their own group
+// (website review, 17 Dec 2026). Cards are 4 across from 1024 px, 2 on tablets, 1 on phones. Each
+// card has a soft pastel wash at the top, then the price, the buttons and what is included. Only a
+// plan available now can be chosen (royal blue button); every plan offers a demo. Prices, setup and
+// allowances come from packages/shared/plans.js; wording from content.js.
 
-// Pastel wash per card, in plans order.
-const TINT = ['price-peach', 'price-blue', 'price-cyan', 'price-lilac', 'price-peach', 'price-blue', 'price-cyan', 'price-lilac']
+const LIVE = PLANS.filter((p) => !p.comingSoon)
+const SOON = PLANS.filter((p) => p.comingSoon)
+const ORDERED = [...LIVE, ...SOON]
 
-// Glassy light-purple buttons (.price-glass in index.css), dark purple text for contrast.
-const PURPLE_BUTTON = 'price-glass'
+// Pastel wash per card, in group order.
+const TINT = ['price-peach', 'price-blue', 'price-cyan', 'price-lilac']
 
 function Check() {
   return (
@@ -56,13 +58,10 @@ export default function Pricing() {
               <p className="mt-5 text-text-2">{PRICING_INTRO.text}</p>
             </Reveal>
 
-            {/* Two rows of four from 1024 px. From 1280 px they take 70% of the screen, leaving 15%
-                free each side; on smaller laptops a little more, so four still fit. */}
-            <ul className="mx-auto mt-14 grid gap-4 md:mt-20 md:grid-cols-2 lg:w-[88vw] lg:grid-cols-4 xl:w-[70vw]">
-              {PLANS.map((plan, i) => (
-                <PlanCard key={plan.code} plan={plan} index={i} tint={TINT[i]} />
-              ))}
-            </ul>
+            {/* A row of four from 1024 px per group. From 1280 px they take 70% of the screen, leaving
+                15% free each side; on smaller laptops a little more, so four still fit. */}
+            <PlanGroup id="available" title={PRICING_GROUPS.live.title} text={PRICING_GROUPS.live.text} plans={LIVE} className="mt-14 md:mt-20" />
+            <PlanGroup id="coming-soon" title={PRICING_GROUPS.soon.title} text={PRICING_GROUPS.soon.text} plans={SOON} className="mt-16 md:mt-20" />
 
             <CompareTable />
 
@@ -82,7 +81,7 @@ export default function Pricing() {
             <h2 id="pricing-cta-title" className="text-3xl font-semibold tracking-[-0.03em] md:text-4xl">{PRICING_CTA.title}</h2>
             <p className="mt-3 text-text-2">{PRICING_CTA.text}</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <a href="/demo" className={buttonClasses({ className: PURPLE_BUTTON })}>{PRICING_CTA.primary} ↗</a>
+              <a href="/demo" className={buttonClasses({ variant: 'brand' })}>{PRICING_CTA.primary} ↗</a>
               <a href="/subscriptions#how" className={buttonClasses({ variant: 'secondary' })}>{PRICING_CTA.secondary}</a>
             </div>
           </div>
@@ -90,6 +89,23 @@ export default function Pricing() {
       </main>
       <Footer />
       <SiteAssistant />
+    </div>
+  )
+}
+
+/** One group of plan cards ("Available now" or "Coming soon") under its own heading. */
+function PlanGroup({ id, title, text, plans, className }) {
+  return (
+    <div aria-labelledby={`${id}-title`} role="group" className={cx('mx-auto lg:w-[88vw] xl:w-[70vw]', className)}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+        <h2 id={`${id}-title`} className="text-2xl font-semibold tracking-[-0.02em] md:text-3xl">{title}</h2>
+        <p className="text-sm text-text-2">{text}</p>
+      </div>
+      <ul className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {plans.map((plan, i) => (
+          <PlanCard key={plan.code} plan={plan} index={i} tint={TINT[i % TINT.length]} />
+        ))}
+      </ul>
     </div>
   )
 }
@@ -112,7 +128,7 @@ function PlanCard({ plan, index, tint }) {
 
       <div className="relative flex flex-1 flex-col p-5 pt-8">
         {/* Room for two lines, so prices line up across a row. */}
-        <h2 className="text-center text-base font-semibold tracking-[-0.01em] md:min-h-12">{plan.name}</h2>
+        <h3 className="text-center text-base font-semibold tracking-[-0.01em] md:min-h-12">{plan.name}</h3>
         <PlanStatus plan={plan} className="mt-2 justify-center" />
         <p className="mt-4 text-xs text-text-2">Monthly</p>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
@@ -128,7 +144,7 @@ function PlanCard({ plan, index, tint }) {
           <a
             href={`/signup?plan=${plan.code}`}
             aria-label={`Choose this plan: ${plan.name}`}
-            className={buttonClasses({ className: cx('mt-5 w-full justify-center rounded-[10px]', PURPLE_BUTTON) })}
+            className={buttonClasses({ variant: 'brand', className: 'mt-5 w-full justify-center rounded-[10px]' })}
           >
             Choose this plan
           </a>
@@ -136,11 +152,7 @@ function PlanCard({ plan, index, tint }) {
         <a
           href={`/demo?package=${plan.code}`}
           aria-label={`Request a demo of ${plan.name}`}
-          className={
-            plan.comingSoon
-              ? buttonClasses({ className: cx('mt-5 w-full justify-center rounded-[10px]', PURPLE_BUTTON) })
-              : buttonClasses({ variant: 'secondary', className: 'mt-2 w-full justify-center rounded-[10px]' })
-          }
+          className={buttonClasses({ variant: 'secondary', className: cx('w-full justify-center rounded-[10px]', plan.comingSoon ? 'mt-5' : 'mt-2') })}
         >
           Request a demo
         </a>
@@ -192,7 +204,7 @@ function CompareTable() {
 
   const group = (title) => (
     <tr>
-      <th colSpan={PLANS.length + 1} scope="colgroup" className="bg-soft px-4 py-2.5 text-left text-xs font-semibold tracking-wide text-text-2 uppercase">
+      <th colSpan={ORDERED.length + 1} scope="colgroup" className="bg-soft px-4 py-2.5 text-left text-xs font-semibold tracking-wide text-text-2 uppercase">
         <span className="sticky left-4">{title}</span>
       </th>
     </tr>
@@ -210,7 +222,7 @@ function CompareTable() {
           <thead>
             <tr className="border-b-[0.5px] border-line-3">
               <th scope="col" className="sticky left-0 z-10 w-[17%] bg-page px-4 py-4 text-left font-medium text-text-2">Plan</th>
-              {PLANS.map((p) => (
+              {ORDERED.map((p) => (
                 <th key={p.code} scope="col" className={cx(cell(p.code), 'align-bottom font-semibold text-text-strong')}>
                   {p.code === FEATURED && <span className="mb-1.5 block text-[10px] font-medium text-assigned-ink">{PRICING[p.code].tag[0]}</span>}
                   {p.name}
@@ -222,13 +234,13 @@ function CompareTable() {
             {group('Price')}
             <tr>
               <th scope="row" className={label}>Monthly</th>
-              {PLANS.map((p) => (
+              {ORDERED.map((p) => (
                 <td key={p.code} className={cx(cell(p.code), 'text-base font-semibold text-text-strong')}>{formatCad(p.monthlyCents)}</td>
               ))}
             </tr>
             <tr>
               <th scope="row" className={label}>Setup</th>
-              {PLANS.map((p) => (
+              {ORDERED.map((p) => (
                 <td key={p.code} className={cx(cell(p.code), 'text-text-2')}>{setupText(p)}</td>
               ))}
             </tr>
@@ -237,7 +249,7 @@ function CompareTable() {
             {ALLOWANCE_ROWS.map((key) => (
               <tr key={key}>
                 <th scope="row" className={label}>{capitalize(ALLOWANCE_LABELS[key][1])}</th>
-                {PLANS.map((p) => (
+                {ORDERED.map((p) => (
                   <td key={p.code} className={cx(cell(p.code), 'font-mono text-text-strong')}>{key in p.allowances ? p.allowances[key] : <No />}</td>
                 ))}
               </tr>
@@ -247,26 +259,26 @@ function CompareTable() {
             {COMPARE.features.map(([name, codes]) => (
               <tr key={name}>
                 <th scope="row" className={label}>{name}</th>
-                {PLANS.map((p) => (
+                {ORDERED.map((p) => (
                   <td key={p.code} className={cell(p.code)}>{codes.includes(p.code) ? <Yes /> : <No />}</td>
                 ))}
               </tr>
             ))}
             <tr>
               <th scope="row" className={label}>{COMPARE.every}</th>
-              {PLANS.map((p) => (
+              {ORDERED.map((p) => (
                 <td key={p.code} className={cell(p.code)}><Yes /></td>
               ))}
             </tr>
 
             <tr>
               <th scope="row" className={cx(label, 'py-4')}><span className="sr-only">Request a demo</span></th>
-              {PLANS.map((p) => (
+              {ORDERED.map((p) => (
                 <td key={p.code} className={cx(cell(p.code), 'py-4')}>
                   <a
                     href={`/demo?package=${p.code}`}
                     aria-label={`Request a demo of ${p.name} (from the comparison)`}
-                    className="price-glass a-colors inline-flex min-h-9 items-center rounded-[8px] px-3 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+                    className="a-colors inline-flex min-h-9 items-center rounded-[8px] border border-line-2 bg-page px-3 text-xs font-medium whitespace-nowrap hover:bg-soft-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
                   >
                     Request
                   </a>

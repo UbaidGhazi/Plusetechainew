@@ -20,7 +20,7 @@
   --ease-standard:cubic-bezier(.2,0,0,1); --ease-out-soft:cubic-bezier(.33,1,.68,1);
   --ease-exit:cubic-bezier(.4,0,1,1);
 }
-:root{--t-press:50ms;--t-hover:200ms;--t-pop:250ms;--t-panel:300ms;--t-move:550ms;--t-reveal:600ms}
+:root{--t-press:50ms;--t-hover:200ms;--t-pop:250ms;--t-panel:300ms;--t-move:550ms;--t-reveal:350ms}
 
 @keyframes fade-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes fade-in{from{opacity:0}to{opacity:1}}
@@ -40,7 +40,7 @@
 @keyframes row-new{from{background:var(--color-blue-tint)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-.a-reveal{animation:fade-up var(--t-reveal) var(--ease-out-soft) both;animation-delay:calc(var(--i,0)*80ms)}
+.a-reveal{animation:fade-up var(--t-reveal) var(--ease-out-soft) both;animation-delay:calc(var(--i,0)*60ms)}
 .a-fade{animation:fade-in var(--t-pop) ease-out both}
 .a-dialog{animation:dialog-in var(--t-pop) var(--ease-standard)}
 .a-dialog-out{animation:dialog-out 150ms var(--ease-exit) forwards}

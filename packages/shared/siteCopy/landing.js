@@ -10,7 +10,9 @@ export const HERO = {
   eyebrow: 'AI assistants for service businesses',
   // Short and catchy (website review, 15 Dec 2026).
   headline: 'Never miss a customer again.',
-  offer: 'Every call, chat and WhatsApp message captured, organized and ready for your team.',
+  offer: 'Capture customer calls, website chats and WhatsApp inquiries in one organized inbox.',
+  // One factual reassurance under the buttons (website review, 17 Dec 2026).
+  reassure: 'Answers from your approved information. Your team stays in control.',
   primary: 'Request a demo',
   secondary: 'Explore plans',
   sampleCall: 'Hear our AI Receptionist (sample call)',
@@ -91,15 +93,16 @@ export const AGENTS_INTRO = {
  * lead + text: the approved wording from the management review (09 Dec 2026), word for word.
  * short: one line for the assistants window on the home page (website review, 16 Dec 2026).
  */
+// Live assistants first (website review, 17 Dec 2026), then the four coming soon.
 export const AGENTS = [
-  { code: 'reply_studio', short: 'Personalized replies to customer inquiries in seconds. You approve each one.', lead: 'Professional replies. Your brand’s voice.', text: 'Generate personalized, professional responses to customer inquiries in seconds. Review, edit and approve each response before sending.' },
-  { code: 'content_studio', short: 'Post drafts and short video scripts in your brand’s voice, ready for your review.', lead: 'Create consistent content. Grow your brand.', text: 'Generate social media post drafts and short-form video scripts tailored to your business, audience and brand identity. Review and customize your content before publishing.' },
-  { code: 'whatsapp_lead_desk_care', short: 'Greetings, saved replies, away messages and organized leads for your WhatsApp.', lead: 'Turn WhatsApp conversations into business opportunities.', text: 'Keep your business communication organized with professional greetings, saved replies, away messages and structured lead management. Help your team identify customer inquiries and follow up effectively.' },
-  { code: 'review_reply_desk', short: 'Personalized review replies and a monthly summary of what customers say.', lead: 'Respond professionally. Build customer trust.', text: 'Generate personalized responses to customer reviews and identify recurring feedback trends through monthly summaries. Review and approve responses before publishing.' },
-  { code: 'booking_assist', short: 'Customers request a time on your booking page. Your team confirms it.', lead: 'Simplify appointment scheduling. Stay in control.', text: 'Allow customers to select services and request their preferred appointment times through a dedicated booking page. Your team receives organized booking requests and confirms appointments based on availability.' },
   { code: 'website_lead_desk', short: 'Answers visitors from your approved information and captures their inquiry.', lead: 'Turn website visitors into qualified leads.', text: 'Engage visitors with an intelligent website assistant that answers common questions using your approved business information, captures customer inquiries and escalates complex requests to your team.' },
   { code: 'ai_receptionist', short: 'Answers routine calls, takes callback details and sends your team a summary.', lead: 'Your intelligent business receptionist.', text: 'Reduce missed calls with an AI-powered receptionist that answers routine customer inquiries, captures callback details and delivers organized call summaries to your team, including outside normal business hours.' },
   { code: 'phone_web_lead_desk', short: 'Calls and website chats in one inbox, with owners and follow-up deadlines.', lead: 'Every customer inquiry. One connected inbox.', text: 'Bring telephone calls and website conversations into a centralized lead management dashboard. Assign inquiries to team members, monitor follow-up deadlines and track customer opportunities from initial contact to resolution.' },
+  { code: 'whatsapp_lead_desk_care', short: 'Greetings, saved replies, away messages and organized leads for your WhatsApp.', lead: 'Turn WhatsApp conversations into business opportunities.', text: 'Keep your business communication organized with professional greetings, saved replies, away messages and structured lead management. Help your team identify customer inquiries and follow up effectively.' },
+  { code: 'reply_studio', short: 'Personalized replies to customer inquiries in seconds. You approve each one.', lead: 'Professional replies. Your brand’s voice.', text: 'Generate personalized, professional responses to customer inquiries in seconds. Review, edit and approve each response before sending.' },
+  { code: 'content_studio', short: 'Post drafts and short video scripts in your brand’s voice, ready for your review.', lead: 'Create consistent content. Grow your brand.', text: 'Generate social media post drafts and short-form video scripts tailored to your business, audience and brand identity. Review and customize your content before publishing.' },
+  { code: 'review_reply_desk', short: 'Personalized review replies and a monthly summary of what customers say.', lead: 'Respond professionally. Build customer trust.', text: 'Generate personalized responses to customer reviews and identify recurring feedback trends through monthly summaries. Review and approve responses before publishing.' },
+  { code: 'booking_assist', short: 'Customers request a time on your booking page. Your team confirms it.', lead: 'Simplify appointment scheduling. Stay in control.', text: 'Allow customers to select services and request their preferred appointment times through a dedicated booking page. Your team receives organized booking requests and confirms appointments based on availability.' },
 ]
 
 /**
@@ -170,7 +173,7 @@ export const GROWTH = {
   headline: 'Grow without missing a lead.',
   sub: 'Inquiries captured, organized and followed up by your team.',
   stats: [
-    { value: '8', label: 'assistants on one platform' },
+    { value: '4', label: 'assistants available now, 4 more coming soon' },
     { value: '1 inbox', label: 'for phone, website and WhatsApp' },
     { value: '80%', label: 'usage alert, well before any limit' },
     { value: '1 dashboard', label: 'for every business you run' },
@@ -178,6 +181,12 @@ export const GROWTH = {
 }
 
 /** The /pricing page. Prices, setup and allowances still come from packages/shared/plans.js. */
+/** /pricing: the two groups of plan cards. */
+export const PRICING_GROUPS = {
+  live: { title: 'Available now', text: 'Choose a plan and we set it up with you.' },
+  soon: { title: 'Coming soon', text: 'Not available to buy yet. Request a demo to see one early.' },
+}
+
 export const PRICING_INTRO = {
   tag: 'Pricing',
   title: 'Simple monthly plans.',

@@ -91,6 +91,12 @@ export function Hero() {
               {HERO.secondary}
             </a>
           </Reveal>
+          <Reveal as="p" index={4} className="mt-5 flex items-center gap-2 text-sm text-text/75 sm:text-[15px]">
+            <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0 text-blue-ink" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8 1.8 13 4v3.6c0 3-2.1 5.6-5 6.6-2.9-1-5-3.6-5-6.6V4zM5.8 8l1.6 1.6 2.9-3.1" />
+            </svg>
+            {HERO.reassure}
+          </Reveal>
         </div>
 
         {/* From 1024 px: the dashboard in the middle with three small assistant windows round it.

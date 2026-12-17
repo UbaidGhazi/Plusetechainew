@@ -118,7 +118,7 @@ describe('landing content', () => {
     renderPage()
     expect(screen.queryByRole('region', { name: 'Our promise' })).toBeNull()
     const growth = screen.getByRole('region', { name: /Grow without missing a lead\./ })
-    expect(within(growth).getAllByRole('definition').map((d) => d.textContent)).toEqual(['8', '1 inbox', '80%', '1 dashboard'])
+    expect(within(growth).getAllByRole('definition').map((d) => d.textContent)).toEqual(['4', '1 inbox', '80%', '1 dashboard'])
     const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
     expect(follows(document.getElementById('businesses'), growth)).toBe(true)
     expect(follows(growth, document.getElementById('industries'))).toBe(true)
