@@ -12,7 +12,7 @@ import { createChatStore } from './store.js'
 
 export const DEFAULT_DAILY_AI_CALLS = 500
 
-export function createSiteAgent({ db, knowledge, models, businessId, outbox = null, dailyAiCalls = DEFAULT_DAILY_AI_CALLS, now = () => Date.now(), log = () => {} }) {
+export function createSiteAgent({ db, knowledge, models, businessId, outbox = null, dailyAiCalls = DEFAULT_DAILY_AI_CALLS, now = () => Date.now(), timeZone = 'America/Toronto', log = () => {} }) {
   const store = createChatStore(db, { now })
   const today = () => new Date(now()).toISOString().slice(0, 10)
 
@@ -29,6 +29,8 @@ export function createSiteAgent({ db, knowledge, models, businessId, outbox = nu
   }
 
   const graph = buildAgentGraph({
+    now,
+    timeZone,
     search: (query, locale) => knowledge.search({ businessId, query, locale }),
     chat: models.chat,
     allowModelCall,

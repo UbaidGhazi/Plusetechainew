@@ -1,4 +1,4 @@
-import { inquiryFormSchema } from '@pulse/shared'
+import { checkWhen, inquiryFormSchema } from '@pulse/shared'
 
 // Demo requests, appointments and "talk to a person" in the chat (docs/agent.md, step 5). The agent
 // asks, one at a time: name, an email or phone number, for an appointment (and a demo on WhatsApp) the day and time that suit
@@ -7,13 +7,15 @@ import { inquiryFormSchema } from '@pulse/shared'
 // "cancel", drops the details from the chat state.
 //
 //   startContact(kind, locale)          -> { reply, contact }   kind: 'demo_request' | 'appointment' | 'handoff'
-//   continueContact(text, contact, l)   -> { reply, contact, request? } or null when the message is
+//   continueContact(text, contact, l, { now, timeZone })
+//                                       -> { reply, contact, request? } or null when the message is
 //                                          a question instead of an answer (the contact is dropped)
 //
 // contact (saved with the chat): { kind, step: 'name' | 'reach' | 'when' | 'business' | 'consent', name, email, phone, preferredTime, businessName }
 //
 // An appointment is a request: the visitor's preferred time goes on the lead, and the team confirms
-// the time with them. The chat never says a time is booked.
+// the time with them. The chat never says a time is booked. The day and time are checked against
+// the calendar first (@pulse/shared checkWhen): no 30 February, no past dates, no 25 pm.
 
 const t = (locale, en, fr) => (locale === 'fr' ? fr : en)
 const ask = (text) => ({ kind: 'contact_question', text, action: null, link: null, sources: [], by: 'contact' })
@@ -53,7 +55,7 @@ const cancelled = (locale) => ({
   contact: null,
 })
 
-export function continueContact(text, contact, locale = 'en') {
+export function continueContact(text, contact, locale = 'en', { now = new Date(), timeZone = 'America/Toronto' } = {}) {
   const c = { ...contact }
   if (CANCEL.test(text)) return cancelled(locale)
 
@@ -81,7 +83,7 @@ export function continueContact(text, contact, locale = 'en') {
     c.phone = check.data.phone ?? null
     if (c.kind === 'appointment' || (c.kind === 'demo_request' && c.askWhen)) {
       c.step = 'when'
-      return { reply: ask(t(locale, 'What day and time suit you best? For example: Tuesday afternoon. The team will confirm the time with you.', 'Quel jour et quelle heure vous conviennent le mieux ? Par exemple : mardi après-midi. L’équipe vous confirmera l’heure.')), contact: c }
+      return { reply: ask(t(locale, 'What day and time suit you best? For example: Tuesday 3 pm, or 14 January at 10 am. The team will confirm the time with you.', 'Quel jour et quelle heure vous conviennent le mieux ? Par exemple : mardi 15 h, ou le 14 janvier à 10 h. L’équipe vous confirmera l’heure.')), contact: c }
     }
     c.step = 'business'
     return { reply: ask(t(locale, 'What is the name of your business? (Or say "skip".)', 'Quel est le nom de votre entreprise ? (Ou dites « passer ».)')), contact: c }
@@ -93,9 +95,11 @@ export function continueContact(text, contact, locale = 'en') {
       if (QUESTION.test(text)) return null
       return { reply: ask(t(locale, 'Please tell me a day and time that suit you, for example: Tuesday afternoon.', 'Indiquez un jour et une heure qui vous conviennent, par exemple : mardi après-midi.')), contact: c }
     }
-    c.preferredTime = when
+    const checked = checkWhen(when, { now, timeZone })
+    if (!checked.ok) return { reply: ask(t(locale, checked.en, checked.fr)), contact: c }
+    c.preferredTime = locale === 'fr' && checked.labelFr ? checked.labelFr : checked.label
     c.step = 'business'
-    return { reply: ask(t(locale, 'Thanks. What is the name of your business? (Or say "skip".)', 'Merci. Quel est le nom de votre entreprise ? (Ou dites « passer ».)')), contact: c }
+    return { reply: ask(t(locale, `Thanks, I have noted ${c.preferredTime}. The team will confirm it with you. What is the name of your business? (Or say "skip".)`, `Merci, j’ai noté : ${c.preferredTime}. L’équipe vous le confirmera. Quel est le nom de votre entreprise ? (Ou dites « passer ».)`)), contact: c }
   }
 
   if (c.step === 'business') {

@@ -130,6 +130,22 @@ A new agent (its own code, not the website chat's) that answers customers on a b
 
 **Done when:** the 12 agent tests pass in the simulator and on the test number, and every WhatsApp lead shows and updates in the lead tracker.
 
+## Section 13: Live AI voice agent (P0 directive 15 Dec 2026, due 22 Dec)
+Plan: `docs/voice-agent-plan.md`. Waits for the C$100 spend approval and company vendor accounts.
+- [ ] 1. Render deploy of API + voice engine; Twilio number; first live call (AC-01)
+- [ ] 2. Live loop: Deepgram speech-to-text → API → Gemini answer → Aura-2 voice (AC-02, AC-03)
+- [ ] 3. Interruptions, sentence streaming, latency under 1.5 s (AC-04)
+- [ ] 4. Failure fallbacks: speech, voice, AI, API and engine down (AC-10)
+- [ ] 5. Avivo sample clinic: departments, services, hours, after-hours (AC-05, AC-14)
+- [ ] 6. Urgent medical calls and no clinical advice (AC-09)
+- [ ] 7. Callback, appointment and reschedule tasks; missed-call recovery; no duplicates (AC-06, AC-07, AC-15)
+- [ ] 8. Transfer to a person and escalation (AC-08)
+- [ ] 9. Call duration and cost report (AC-11)
+- [ ] 10. Management access, company repo, docs (AC-12, AC-13)
+- [ ] 11. Live run of all 15 criteria and acceptance report
+
+**Done when:** management calls the number and every acceptance criterion passes live, with evidence in `docs/acceptance-matrix.md`.
+
 ## Order notes
 - Sections 0-3 come first. Sections 9 and 10 can run alongside 4-8.
 - Handoff expects staging of voice and website intake in Dec 14-18.

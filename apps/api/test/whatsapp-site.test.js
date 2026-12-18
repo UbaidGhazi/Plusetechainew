@@ -50,7 +50,10 @@ describe('Deskavo’s own WhatsApp number', () => {
     expect(await say('I want a demo')).toMatch(/name/i)
     expect(await say('Sam Lee')).toMatch(/email|phone/i)
     expect(await say('sam@example.com')).toMatch(/day and time/i)
-    expect(await say('Tuesday 3pm')).toMatch(/name of your business/i)
+    // Impossible days and times are refused, and the question stays open.
+    expect(await say('30 Feb at 3pm')).toMatch(/There is no 30 February: February has 28 days/)
+    expect(await say('Tuesday 25 pm')).toMatch(/There is no 25 pm/)
+    expect(await say('Tuesday 3pm')).toMatch(/I have noted Tuesday 3pm.*name of your business/is)
     expect(await say('Lee Cleaning')).toMatch(/yes or no/i)
     const done = await say('yes')
     expect(done).toMatch(/Your demo request \(Tuesday 3pm\) is with the team/)
