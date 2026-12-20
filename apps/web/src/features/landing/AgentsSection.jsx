@@ -1,41 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import { planByCode } from '@pulse/shared'
 import { buttonClasses } from '../../components/ui/buttonStyles.js'
+import { AgentIcon } from '../../components/BrandIcon.jsx'
 import { cx } from '../../lib/cx.js'
 import { AGENT_ACTIONS, AGENTS, AGENTS_INTRO } from './content.js'
-import { AgentScene } from './AgentScenes.jsx'
+import { AgentScene } from './AgentStories.jsx'
 import { PlanStatus } from './PlanStatus.jsx'
-import { SampleBadge } from './SampleLabel.jsx'
-import { clamp01 } from './useScrollVars.js'
+import { clamp01, stableViewport, steadyStep } from './useScrollVars.js'
 
 // The eight assistants as one app window (website review, 16 Dec 2026, after the reference app's
 // overview screen). The window pins while you scroll: on the left a list of the eight assistants as
 // buttons (a sliding row on phones and tablets), on the right the current one's words, a sky blue
-// card with its plan, and a layered scene of its work (AgentScenes.jsx, decoration only). Scrolling
+// card with its plan, and a scene of its work in the platform it uses (AgentStories.jsx, decoration only). Scrolling
 // down moves to the next assistant and its button turns navy; a button jumps to its assistant.
 // Nothing moves by itself. The four live assistants come first, under "Available now", then the
 // four coming soon (website review, 17 Dec 2026).
 
 const STEP = 0.6 // screen heights scrolled per assistant
 
-const ICONS = {
-  reply_studio: 'M3 3.5h10v7H7l-3 2.5v-2.5H3z',
-  content_studio: 'M8 2.5 9.2 6.8 13.5 8l-4.3 1.2L8 13.5 6.8 9.2 2.5 8l4.3-1.2z',
-  whatsapp_lead_desk_care: 'M3 13l.8-2.4A5.5 5.5 0 1 1 6 12.4zM6.3 6.6c.3 1.3 1.3 2.3 2.8 2.9',
-  review_reply_desk: 'M8 2.5l1.6 3.4 3.7.4-2.8 2.5.8 3.7L8 10.6l-3.3 1.9.8-3.7-2.8-2.5 3.7-.4z',
-  booking_assist: 'M3 4h10v9H3zM3 6.5h10M5.5 2.5v3M10.5 2.5v3',
-  website_lead_desk: 'M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12',
-  ai_receptionist: 'M4 2.5h2l1 3-1.5 1a7 7 0 0 0 4 4l1-1.5 3 1v2a1.5 1.5 0 0 1-1.5 1.5A10 10 0 0 1 2.5 4 1.5 1.5 0 0 1 4 2.5z',
-  phone_web_lead_desk: 'M2.5 9l1.8-5.5h7.4L13.5 9v3.5h-11zM2.5 9h3.2l.8 1.5h3l.8-1.5h3.2',
-}
-
-function Icon({ code, className = 'size-4' }) {
-  return (
-    <svg viewBox="0 0 16 16" className={className} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={ICONS[code]} />
-    </svg>
-  )
-}
+// Each assistant's icon comes from components/BrandIcon.jsx (WhatsApp's own logo, Lucide for the rest).
+const Icon = AgentIcon
 
 export function AgentsSection() {
   const last = AGENTS.length - 1
@@ -46,25 +30,44 @@ export function AgentsSection() {
 
   useEffect(() => {
     let frame = 0
+    let shown = -1
+    const screen = stableViewport()
+    let travel = 1
+    // The pinned height is set on resize only (steady while scrolling, even as a phone's address
+    // bar comes and goes), so the page never jumps under the visitor's finger.
+    const layout = () => {
+      const el = pin.current
+      if (!el) return
+      const vh = screen.get()
+      travel = vh * STEP * last
+      el.style.height = `${Math.round(vh + travel)}px`
+    }
     const update = () => {
       frame = 0
       const el = pin.current
       if (!el) return
-      const travel = window.innerHeight * STEP * last
-      el.style.height = `${Math.round(window.innerHeight + travel)}px`
       const p = clamp01(-el.getBoundingClientRect().top / travel)
-      setActive(Math.round(p * last))
+      const step = steadyStep(p * last, shown)
+      if (step !== shown) {
+        shown = step
+        setActive(step)
+      }
     }
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update)
     }
+    const onResize = () => {
+      layout()
+      onScroll()
+    }
+    layout()
     update()
     window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
+    window.addEventListener('resize', onResize)
     return () => {
       cancelAnimationFrame(frame)
       window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
+      window.removeEventListener('resize', onResize)
     }
   }, [last])
 
@@ -101,7 +104,7 @@ export function AgentsSection() {
       </header>
 
       <div ref={pin} className="relative">
-        <div className="sticky top-0 h-dvh px-3 pt-20 pb-4 md:px-6 md:pb-6">
+        <div className="sticky top-0 h-svh px-3 pt-20 pb-4 md:px-6 md:pb-6">
           <div className="agents-window mx-auto flex h-full max-w-7xl min-[1700px]:max-w-[96rem] flex-col overflow-hidden rounded-[22px] md:rounded-[28px]">
             <div aria-hidden="true" className="flex shrink-0 items-center gap-1.5 px-4 pt-3 md:px-5 md:pt-4">
               <span className="size-2.5 rounded-pill win-dot-close" />
@@ -250,9 +253,8 @@ function AgentPanel({ agent, on, phone }) {
         </div>
       </div>
 
-      {/* The scene: a layered picture of the assistant's work, with sample data. */}
+      {/* The scene: the assistant at work in its own platform (fictional people and businesses). */}
       <div ref={stage} className="agents-stage relative min-h-0 flex-1 overflow-hidden rounded-[20px] md:rounded-[24px] lg:h-full">
-        <SampleBadge className="absolute top-3 right-3 z-10" />
         <div aria-hidden="true" className="absolute inset-0 flex items-center justify-center pt-8">
           <div ref={scene} className="shrink-0">
             <AgentScene code={agent.code} phone={phone} />

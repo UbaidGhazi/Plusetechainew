@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { planByCode } from '@pulse/shared'
 import { buttonClasses } from '../../components/ui/buttonStyles.js'
+import { BrandIcon, UiIcon } from '../../components/BrandIcon.jsx'
+import { Avatar } from './Avatar.jsx'
+import { BusinessLogo } from './BusinessLogo.jsx'
 import { cx } from '../../lib/cx.js'
 import { BUSINESSES_INTRO } from './content.js'
 import { ScaleToFit } from './ScaleToFit.jsx'
-import { SampleNote } from './SampleLabel.jsx'
 
 // "One dashboard": a business record in the style of the staff app, with a switcher across a few
 // example businesses. It moves to the next business every few seconds while on screen, until the
@@ -103,6 +105,9 @@ const BUSINESSES = [
 
 const STEPS = 5
 
+// Each channel chip's interface icon (WhatsApp shows its own logo instead).
+const CHANNEL_ICON = { Phone: 'phone', 'Website chat': 'chat', 'Booking page': 'calendar', 'Callback inbox': 'inbox' }
+
 function Icon({ d, className = 'size-4' }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16" className={cx('shrink-0 text-text-2', className)}>
@@ -145,8 +150,9 @@ export function BusinessesSection() {
   }, [])
 
   useEffect(() => {
-    if (!visible || picked) return
-    const id = setInterval(() => setIndex((i) => (i + 1) % BUSINESSES.length), 6000)
+    // A new business every second while in view; none with Reduce Motion on, or once one is picked.
+    if (!visible || picked || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const id = setInterval(() => setIndex((i) => (i + 1) % BUSINESSES.length), 1000)
     return () => clearInterval(id)
   }, [visible, picked])
 
@@ -181,12 +187,12 @@ export function BusinessesSection() {
                   i === index ? 'border-navy bg-navy text-white' : 'biz-chip text-text hover:bg-white',
                 )}
               >
-                <span aria-hidden="true" className={cx('size-2 rounded-pill bg-linear-to-br', x.tone)} />
+                <BusinessLogo id={x.id} className="size-5" />
                 {x.name}
               </button>
             ))}
           </div>
-          <SampleNote className="mt-3 mb-4 text-center" />
+          <div className="mb-4" />
 
           <div className="relative">
             <div aria-hidden="true" className="biz-glow pointer-events-none absolute -inset-10" />
@@ -223,18 +229,16 @@ function Profile({ b }) {
   return (
     <div className="min-w-0">
       <div className="flex items-start justify-between">
-        <span aria-hidden="true" className={cx('flex size-14 items-center justify-center rounded-pill bg-linear-to-br text-lg font-semibold text-white shadow-inner', b.tone)}>
-          {b.initials}
-        </span>
+        <BusinessLogo id={b.id} className="size-14" />
         <Icon d={I.star} className="size-5" />
       </div>
       <h3 className="mt-4 text-2xl font-medium tracking-[-0.02em]">{b.name}</h3>
       <div aria-hidden="true" className="mt-4 flex flex-wrap gap-2">
-        <span className="inline-flex items-center gap-2 rounded-control border-[0.5px] border-line-3 bg-page px-3 py-1.5 text-sm text-text shadow-[0_1px_2px_rgb(16_17_18/0.05)]">
+        <span className="inline-flex items-center gap-2 rounded-pill border-[0.5px] border-line-3 bg-page px-3.5 py-1.5 text-sm text-text shadow-[0_1px_2px_rgb(16_17_18/0.05)]">
           <Icon d={I.mail} /> Message staff
         </span>
         {[I.note, I.task, I.send, I.more].map((d) => (
-          <span key={d} className="flex size-8 items-center justify-center rounded-control border-[0.5px] border-line-3 bg-page shadow-[0_1px_2px_rgb(16_17_18/0.05)]">
+          <span key={d} className="flex size-8 items-center justify-center rounded-pill border-[0.5px] border-line-3 bg-page shadow-[0_1px_2px_rgb(16_17_18/0.05)]">
             <Icon d={d} />
           </span>
         ))}
@@ -278,7 +282,10 @@ function Highlights({ b }) {
         <Card title="Channels" icon={I.chat}>
           <div className="flex flex-wrap gap-1.5">
             {b.channels.map((c) => (
-              <span key={c} className="rounded-[5px] bg-blue-tint px-1.5 py-0.5 text-xs font-medium text-blue-ink">{c}</span>
+              <span key={c} className="inline-flex items-center gap-1 rounded-pill bg-blue-tint px-2 py-0.5 text-xs font-medium text-blue-ink">
+                {c === 'WhatsApp' ? <BrandIcon name="whatsapp" className="size-3" /> : <UiIcon name={CHANNEL_ICON[c] ?? 'chat'} className="size-3" />}
+                {c}
+              </span>
             ))}
           </div>
         </Card>
@@ -312,9 +319,13 @@ function Highlights({ b }) {
       <ul className="biz-card mt-3 rounded-card px-4">
         {b.activity.map(([who, verb, what, when], i) => (
           <li key={what} className={cx('flex items-center gap-3 py-3 text-sm', i > 0 && 'border-t-[0.5px] border-line-3')}>
-            <span aria-hidden="true" className={cx('flex size-6 shrink-0 items-center justify-center rounded-pill text-[11px] font-semibold', who === 'Assistant' ? 'bg-assigned-bg text-assigned-ink' : 'bg-soft-2 text-text-2')}>
-              {who[0]}
-            </span>
+            {who === 'Assistant' ? (
+              <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-pill bg-assigned-bg text-assigned-ink">
+                <UiIcon name="bot" className="size-3.5" />
+              </span>
+            ) : (
+              <Avatar name={who} className="size-6" />
+            )}
             <span className="min-w-0 flex-1 truncate">
               <span className="font-medium text-text-strong">{who}</span> <span className="text-text-2">{verb}</span>{' '}
               <span className="text-text underline decoration-line-4 underline-offset-2">{what}</span>

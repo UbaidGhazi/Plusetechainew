@@ -1,6 +1,14 @@
 import { useEffect, useRef } from 'react'
 import mark from '../../assets/deskavo-mark.svg'
-import markDark from '../../assets/deskavo-mark-dark.svg'
+import { BrandIcon, UiIcon } from '../../components/BrandIcon.jsx'
+import { Avatar, AvatarStack } from './Avatar.jsx'
+import LayoutGrid from '~icons/lucide/layout-grid'
+import Building2 from '~icons/lucide/building-2'
+import Users from '~icons/lucide/users'
+import Activity from '~icons/lucide/activity'
+import Bot from '~icons/lucide/bot'
+import Phone from '~icons/lucide/phone'
+import Search from '~icons/lucide/search'
 import { cx } from '../../lib/cx.js'
 import { HERO } from './content.js'
 import { Reveal } from './Reveal.jsx'
@@ -62,25 +70,21 @@ export function Hero() {
       <div className="hero-stage relative">
         <SkyDecor />
 
-        <div className="hero-copy relative mx-auto flex max-w-5xl flex-col items-center justify-center px-4 pt-10 pb-10 text-center lg:pt-12 lg:pb-12">
-          <Reveal index={0}>
-            <a href="#how" className="hero-badge a-colors inline-flex min-h-11 items-center gap-2 rounded-pill py-1.5 pr-4 pl-1.5 text-[13px] font-medium sm:gap-2.5 sm:pr-5 text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue sm:text-[15px]">
-              <img src={markDark} alt="" aria-hidden="true" width="46" height="56" className="ml-2 h-6 w-auto shrink-0" />
-              {HERO.eyebrow}
-            </a>
-          </Reveal>
+        {/* No eyebrow or reassurance line (landing premium pass, 20 Dec 2026): the headline starts
+            where the eyebrow was, and the dashboard comes higher up the first screen. */}
+        <div className="hero-copy relative mx-auto flex max-w-5xl flex-col items-center justify-center px-4 pt-10 pb-8 text-center lg:pt-12 lg:pb-9">
           <Reveal
             as="h1"
-            index={1}
+            index={0}
             id="hero-title"
-            className="mt-6 max-w-4xl text-[2.75rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance text-dark-1 sm:mt-7 sm:text-6xl lg:text-[4.5rem]"
+            className="max-w-4xl text-[2.75rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance text-dark-1 sm:text-6xl lg:text-[4.5rem]"
           >
             {HERO.headline}
           </Reveal>
-          <Reveal as="p" index={2} className="mt-5 max-w-xl text-[17px] leading-[1.55] text-pretty text-text/80 sm:mt-6 sm:text-xl">
+          <Reveal as="p" index={1} className="mt-5 max-w-xl text-[17px] leading-[1.55] text-pretty text-text/80 sm:mt-6 sm:text-xl">
             {HERO.offer}
           </Reveal>
-          <Reveal index={3} className="mt-8 flex flex-wrap justify-center gap-3 sm:gap-4">
+          <Reveal index={2} className="mt-7 flex flex-wrap justify-center gap-3 sm:mt-8 sm:gap-4">
             <a href="/demo" className="hero-primary a-colors inline-flex min-h-13 items-center gap-2.5 rounded-pill px-7 text-base font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-navy sm:min-h-14 sm:px-8 sm:text-lg">
               {HERO.primary}
               <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -90,12 +94,6 @@ export function Hero() {
             <a href="/pricing" className="hero-secondary a-colors inline-flex min-h-13 items-center rounded-pill px-7 text-base font-medium text-dark-1 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-navy sm:min-h-14 sm:px-8 sm:text-lg">
               {HERO.secondary}
             </a>
-          </Reveal>
-          <Reveal as="p" index={4} className="mt-5 flex items-center gap-2 text-sm text-text/75 sm:text-[15px]">
-            <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0 text-blue-ink" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M8 1.8 13 4v3.6c0 3-2.1 5.6-5 6.6-2.9-1-5-3.6-5-6.6V4zM5.8 8l1.6 1.6 2.9-3.1" />
-            </svg>
-            {HERO.reassure}
           </Reveal>
         </div>
 
@@ -116,13 +114,13 @@ export function Hero() {
               </div>
               <MobileWindow />
               <p className="mt-3 text-center">
-                <SampleNote as="span" className="inline-block rounded-pill bg-page/85 px-3 py-1" />
+                <SampleNote as="span" />
               </p>
             </div>
             <AgentCards />
           </div>
           <p className="relative z-10 mt-4 hidden text-center lg:block">
-            <SampleNote as="span" className="inline-block rounded-pill bg-page/85 px-3 py-1" />
+            <SampleNote as="span" />
           </p>
         </div>
       </div>
@@ -164,124 +162,133 @@ function SkyDecor() {
   )
 }
 
+// Status colours as in the real leads table (features/leads/StatusMenu.jsx).
 const TONE = {
   New: 'bg-blue-tint text-blue-ink',
-  Assigned: 'bg-assigned-bg text-assigned-ink',
-  'Due today': 'bg-due-bg text-due-ink',
+  Assigned: 'bg-soft-2 text-text',
+  'In progress': 'bg-purple/10 text-purple',
+  'Follow-up due': 'bg-due-bg text-due-ink',
   Overdue: 'bg-danger-bg text-danger',
   Booked: 'bg-mint text-booked-ink',
 }
 
+// Lead, channel, request, status, owner, due (fictional people and requests).
 const ROWS = [
-  ['Maya Chen', 'Website', 'Saturday availability', 'New', 'Front desk', 'Today 2:00 pm'],
-  ['Omar Haddad', 'Phone', 'Callback after 5 pm', 'Assigned', 'Sam', 'Today 5:30 pm'],
-  ['Priya Nair', 'WhatsApp', 'Quote for two rooms', 'Due today', 'Front desk', 'Today 6:00 pm'],
+  ['Maya Chen', 'Website', 'Saturday availability', 'New', 'Jordan', '2:00 pm'],
+  ['Omar Haddad', 'Phone', 'Callback after 5 pm', 'In progress', 'Sam', '5:30 pm'],
+  ['Priya Nair', 'WhatsApp', 'Quote for two rooms', 'Follow-up due', 'Jordan', '6:00 pm'],
   ['Lucas Martin', 'Website', 'Thursday 10:30 visit', 'Booked', 'Alex', 'Done'],
-  ['Dana Lee', 'Phone', 'Cleaning next week', 'New', 'Front desk', 'Tomorrow'],
-  ['Noah Patel', 'WhatsApp', 'Opening hours', 'Overdue', 'Sam', 'Yesterday'],
-  ['Ella Moreau', 'Website', 'Price list request', 'Assigned', 'Alex', 'Tomorrow'],
-  ['Ravi Shah', 'Phone', 'Change of address', 'Booked', 'Owner', 'Done'],
+  ['Dana Lee', 'Phone', 'Cleaning next week', 'Assigned', 'Sam', 'Tomorrow'],
+  ['Noah Patel', 'WhatsApp', 'Opening hours', 'Overdue', 'Alex', 'Yesterday'],
 ]
 
-const CHANNEL_DOT = { Website: 'bg-blue', Phone: 'bg-purple', WhatsApp: 'bg-booked-ink' }
-
-function Icon({ d }) {
+// The real channel icons: WhatsApp's own logo, Lucide for phone and website.
+function Channel({ name }) {
   return (
-    <svg viewBox="0 0 16 16" className="size-3.5 shrink-0 text-text-2">
-      <path d={d} stroke="currentColor" strokeWidth="1.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <span className="inline-flex items-center gap-1.5 text-text">
+      {name === 'WhatsApp' ? <BrandIcon name="whatsapp" className="size-3.5" /> : <UiIcon name={name === 'Phone' ? 'phone' : 'website'} className="size-3.5 text-text-2" />}
+      {name}
+    </span>
   )
 }
 
+// The admin panel's own menu (layouts/DashboardLayout.jsx), with Leads open.
 const NAV = [
-  ['Home', 'M3 7.5 8 3l5 4.5V13H3z'],
-  ['Inbox', 'M2.5 9h3l1 2h3l1-2h3M2.5 9 4 3.5h8L13.5 9v4h-11z'],
-  ['Overdue', 'M8 4.5V8l2.5 1.5M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12z'],
-  ['Activity', 'M2 8h3l2-4 2 8 2-4h3'],
-  ['Usage', 'M3 13V9m4 4V5m4 8V7'],
+  ['Overview', LayoutGrid],
+  ['Businesses', Building2],
+  ['Leads', Users],
+  ['Activity', Activity],
+  ['Agents', Bot],
+  ['Voice agent', Phone],
 ]
 
-const NEW_LEAD = ['Grace Kim', 'Website', 'Pricing question', 'New', 'Assistant', 'Just now']
+const TILES = [
+  ['Open', '12', 'price-blue'],
+  ['In progress', '4', 'price-lilac'],
+  ['Overdue', '2', 'price-peach'],
+  ['Done', '9', 'dash-tile-mint'],
+]
+
+const NEW_LEAD = ['Grace Kim', 'Website', 'Pricing question', 'New', 'Jordan', 'Just now']
 
 /**
  * The live loop for the mobile copy: a new website lead arrives at the top, Maya Chen moves from
- * New to Assigned to Booked, and a soft highlight walks down the rows.
+ * New to In progress to Booked, and a soft highlight walks down the rows.
  */
 function liveRows(step) {
   const maya = [...ROWS[0]]
-  if (step >= 2) maya[3] = 'Assigned'
-  if (step >= 4) [maya[3], maya[5]] = ['Booked', 'Sat 10:00 am']
+  if (step >= 2) maya[3] = 'In progress'
+  if (step >= 4) [maya[3], maya[5]] = ['Booked', 'Sat 10 am']
   const rows = [maya, ...ROWS.slice(1)]
   return step >= 1 ? [NEW_LEAD, ...rows.slice(0, -1)] : rows
 }
 
 /**
- * The centre dashboard: the Pulse leads table inside a macOS window. `full` shows every column and
- * the sidebar whatever the screen size (the mobile copy is drawn at desktop width and scaled down);
- * `step` (mobile only) plays the live loop.
+ * The centre dashboard, drawn like the real Deskavo admin panel's Leads screen (sidebar, top bar,
+ * summary tiles, view tabs, the leads table) with fictional people. Frontend only: no live data.
+ * `full` shows every column and the sidebar whatever the screen size (the mobile copy is drawn at
+ * desktop width and scaled down); `step` (mobile only) plays the live loop.
  */
 function AppWindow({ full = false, step = null }) {
   const live = step !== null
   const rows = live ? liveRows(step) : ROWS
   const show = (cls, display = 'table-cell') => (full ? display : `hidden ${cls}`)
   return (
-    <div role="img" aria-label="Preview of the Deskavo lead dashboard: today's website, phone and WhatsApp leads with their status, owner and due time">
+    <div role="img" aria-label="Preview of the Deskavo admin dashboard: today's website, phone and WhatsApp leads with their status, owner and due time">
       <MacWindow large className={full ? 'border-purple/30!' : undefined}>
         <div aria-hidden="true" className="flex text-left text-[13px]">
-          <div className={cx('w-44 shrink-0 border-r-[0.5px] border-line-3 p-2.5', show('md:block', 'block'))}>
-            <div className="mb-3 flex items-center gap-2 px-1.5 font-semibold text-text-strong">
+          <div className={cx('w-44 shrink-0 border-r-[0.5px] border-line-3 bg-soft/60 p-2.5', show('md:block', 'block'))}>
+            <div className="mb-3 flex items-center gap-2 px-1.5 py-0.5 font-semibold text-text-strong">
               <img src={mark} alt="" width="46" height="56" className="h-4 w-auto" />
               Deskavo
-              <Icon d="M5 6.5 8 9.5l3-3" />
             </div>
-            <div className="mb-3 flex items-center justify-between rounded-control border-[0.5px] border-line-3 px-2 py-1 text-text-2">
-              Quick actions <span className="font-mono text-[11px] text-text-2">⌘K</span>
-            </div>
-            {NAV.map(([label, d], i) => (
-              <div key={label} className={cx('mb-0.5 flex items-center gap-2 rounded-control px-2 py-1', i === 1 ? 'bg-soft-2 font-medium text-text-strong' : 'text-text')}>
-                <Icon d={d} /> {label}
-              </div>
-            ))}
-            <div className="mt-4 mb-1 px-2 text-[12px] text-text-2">Records</div>
-            {['Leads', 'Businesses'].map((label, i) => (
-              <div key={label} className="flex items-center gap-2 rounded-control px-2 py-1 text-text">
-                <span className={cx('size-3 rounded-[3px]', i === 0 ? 'bg-blue' : 'bg-purple')} /> {label}
+            <p className="mb-1 px-2 text-[10px] font-medium tracking-wide text-text-2 uppercase">Admin panel</p>
+            {NAV.map(([label, NavIcon]) => (
+              <div key={label} className={cx('mb-0.5 flex items-center gap-2 rounded-[9px] px-2 py-1.5', label === 'Leads' ? 'bg-purple/10 font-medium text-text-strong' : 'text-text')}>
+                <NavIcon className="size-3.5 shrink-0 text-text-2" aria-hidden="true" /> {label}
               </div>
             ))}
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between border-b-[0.5px] border-line-3 px-3 py-2">
-              <span className="truncate text-text-2">
-                Inbox <span className="text-muted-2">›</span> <span className="font-medium text-text-strong">All leads</span>
+            <div className="flex items-center justify-between gap-3 border-b-[0.5px] border-line-3 px-3 py-2">
+              <span className={cx('flex min-w-0 flex-1 items-center gap-1.5 rounded-pill border-[0.5px] border-line-3 px-2.5 py-1 text-text-2', show('sm:flex', 'flex'))}>
+                <Search className="size-3.5 shrink-0" aria-hidden="true" /> Search leads
               </span>
               <span className="flex shrink-0 items-center gap-2">
-                <span className="flex -space-x-1.5">
-                  {['bg-blue', 'bg-due-ink', 'bg-purple'].map((c) => (
-                    <span key={c} className={cx('size-5 rounded-pill border-2 border-page', c)} />
-                  ))}
-                </span>
-                <span className={cx('rounded-control border-[0.5px] border-line-3 px-2 py-0.5 text-text', show('sm:inline', 'inline'))}>Share</span>
+                <AvatarStack names={['Sam', 'Alex', 'Jordan']} className="size-5" />
+                <span className={cx('rounded-pill border-[0.5px] border-line-3 px-2.5 py-0.5 text-text', show('sm:inline', 'inline'))}>Share</span>
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2 border-b-[0.5px] border-line-3 px-3 py-1.5 text-text">
-              <span className="flex min-w-0 items-center gap-2">
-                <span className="rounded-control bg-mint px-2 py-0.5 font-medium text-booked-ink">Open leads ▾</span>
-                <span className={cx('truncate rounded-control border-[0.5px] border-line-3 px-2 py-0.5', show('sm:inline', 'inline'))}>Sorted by due time</span>
-                <span className={cx('rounded-control border-[0.5px] border-line-3 px-2 py-0.5', show('lg:inline', 'inline'))}>Filter · 2</span>
-              </span>
-              <span className={cx('shrink-0 text-text-2', show('sm:inline', 'inline'))}>Export ▾</span>
+
+            <div className="px-3 pt-2.5">
+              <p className="text-[15px] font-semibold text-text-strong">Leads</p>
+              <div className={cx('mt-2 grid-cols-4 gap-1.5', show('sm:grid', 'grid'))}>
+                {TILES.map(([label, value, tint]) => (
+                  <div key={label} className={cx('dash-tile rounded-[10px] px-2 py-1.5', tint)}>
+                    <p className="text-[11px] text-text-2">{label}</p>
+                    <p className="font-mono text-[15px] font-semibold text-text-strong">{value}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-2 flex gap-3 border-b-[0.5px] border-line-3 text-[12px]">
+                {['Open', 'Overdue', 'Done', 'Mine', 'All'].map((t) => (
+                  <span key={t} className={cx('-mb-px pb-1.5', t === 'Open' ? 'border-b-2 border-blue font-medium text-text-strong' : 'text-text-2')}>
+                    {t}
+                  </span>
+                ))}
+              </div>
             </div>
 
             <table className="w-full table-fixed border-collapse">
               <thead>
                 <tr className="text-left text-[12px] text-text-2">
-                  <th className="w-[26%] px-3 py-1.5 font-medium">Lead</th>
-                  <th className={cx('w-[16%] px-2 py-1.5 font-medium', show('sm:table-cell'))}>Channel</th>
+                  <th className="w-[27%] px-3 py-1.5 font-medium">Lead</th>
+                  <th className={cx('w-[15%] px-2 py-1.5 font-medium', show('sm:table-cell'))}>Channel</th>
                   <th className={cx('px-2 py-1.5 font-medium', show('md:table-cell'))}>Request</th>
-                  <th className="w-[16%] px-2 py-1.5 font-medium">Status</th>
+                  <th className="w-[19%] px-2 py-1.5 font-medium">Status</th>
                   <th className={cx('w-[13%] px-2 py-1.5 font-medium', show('xl:table-cell'))}>Owner</th>
-                  <th className="w-[16%] px-2 py-1.5 font-medium">Due</th>
+                  <th className="w-[15%] px-2 py-1.5 font-medium">Due</th>
                 </tr>
               </thead>
               <tbody>
@@ -292,20 +299,29 @@ function AppWindow({ full = false, step = null }) {
                       'border-t-[0.5px] border-line-3 transition-colors duration-500',
                       live && name === NEW_LEAD[0] && 'agent-in',
                       live && i === step + 1 && 'bg-blue-tint/50',
+                      status === 'Overdue' && 'bg-danger-bg/30',
                     )}
                   >
-                    <td className="truncate px-3 py-[7px] font-medium text-text-strong">{name}</td>
-                    <td className={cx('truncate px-2', show('sm:table-cell'))}>
-                      <span className="inline-flex items-center gap-1.5 text-text">
-                        <span className={cx('size-1.5 rounded-pill', CHANNEL_DOT[channel])} /> {channel}
+                    <td className="px-3 py-[6px]">
+                      <span className="flex min-w-0 items-center gap-2 font-medium text-text-strong">
+                        <Avatar name={name} className="size-5" />
+                        <span className="truncate">{name}</span>
                       </span>
+                    </td>
+                    <td className={cx('truncate px-2', show('sm:table-cell'))}>
+                      <Channel name={channel} />
                     </td>
                     <td className={cx('truncate px-2 text-text-2', show('md:table-cell'))}>{request}</td>
                     <td className="px-2">
-                      <span key={status} className={cx('rounded-[5px] px-1.5 py-0.5 text-[12px] font-medium whitespace-nowrap', TONE[status], live && 'agent-in inline-block')}>{status}</span>
+                      <span key={status} className={cx('rounded-pill px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap', TONE[status], live && 'agent-in inline-block')}>{status}</span>
                     </td>
-                    <td className={cx('truncate px-2 text-text', show('xl:table-cell'))}>{owner}</td>
-                    <td className="truncate px-2 text-text-2">{due}</td>
+                    <td className={cx('px-2', show('xl:table-cell'))}>
+                      <span className="flex min-w-0 items-center gap-1.5 text-text">
+                        <Avatar name={owner} className="size-4" />
+                        <span className="truncate">{owner}</span>
+                      </span>
+                    </td>
+                    <td className={cx('truncate px-2', status === 'Overdue' ? 'font-medium text-danger' : 'text-text-2')}>{due}</td>
                   </tr>
                 ))}
               </tbody>

@@ -59,17 +59,10 @@ describe('routes', () => {
     expect(await heading('Page not found')).toBeInTheDocument()
   })
 
-  it.each([
-    ['/solutions/whatsapp-lead-desk/demo', 'WhatsApp Lead Desk demo'],
-    ['/solutions/website-lead-desk/demo', 'Website Lead Desk demo'],
-  ])('opens the demo page %s', async (path, title) => {
-    renderAt(path)
-    expect(await heading(title)).toBeInTheDocument()
-  })
-
-  it('shows Not found for a demo of an unknown solution', async () => {
-    renderAt('/solutions/nope/demo')
-    expect(await heading('Page not found')).toBeInTheDocument()
+  it.each(['/solutions/whatsapp-lead-desk/demo', '/solutions/website-lead-desk/demo', '/solutions/nope/demo'])('sends the old demo page %s to the one demos page', async (path) => {
+    const router = renderAt(path)
+    expect(await heading('Talk to Deskavo. Right here.')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/demos')
   })
 
   it('sends signed-out visitors from dashboard routes to /login', async () => {

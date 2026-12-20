@@ -25,96 +25,24 @@ async function expectTouchTargets(page) {
   expect(small).toEqual([])
 }
 
-test('receptionist: business A is chosen with key 1, answers from its FAQs, and only its inbox gets the summary', async ({ page }) => {
-  await page.goto('/solutions/ai-receptionist/demo')
-  await expect(page.getByRole('note')).toHaveText('Sample demo. Not a real call. Sample data.')
-  await page.getByRole('button', { name: 'Start the sample call' }).click()
-  await page.keyboard.press('1')
-  const log = page.getByRole('log')
-  await expect(log).toContainText("You're through to the AI receptionist for Sample Realty")
-
-  const box = page.getByRole('textbox', { name: 'What you say to the receptionist' })
-  const say = async (text, reply) => {
-    await box.fill(text)
-    await box.press('Enter')
-    await expect(log).toContainText(reply)
+test('the old demo pages land on the one demos page, and both chats answer as Deskavo', async ({ page }) => {
+  for (const slug of ['ai-receptionist', 'website-lead-desk', 'whatsapp-lead-desk']) {
+    await page.goto(`/solutions/${slug}/demo`)
+    await expect(page).toHaveURL(/\/demos$/)
   }
-  await say('What are your office hours?', 'Sample Realty is open Monday to Friday, 9 am to 5 pm.')
-  await say('How much is a 2-bed condo?', "I can't answer that")
-  await say('Sam Sample', 'best number')
-  await say('555 010 0123', 'what\'s the call about')
-  await say('Selling my condo', 'The Sample Realty team will call you back.')
+  await expect(page.getByRole('heading', { level: 1, name: 'Talk to Deskavo. Right here.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Start a call with Trisha/ })).toBeVisible()
 
-  const realty = page.getByRole('region', { name: 'Inbox · Sample Realty' })
-  const auto = page.getByRole('region', { name: 'Inbox · Sample Auto Shop' })
-  await expect(realty).toContainText('Selling my condo')
-  await expect(realty).toContainText('(555) 010-0123')
-  await expect(auto).toContainText('No callback requests yet.')
-  await expectTouchTargets(page)
-})
+  const site = page.getByRole('region', { name: 'Website Lead Desk demo' })
+  await site.getByRole('textbox', { name: 'Message Deskavo' }).fill('hi, how are you?')
+  await site.getByRole('textbox', { name: 'Message Deskavo' }).press('Enter')
+  await expect(site).toContainText('I’m doing well, thanks for asking!')
 
-test('receptionist: an invalid choice twice collects nothing', async ({ page }) => {
-  await page.goto('/solutions/ai-receptionist/demo')
-  await page.getByRole('button', { name: 'Start the sample call' }).click()
-  await page.getByRole('button', { name: '3', exact: true }).click()
-  await page.keyboard.press('9')
-  await expect(page.getByRole('log')).toContainText("Sorry, we couldn't tell which business you need.")
-  await expect(page.getByRole('log')).toContainText('Nothing was collected')
-  await expect(page.getByRole('textbox')).toHaveCount(0)
-  for (const name of ['Sample Realty', 'Sample Auto Shop']) await expect(page.getByRole('region', { name: `Inbox · ${name}` })).toContainText('No callback requests yet.')
-})
-
-test('receptionist: the sample call plays with captions and pauses', async ({ page }) => {
-  await page.goto('/solutions/ai-receptionist/demo')
-  const player = page.getByRole('region', { name: 'Hear a sample call' })
-  await player.getByRole('button', { name: 'Play sample call' }).click()
-  await expect(player).toContainText('Thanks for calling. This line is answered by an AI receptionist.')
-  await player.getByRole('button', { name: 'Pause' }).click()
-  await expect(player.getByRole('button', { name: 'Resume' })).toBeVisible()
-})
-
-test('website chat: a price question hands off, and the 11th message gets the form with no AI reply', async ({ page }) => {
-  await page.goto('/solutions/website-lead-desk/demo')
-  await page.getByRole('button', { name: 'Open chat' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Sample Realty chat' })
-  const box = dialog.getByRole('textbox', { name: 'Your question' })
-  const replies = dialog.getByRole('log').locator('li', { hasText: /^AI assistant: / })
-
-  await box.fill('How much is the 2-bed condo?')
-  await box.press('Enter')
-  await expect(dialog.getByRole('form', { name: 'Leave your details' })).toBeVisible()
-  await expect(dialog.getByRole('log')).toContainText('a person will follow up')
-  await dialog.getByRole('button', { name: 'Back to chat' }).click()
-
-  // One reply used by the handoff; nine more answers reach the limit of 10.
-  for (let i = 0; i < 9; i++) {
-    await box.fill('What are your office hours?')
-    await box.press('Enter')
-    await expect(replies).toHaveCount(i + 3) // greeting + handoff + answers so far
-  }
-  await expect(page.getByText('AI replies: 10 of 10')).toBeVisible()
-  await box.fill('Where is your office located?')
-  await box.press('Enter')
-  await expect(dialog.getByRole('form', { name: 'Leave your details' })).toBeVisible()
-  await expect(replies).toHaveCount(11)
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Open chat' })).toBeFocused()
-  await expectTouchTargets(page)
-})
-
-test('whatsapp: the Book button exists only in the staff view and only staff can book', async ({ page }) => {
-  await page.goto('/solutions/whatsapp-lead-desk/demo')
-  await expect(page.getByText('Staff reply and follow up. This is not a WhatsApp chatbot.')).toBeVisible()
-  const phone = page.getByRole('region', { name: 'Customer’s phone' })
-  const staff = page.getByRole('region', { name: 'Staff view · Sample Agent' })
-
-  await phone.getByRole('textbox', { name: 'Message as the customer' }).fill('Please book me for Saturday')
-  await phone.getByRole('textbox', { name: 'Message as the customer' }).press('Enter')
-  await expect(staff.getByRole('listitem', { name: 'Lead L-2051, New' })).toBeVisible()
-  await expect(phone.getByRole('button', { name: /^Book/ })).toHaveCount(0)
-
-  await staff.getByRole('button', { name: 'Book: mark L-2051 as booked' }).click()
-  await expect(staff.getByRole('listitem', { name: 'Lead L-2051, Booked' })).toBeVisible()
+  const wa = page.getByRole('region', { name: 'WhatsApp Lead Desk demo' })
+  await wa.getByRole('textbox', { name: 'Message Deskavo on WhatsApp' }).fill('How much is it?')
+  await wa.getByRole('textbox', { name: 'Message Deskavo on WhatsApp' }).press('Enter')
+  await expect(wa.getByRole('img', { name: 'Read' })).toBeVisible()
+  await expect(wa).toContainText(/pricing page/)
   await expectTouchTargets(page)
 })
 

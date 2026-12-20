@@ -9,7 +9,7 @@ import { SiteAssistant } from '../features/assistant/SiteAssistant.jsx'
 export function SiteLayout() {
   const { pathname, hash } = useLocation()
   // The demo pages have their own chat, so the Deskavo assistant stays off them.
-  const onDemo = useMatch('/solutions/:slug/demo')
+  const onDemo = useMatch('/demos') // the demos page has its own Deskavo chat
 
   // A new page starts at the top, unless the link points at a section on it.
   useEffect(() => {

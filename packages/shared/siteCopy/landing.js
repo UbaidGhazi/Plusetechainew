@@ -16,7 +16,7 @@ export const HERO = {
   primary: 'Request a demo',
   secondary: 'Explore plans',
   sampleCall: 'Hear our AI Receptionist (sample call)',
-  sampleCallHref: '/solutions/ai-receptionist/demo',
+  sampleCallHref: '/demos',
 }
 
 /**
@@ -336,6 +336,39 @@ export const PLANS_INTRO = {
  */
 export const TRUST = {
   tag: 'Trust and support',
+  // The /trust page (redesigned 20 Dec 2026: big statements, a does/never table, tiles, numbers,
+  // then every point in detail). Only what Deskavo already does; no certifications claimed.
+  hero: 'Your customers. Your data. That’s Deskavo.',
+  compare: {
+    title: 'An assistant that knows what it shouldn’t keep.',
+    yes: 'Deskavo does',
+    no: 'Deskavo never',
+    rows: [
+      ['Keeps each business’s customers apart', 'yes'],
+      ['Says it is an AI on every call and chat', 'yes'],
+      ['Stores call recordings, transcripts or chat text', 'no'],
+      ['Puts personal details in links or logs', 'no'],
+      ['Charges you automatically at your limit', 'no'],
+    ],
+  },
+  tiles: {
+    title: 'People first. Then the AI.',
+    items: [
+      ['Setup is done with you,', 'your channels, approved answers and routing, with a walkthrough for your team.'],
+      ['Your team decides.', 'Prices, advice and bookings go to a person as a lead; the assistant never promises them.'],
+    ],
+  },
+  numbers: {
+    title: 'Clear bills. No surprises.',
+    items: [
+      ['C$', 'Monthly prices in Canadian dollars, before tax.'],
+      ['80%', 'We let you know before you reach your allowance.'],
+      ['0', 'Automatic charges. Each plan says what happens at its limit.'],
+      ['1:1', 'You request a plan; we confirm it with you before it starts.'],
+    ],
+  },
+  details: 'Everything, in detail.',
+  cta: { title: 'Clear from day one.', sub: 'Ask us anything before you start.', primary: 'Request a demo', secondary: 'See plans and limits' },
   headline: 'Clear about your data, your plan and your support.',
   sub: 'What Deskavo keeps, how each business stays separate, and what to expect from your subscription.',
   groups: [
@@ -379,7 +412,7 @@ export const TRUST = {
 export const FAQ = {
   tag: 'FAQ',
   headline: 'Frequently asked questions',
-  sub: 'Grouped by topic. Pick one to see its questions.',
+  sub: 'Short answers about plans, setup and your data.',
   help: 'Still need help? Chat with us.',
   // Topics in the order they are shown; each question names its topic. The questions keep their
   // order (the assistant's knowledge numbers them faq:site:1 to 10).

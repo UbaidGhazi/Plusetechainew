@@ -304,7 +304,7 @@ export function DashboardLayout() {
               {ENV_LABEL}
             </span>
           )}
-          <a href="/subscriptions#privacy" className="underline-offset-4 hover:underline">
+          <a href="/trust#your-data" className="underline-offset-4 hover:underline">
             Privacy
           </a>
           {SUPPORT_EMAIL ? (

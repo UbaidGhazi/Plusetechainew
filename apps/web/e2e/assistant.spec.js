@@ -54,7 +54,7 @@ test('shows on the public pages, not on the demo pages or sign-in', async ({ pag
     await page.goto(path)
     await expect(launcher(page), path).toBeVisible()
   }
-  for (const path of ['/solutions/ai-receptionist/demo', '/login']) {
+  for (const path of ['/demos', '/login']) {
     await page.goto(path)
     await expect(page.getByRole('main')).toBeVisible()
     await expect(launcher(page), path).toHaveCount(0)

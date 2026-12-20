@@ -30,25 +30,23 @@ export function IndustriesSection() {
   const row = useRef(null)
   const [current, setCurrent] = useState(0)
 
-  // Phones: which card is centred in the carousel.
+  // Phones: which card is centred in the carousel. The browser does the swiping and snapping
+  // (CSS scroll snap); an IntersectionObserver says which card sits in the middle, so nothing is
+  // measured while the finger moves and the cards re-render only when the centred one changes.
   useEffect(() => {
     const el = row.current
-    if (!el) return
-    let frame = 0
-    const onScroll = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        const card = el.children[0]
-        if (!card || el.scrollWidth <= el.clientWidth) return
-        const step = card.offsetWidth + parseFloat(getComputedStyle(el).columnGap || '0')
-        setCurrent(Math.max(0, Math.min(items.length - 1, Math.round(el.scrollLeft / step))))
-      })
-    }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      cancelAnimationFrame(frame)
-      el.removeEventListener('scroll', onScroll)
-    }
+    if (!el || typeof IntersectionObserver !== 'function') return
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) setCurrent([...el.children].indexOf(e.target))
+        }
+      },
+      // A thin band down the middle of the row: the card crossing it is the centred one.
+      { root: el, rootMargin: '0px -45% 0px -45%', threshold: 0 },
+    )
+    for (const card of el.children) seen.observe(card)
+    return () => seen.disconnect()
   }, [items.length])
 
   const show = (i) => {
@@ -60,7 +58,7 @@ export function IndustriesSection() {
   }
 
   return (
-    <section id="industries" aria-labelledby="industries-title" className="ind-bg scroll-mt-16">
+    <section id="industries" aria-labelledby="industries-title" className="ind-bg scroll-mt-16 overflow-x-clip">
       <div className="mx-auto max-w-7xl px-4 py-16 md:px-12 md:py-28">
         <div className="text-center">
           <span className="inline-block text-sm font-medium text-text-2">{INDUSTRIES.tag}</span>
@@ -72,7 +70,7 @@ export function IndustriesSection() {
 
         <ul
           ref={row}
-          className="relative -mx-4 mt-10 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-[11vw] pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 md:mt-16 lg:grid-flow-col-dense lg:grid-cols-4 lg:grid-rows-3"
+          className="relative -mx-4 mt-10 flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain scroll-px-[11vw] px-[11vw] pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 md:mt-16 lg:grid-flow-col-dense lg:grid-cols-4 lg:grid-rows-3"
         >
           {items.map((i, n) => {
             const card = CARDS[i.name] ?? {}
@@ -81,7 +79,8 @@ export function IndustriesSection() {
               <li
                 key={i.name}
                 className={cx(
-                  'ind-card flex w-[78vw] max-w-[20rem] shrink-0 snap-center flex-col overflow-hidden rounded-[22px] p-5 transition-opacity duration-300 sm:w-auto sm:max-w-none md:p-6',
+                  // contain: a card's repaint never spreads to its neighbours while swiping.
+                  'ind-card flex w-[78vw] max-w-[20rem] shrink-0 snap-center snap-always flex-col overflow-hidden rounded-[22px] p-5 [contain:layout_paint] motion-safe:transition-opacity motion-safe:duration-300 sm:w-auto sm:max-w-none md:p-6',
                   card.tall && 'lg:row-span-2',
                   card.navy ? 'ind-card-navy' : 'ind-card-light',
                   n !== current && 'max-sm:opacity-60',

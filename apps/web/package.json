@@ -32,8 +32,12 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@iconify-json/logos": "^1.2.21",
+    "@iconify-json/lucide": "^1.2.168",
     "@playwright/test": "^1.65.2",
     "@pulse/db": "^0.0.0",
+    "@svgr/core": "^8.1.0",
+    "@svgr/plugin-jsx": "^8.1.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
@@ -43,6 +47,7 @@
     "jsdom": "^31.0.1",
     "msw": "^3.0.9",
     "tailwindcss": "^4.3.5",
+    "unplugin-icons": "^24.0.1",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   }

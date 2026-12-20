@@ -34,7 +34,7 @@ export default function Solution() {
   }
 
   const copy = PRODUCTS[slug]
-  const demoHref = `/solutions/${slug}/demo`
+  const demoHref = '/demos' // the one free demo page
   const requestHref = `/demo?package=${plan.code}`
 
   return (

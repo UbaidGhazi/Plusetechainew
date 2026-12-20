@@ -1,11 +1,12 @@
 import { BRAND, FOOTER } from './content.js'
 
+// Premium navy footer (#071B33, landing premium pass 20 Dec 2026): white and soft grey text.
+
 // Full paths, so the footer works on every page; on the landing page they just scroll.
 const LINKS = [
   { href: '/pricing', label: 'Pricing' },
   { href: '/subscriptions#how', label: 'How it works' },
   { href: '/demos', label: 'Demos' },
-  { href: '/trust#your-data', label: 'Privacy and data' },
   { href: '/trust#support', label: 'Support' },
   { href: '/trust#billing', label: 'Billing and cancellation' },
   { href: '/subscriptions#faq', label: 'FAQ' },
@@ -20,7 +21,7 @@ const DEMO = '/demo'
  */
 export function Footer() {
   return (
-    <footer className="cta-dark foot-sky px-5 pt-16 pb-28 text-white sm:pb-10 md:px-10 md:pt-24">
+    <footer className="foot-navy px-5 pt-16 pb-28 text-white sm:pb-10 md:px-10 md:pt-24">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-14 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
           <a
@@ -58,16 +59,15 @@ export function Footer() {
           </ul>
         </nav>
 
-        <div className="mt-10 grid gap-6 text-sm text-white/60 md:grid-cols-[1fr_1.4fr]">
-          <div>
-            <p>{FOOTER.contact}</p>
-            <p className="mt-2 text-xs">© 2026 {BRAND}. Prices in CAD, before tax.</p>
-          </div>
-          <div id="privacy">
-            <h2 className="text-xs font-medium tracking-[0.28em] text-white uppercase">Privacy</h2>
-            <p className="mt-2">{FOOTER.privacy}</p>
-          </div>
-        </div>
+        {/* Copyright line. The privacy policy stays one small link away: the site collects contact
+            details (forms, chat), so it must stay easy to reach. */}
+        <p className="mt-10 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/60">
+          <span>© 2026 {BRAND}. Prices in CAD, before tax.</span>
+          <span aria-hidden="true" className="text-white/25">·</span>
+          <a href="/trust#your-data" className="a-colors underline-offset-4 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            Privacy
+          </a>
+        </p>
       </div>
     </footer>
   )

@@ -31,25 +31,13 @@ export const PAGE_META = {
     title: 'WhatsApp Lead Desk · Deskavo',
     description: 'Greeting, away message and saved replies on your WhatsApp Business app, with every conversation logged as a lead.',
   },
-  '/solutions/ai-receptionist/demo': {
-    title: 'AI Receptionist demo · Deskavo',
-    description: 'Call a sample line, ask a question and leave a callback request. Sample businesses and sample data.',
-  },
-  '/solutions/website-lead-desk/demo': {
-    title: 'Website Lead Desk demo · Deskavo',
-    description: 'Ask the chat on a sample website a question and see how unknown questions reach a person. Sample data.',
-  },
-  '/solutions/whatsapp-lead-desk/demo': {
-    title: 'WhatsApp Lead Desk demo · Deskavo',
-    description: 'Play the customer, then answer as staff with saved replies, labels and a booking. Sample data.',
-  },
   '/demo': {
     title: 'Request a demo · Deskavo',
     description: 'Tell us about your business and what you need. A member of the Deskavo team will contact you to arrange a free demo.',
   },
   '/demos': {
-    title: 'Try the demos · Deskavo',
-    description: 'Working demos of the AI Receptionist, Website Lead Desk and WhatsApp Lead Desk, with sample businesses and sample data.',
+    title: 'Talk to Deskavo · free demo',
+    description: 'Call Deskavo’s AI receptionist in your browser in one of four voices, or chat with Deskavo on its website and WhatsApp. Free, nothing to install.',
   },
   '/trust': {
     title: 'Trust and support · Deskavo',

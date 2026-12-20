@@ -83,14 +83,8 @@
 .agent-in { animation: agent-in 350ms var(--ease-out-soft) both; }
 .agent-dot { animation: typing 1s infinite; }
 .agent-caret, .agent-rec { animation: agent-blink 1s steps(1) infinite; }
-/* Asked for by Pulse: the cards keep playing with reduced motion on (decorative, slow loops).
-   Beats the theme's global reduced-motion rule on specificity. */
-@media (prefers-reduced-motion: reduce) {
-  .hero .agent-dot, .hero .agent-in,
-  .hero .agent-caret, .hero .agent-rec { animation-iteration-count: infinite !important; }
-  .hero .agent-in { animation-duration: 350ms !important; animation-iteration-count: 1 !important; }
-  .hero .agent-dot, .hero .agent-caret, .hero .agent-rec { animation-duration: 1s !important; }
-}
+/* Reduced motion is respected everywhere (landing premium pass, 20 Dec 2026): this replaces the
+   earlier rule that kept the hero cards playing. The loops show their finished frame (useLoop.js). */
 
 /* Agents section (features/landing/AgentsSection.jsx): soft colour behind the glass cards. */
 .agent-glass-bg {
@@ -118,21 +112,41 @@
 .agent-review-stars { color: #b7791f; }
 @keyframes agent-orbit { to { rotate: 360deg; } }
 .agent-orbit { animation: agent-orbit 40s linear infinite; }
-/* Agent scenes (AgentScenes.jsx): chips that drift, a live sound wave, a card sliding across. */
+/* Agent stories (AgentStories.jsx): chips that drift, a live sound wave, a card sliding across. */
 @keyframes scene-float { 50% { translate: 0 -6px; } }
 .scene-float { animation: scene-float 5s ease-in-out infinite; }
 @keyframes scene-wave { 0%, 100% { transform: scaleY(0.25); } 50% { transform: scaleY(1); } }
 .scene-wave { animation: scene-wave 1.1s ease-in-out infinite; }
 @keyframes scene-move { from { opacity: 0; translate: -60px 0; } }
 .scene-move { animation: scene-move 650ms var(--ease-out-soft) both; }
-/* Asked for by Pulse: the scenes keep playing with reduced motion on (decorative, slow loops). */
+/* The eight agent stories (AgentStories.jsx): each platform's own look, drawn in its real colours.
+   With reduced motion on, nothing loops: each story shows its finished frame (useLoop.js). */
+.wa-head { background: #075e54; }
+.wa-wall { background: #efeae2; }
+.wa-out { background: #d9fdd3; }
+.wa-send { background: #00a884; }
+.wa-tick { color: #53bdeb; }
+.wa-note { background: #e1f2fb; color: #54656f; }
+.call-bg { background: linear-gradient(180deg, #1d2a6b 0%, #0b1030 100%); }
+.call-panel { background: #0f1638; }
+.call-ring { animation: call-ring 1.6s ease-out infinite; }
+@keyframes call-ring { 0% { box-shadow: 0 0 0 0 rgb(143 182 255 / 0.55); } 100% { box-shadow: 0 0 0 18px rgb(143 182 255 / 0); } }
+.call-hang { background: #e5484d; }
+.clinic-wash { background: linear-gradient(180deg, #e9f6f4, #ffffff 60%); }
+.clinic-ink { color: #0f8f8a; }
+.clinic-btn { background: #0f8f8a; }
+.star-on { color: #f4b400; }
+.review-draft { border-color: #f4b400; }
+.review-pill { background: #fff7d6; color: #8a6700; }
+.ig-ink { color: #c23a62; }
+.ig-btn { background: #c23a62; }
+.ig-soft { background: #ffeef3; }
+.studio-ink { color: #6b46d9; }
+.studio-soft { background: #efe9ff; }
+.studio-btn { background: #6b46d9; }
+.studio-post { background: linear-gradient(160deg, #e3f6ec, #efe9ff); }
 @media (prefers-reduced-motion: reduce) {
-  #agents .agent-orbit { animation-duration: 40s !important; animation-iteration-count: infinite !important; }
-  #agents .scene-float { animation-duration: 5s !important; animation-iteration-count: infinite !important; }
-  #agents .scene-wave { animation-duration: 1.1s !important; animation-iteration-count: infinite !important; }
-  #agents .agent-dot, #agents .agent-caret, #agents .agent-rec { animation-duration: 1s !important; animation-iteration-count: infinite !important; }
-  #agents .agent-in { animation-duration: 350ms !important; }
-  #agents .scene-move { animation-duration: 650ms !important; }
+  .call-ring, #agents .scene-wave, #agents .agent-dot, #agents .agent-caret { animation: none; }
 }
 
 /* Business dashboard section (features/landing/BusinessesSection.jsx): the site's cream, sky blue and
@@ -166,7 +180,7 @@
 .biz-card { background: rgb(255 255 255 / 0.62); border: 0.5px solid rgb(255 255 255 / 0.95); box-shadow: 0 10px 24px -20px rgb(20 19 66 / 0.35); }
 .biz-summary { background: linear-gradient(135deg, rgb(234 244 254 / 0.9), rgb(253 236 224 / 0.75)); }
 @keyframes biz-in { from { opacity: 0; translate: 0 8px; } }
-.biz-in { animation: biz-in 450ms var(--ease-out-soft) both; }
+.biz-in { animation: biz-in 260ms var(--ease-out-soft) both; } /* quick: a new business shows every second */
 
 /* Pricing page (pages/Pricing.jsx): pale page with faint rules, and a pastel wash with a faint
    pattern at the top of each card that fades into white. */
@@ -212,6 +226,75 @@
 
 /* Dark call to action and footer (DemoCta.jsx, Footer.jsx): near-black, thin type. */
 .cta-dark { background: var(--color-navy); }
+/* Trust page (features/landing/TrustSection.jsx): the hero's sky blue with soft light drifting
+   behind the words, fading into the footer's navy, where two slow glows move. Transform and opacity
+   only; still with Reduce Motion. */
+.trust-sky { background: linear-gradient(180deg, #6fb6f4 0, #8ec4f6 35%, #c9e0f7 62%, #5f86c9 84%, #071b33 100%); }
+.trust-blob { position: absolute; border-radius: 9999px; filter: blur(60px); will-change: transform; }
+.trust-blob-a { width: 42rem; height: 42rem; left: -10rem; top: -8rem; background: rgb(255 255 255 / 0.55); animation: trust-drift-a 22s ease-in-out infinite alternate; }
+.trust-blob-b { width: 34rem; height: 34rem; right: -8rem; top: 4rem; background: rgb(253 214 190 / 0.7); animation: trust-drift-b 26s ease-in-out infinite alternate; }
+.trust-blob-c { width: 30rem; height: 30rem; left: 35%; top: 18rem; background: rgb(55 101 235 / 0.35); animation: trust-drift-a 30s ease-in-out infinite alternate-reverse; }
+@keyframes trust-drift-a { to { transform: translate3d(9rem, 5rem, 0) scale(1.12); } }
+@keyframes trust-drift-b { to { transform: translate3d(-8rem, 7rem, 0) scale(0.9); } }
+.trust-night { background: #071b33; }
+.trust-glow { position: absolute; border-radius: 9999px; filter: blur(90px); opacity: 0.5; will-change: transform; }
+.trust-glow-a { width: 40rem; height: 40rem; left: -14rem; top: 10%; background: #266df0; animation: trust-drift-a 28s ease-in-out infinite alternate; }
+.trust-glow-b { width: 36rem; height: 36rem; right: -12rem; top: 48%; background: #6b46d9; animation: trust-drift-b 32s ease-in-out infinite alternate; }
+.trust-tile { background: linear-gradient(160deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.03)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); backdrop-filter: blur(6px); }
+.trust-num { color: #fff; }
+.trust-num-blue { background: linear-gradient(160deg, #3765eb, #1d3f9e); }
+.trust-num-violet { background: linear-gradient(160deg, #8b5cf6, #4c2fa3); }
+.trust-num-peach { background: linear-gradient(160deg, #f6b48f, #d0683f); }
+.trust-num-sky { background: linear-gradient(160deg, #6fb6f4, #2f6fbf); }
+@media (prefers-reduced-motion: reduce) { .trust-blob, .trust-glow { animation: none; } }
+@media (max-width: 639px) { .trust-tile { backdrop-filter: none; } }
+/* Free demos page (features/demos/free): the hero's sky into the light page, and the voice carousel,
+   after Bland's: the current card flat in front, its neighbours turned away in 3D, each with a slowly
+   turning marbled orb in its voice's colour. Transform and opacity only; still with Reduce Motion. */
+.demos-sky { background: linear-gradient(180deg, #6fb6f4 0, #a7d1f6 380px, #e2ecf6 640px, #f5f7fa 900px); }
+.voice-stage { position: relative; height: 26rem; perspective: 1400px; }
+.voice-card {
+  position: absolute; left: 50%; top: 0.75rem; width: 17.5rem; height: 24rem; margin-left: -8.75rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 22px; background: #fbfbfc; border: 1px solid #e9ecf2; box-shadow: 0 30px 60px -30px rgb(20 19 66 / 0.35);
+  transition: transform 650ms cubic-bezier(0.22, 0.8, 0.3, 1), opacity 650ms; will-change: transform; cursor: pointer;
+}
+.voice-card:focus-visible { outline: 2px solid #266df0; outline-offset: 3px; }
+.voice-card-on { transform: translateX(0) rotateY(0) scale(1); opacity: 1; z-index: 3; }
+.voice-card-left { transform: translateX(-42%) rotateY(38deg) scale(0.82); opacity: 0.85; z-index: 2; }
+.voice-card-right { transform: translateX(42%) rotateY(-38deg) scale(0.82); opacity: 0.85; z-index: 2; }
+.voice-card-away { transform: scale(0.6); opacity: 0; z-index: 1; pointer-events: none; }
+.voice-swirl { position: relative; width: 12.5rem; height: 12.5rem; border-radius: 9999px; overflow: hidden; display: grid; place-items: center; }
+.voice-swirl::before { content: ''; position: absolute; inset: -30%; background: var(--sw); filter: blur(14px); animation: voice-spin 14s linear infinite; }
+.voice-swirl::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.85), transparent 45%), radial-gradient(circle at 70% 75%, rgb(255 255 255 / 0.35), transparent 40%); }
+.voice-swirl-live::before { animation-duration: 3.5s; }
+.voice-swirl-helena { --sw: conic-gradient(from 20deg, #dbe9ff, #5b8df8, #eaf2ff, #3765eb, #cfe0ff, #dbe9ff); }
+.voice-swirl-andromeda { --sw: conic-gradient(from 60deg, #efe7ff, #8b5cf6, #f6f1ff, #6b46d9, #e2d6ff, #efe7ff); }
+.voice-swirl-thalia { --sw: conic-gradient(from 120deg, #e1f7ee, #2fb88a, #f1fbf7, #1f8a55, #c9efe0, #e1f7ee); }
+.voice-swirl-athena { --sw: conic-gradient(from 200deg, #fff0e6, #e9875a, #fff7f1, #d0683f, #fbd9c5, #fff0e6); }
+@keyframes voice-spin { to { transform: rotate(360deg); } }
+.voice-play { position: relative; z-index: 1; width: 3.6rem; height: 3.6rem; border-radius: 9999px; background: #fff; color: #141342; box-shadow: 0 8px 22px -8px rgb(20 19 66 / 0.45); display: grid; place-items: center; }
+.voice-dot { width: 0.9rem; height: 0.9rem; border-radius: 9999px; background: #e5484d; animation: voice-pulse 1s ease-in-out infinite; }
+@keyframes voice-pulse { 50% { transform: scale(1.35); opacity: 0.6; } }
+.voice-dot-speak { background: #266df0; }
+/* WhatsApp demo phone: a dark frame, WhatsApp's own wallpaper tone and a small camera notch. */
+.wa-phone { background: #0b0f1a; box-shadow: 0 40px 70px -40px rgb(10 20 60 / 0.6); }
+.wa-notch { background: #0b0f1a; }
+.voice-arrow { position: relative; z-index: 5; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 9999px; border: 1px solid #e4e7ec; background: #fff; font-size: 1.25rem; color: #141342; }
+.voice-arrow:focus-visible { outline: 2px solid #266df0; outline-offset: 2px; }
+@media (max-width: 639px) {
+  .voice-stage { height: 22rem; }
+  .voice-card { width: 14.5rem; height: 20rem; margin-left: -7.25rem; }
+  .voice-swirl { width: 10rem; height: 10rem; }
+  .voice-card-left { transform: translateX(-30%) rotateY(38deg) scale(0.78); }
+  .voice-card-right { transform: translateX(30%) rotateY(-38deg) scale(0.78); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .voice-card { transition: none; }
+  .voice-swirl::before, .voice-dot { animation: none; }
+}
+/* The footer: one premium navy (#071B33), no glow; white and soft grey text (AA contrast). */
+.foot-navy { background: #071b33; }
 /* The footer: navy with a soft sky-blue glow rising from the bottom. */
 .foot-sky {
   background:
@@ -244,10 +327,15 @@
       #6b95e2 calc(100% - 14rem),
       #4c70c9 calc(100% - 10.5rem),
       #34489c calc(100% - 7rem),
-      #222a6c calc(100% - 3.5rem),
-      var(--color-navy) 100%
+      #1c2a62 calc(100% - 3.5rem),
+      #071b33 100%
     );
 }
+/* Seams between sections whose colours differ (landing premium pass, 20 Dec 2026): a soft band
+   from one section's edge colour to the next, so no two sections meet in a line. */
+.seam { height: 9rem; }
+@media (min-width: 768px) { .seam { height: 12rem; } }
+.seam-soft-cream { background: linear-gradient(180deg, var(--color-soft) 0%, #fffdfa 100%); }
 .cta-soft { color: #2d55c8; }
 /* Navy round arrow that opens the form, with a soft sky glow; it grows a little on hover. */
 .cta-orb {
@@ -606,16 +694,32 @@
 .how-sky {
   --how-p: 0;
   --how-x: 0px;
-  background: linear-gradient(180deg, #ffffff 0, #cfe4fb 24px, #8fbdf2 60px, #5a92e8 100px, #4479e0 140px, #3a68d8 320px,
-    #2f5bcc 30%, #2a4cb4 48%, #223a8c 66%, #18235c 84%, #0e1230 100%);
+  /* Starts see-through over the hero's warm bottom (the section overlaps it), so the two meet with
+     no edge, then deepens to sky blue and navy (seamless join, 20 Dec 2026). */
+  background: linear-gradient(180deg, rgb(245 247 250 / 0) 0, rgb(226 236 250 / 0.75) 90px, #c4dcf7 170px, #93bdf1 240px,
+    #5f94e6 320px, #4479e0 400px, #3a68d8 520px, #2f5bcc 30%, #2a4cb4 48%, #223a8c 66%, #18235c 84%, #0e1230 100%);
 }
+/* Soft colour behind the join: blurred, decoration only; the words stay sharp above it. */
+.how-glow {
+  background:
+    radial-gradient(40% 60% at 20% 45%, rgb(253 222 200 / 0.55), transparent 70%),
+    radial-gradient(45% 60% at 80% 55%, rgb(150 196 246 / 0.55), transparent 70%);
+  filter: blur(40px);
+}
+/* After the cards: navy fades into the next section's light grey, no edge or rounded corner. */
+.how-end { background: linear-gradient(180deg, #0e1230 0%, #283163 35%, #9aa3bf 72%, var(--color-soft) 100%); }
 .how-tag {
   background: rgb(255 255 255 / 0.16);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35), 0 6px 18px -8px rgb(10 20 70 / 0.5);
   backdrop-filter: blur(8px);
 }
-.how-row { transform: translateX(var(--how-x)); transition: transform 420ms cubic-bezier(0.22, 0.8, 0.3, 1); will-change: transform; }
-.how-line { width: calc(var(--how-p) * 100%); transition: width 420ms cubic-bezier(0.22, 0.8, 0.3, 1); }
+/* Only transform and opacity move here (on the graphics card): no width or layout changes while
+   scrolling. A short ease smooths mouse-wheel steps without lagging behind a finger. */
+.how-row { transform: translate3d(var(--how-x), 0, 0); transition: transform 240ms cubic-bezier(0.22, 0.8, 0.3, 1); will-change: transform; backface-visibility: hidden; }
+.how-line { transform: scaleX(var(--how-p)); transform-origin: left center; transition: transform 240ms cubic-bezier(0.22, 0.8, 0.3, 1); will-change: transform; }
+@media (prefers-reduced-motion: reduce) {
+  .how-row, .how-line, .how-card { transition: none; }
+}
 .how-node-off { background: rgb(20 30 90 / 0.55); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35); }
 .how-node-on { box-shadow: 0 0 0 5px rgb(255 255 255 / 0.2), 0 6px 18px -4px rgb(10 20 60 / 0.55); }
 .how-pic {
@@ -695,6 +799,8 @@ section:is(#businesses, #industries, #why, #faq, .growth, .cta-sky) { content-vi
 }
 .ind-card { box-shadow: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 18px 40px -28px rgb(20 19 66 / 0.35); }
 .ind-card-light { background: linear-gradient(165deg, rgb(255 255 255 / 0.9) 0%, rgb(234 244 254 / 0.85) 60%, rgb(214 233 252 / 0.8) 100%); border: 1px solid rgb(255 255 255 / 0.95); backdrop-filter: blur(8px); }
+/* Phones: no blur behind the cards (costly to repaint while swiping); the cards are nearly opaque anyway. */
+@media (max-width: 639px) { .ind-card-light { backdrop-filter: none; background: linear-gradient(165deg, #fff 0%, #eef5fe 60%, #e0edfc 100%); } }
 .ind-card-light .ind-name { color: var(--color-navy); }
 .ind-card-light .ind-use { color: #55607a; }
 .ind-card-navy {
@@ -742,9 +848,13 @@ section:is(#businesses, #industries, #why, #faq, .growth, .cta-sky) { content-vi
     radial-gradient(40% 40% at 100% 50%, rgb(253 214 190 / 0.5), transparent 70%),
     linear-gradient(180deg, #fffdfa 0%, #fdf8f3 100%);
 }
+.faq-answer { animation: fade-up 0.25s var(--ease-standard) both; }
+@media (prefers-reduced-motion: reduce) { .faq-answer { animation: none; } }
 .faq-mascot { animation: faq-float 4s ease-in-out infinite; }
 @keyframes faq-float { 50% { translate: 0 -6px; } }
-@media (prefers-reduced-motion: reduce) { .faq-mascot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .faq-answer { animation: fade-up 0.25s var(--ease-standard) both; }
+@media (prefers-reduced-motion: reduce) { .faq-answer { animation: none; } }
+.faq-mascot { animation: none; } }
 .faq-item { transition: background-color 0.2s, box-shadow 0.2s; }
 .faq-item:hover { background: rgb(255 255 255 / 0.5); }
 .faq-item[open] {

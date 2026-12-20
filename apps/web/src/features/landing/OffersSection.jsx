@@ -30,7 +30,7 @@ export function OfferCard({ solution, index, Heading = 'h3' }) {
           <a href={base} aria-label={`${OFFERS_INTRO.learn} about ${plan.name}`} className={buttonClasses({ variant: 'secondary' })}>
             {OFFERS_INTRO.learn}
           </a>
-          <a href={`${base}/demo`} aria-label={`${OFFERS_INTRO.demo}: ${plan.name}`} className={buttonClasses()}>
+          <a href="/demos" aria-label={`${OFFERS_INTRO.demo}: ${plan.name}`} className={buttonClasses()}>
             {OFFERS_INTRO.demo}
           </a>
         </div>

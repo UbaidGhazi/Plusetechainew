@@ -89,15 +89,51 @@ describe('landing content', () => {
     expect(screen.queryByRole('navigation', { name: 'More about Deskavo' })).toBeNull()
   })
 
-  it('links each working demo on the demos page', () => {
+  it('runs the one demos page in free mode: four voices on a call, Deskavo in both chats', async () => {
+    const user = userEvent.setup()
     render(<DemosSection level={1} />)
-    const demos = screen.getByRole('region', { name: 'Try the assistants yourself.' })
+    const demos = screen.getByRole('region', { name: 'Talk to Deskavo. Right here.' })
     expect(within(demos).getByRole('heading', { level: 1 })).toBeInTheDocument()
-    expect(within(demos).getAllByRole('link', { name: /^Try the demo/ }).map((a) => a.getAttribute('href'))).toEqual([
-      '/solutions/ai-receptionist/demo',
-      '/solutions/website-lead-desk/demo',
-      '/solutions/whatsapp-lead-desk/demo',
-    ])
+    // The voice carousel: four voices, the arrows move to the next.
+    const voices = within(demos).getByRole('group', { name: 'Voices' })
+    expect(within(voices).getAllByRole('button')).toHaveLength(4)
+    expect(within(voices).getByRole('button', { name: 'Call Trisha' })).toHaveAttribute('aria-current', 'true')
+    await user.click(within(demos).getByRole('button', { name: 'Next voice' }))
+    expect(within(voices).getByRole('button', { name: 'Call Rebecca' })).toHaveAttribute('aria-current', 'true')
+    // One tap starts the call; without speech recognition here, answer buttons stand in.
+    await user.click(within(demos).getByRole('button', { name: 'Start a call with Rebecca' }))
+    expect(within(demos).getByRole('button', { name: 'End call' })).toBeInTheDocument()
+    await user.click(within(demos).getAllByRole('button', { name: 'How much is it?' })[0]) // the call's, first on the page
+    expect(within(demos).getByText(/Plans are monthly, in Canadian dollars before tax\./)).toHaveClass('sr-only') // no caption on screen
+    // Both chats answer as Deskavo and remember the business.
+    const site = within(demos).getByRole('region', { name: 'Website Lead Desk demo' })
+    await user.type(within(site).getByLabelText('Message Deskavo'), 'i have a dental clinic, how can this help me{Enter}')
+    expect(await within(site).findByText(/^For your dental clinic, I answer patients’ calls/)).toBeInTheDocument()
+    await user.click(within(site).getByRole('button', { name: 'Phone' }))
+    expect(await within(site).findByText(/Then the AI Receptionist is the best fit/)).toBeInTheDocument()
+    const wa = within(demos).getByRole('region', { name: 'WhatsApp Lead Desk demo' })
+    await user.type(within(wa).getByLabelText('Message Deskavo on WhatsApp'), 'tell me a joke{Enter}')
+    expect(await within(wa).findByText(/I can only help with questions about Deskavo/)).toBeInTheDocument()
+    // No links to the old per-product demo pages.
+    expect(within(demos).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/demo'])
+  })
+
+  it('takes a demo appointment request in the chat and shows it, without booking or saving it', async () => {
+    const user = userEvent.setup()
+    render(<DemosSection />)
+    const wa = screen.getByRole('region', { name: 'WhatsApp Lead Desk demo' })
+    await user.click(within(wa).getByRole('button', { name: 'Book an appointment' }))
+    expect(await within(wa).findByText('Happy to help. What would you like to book?')).toBeInTheDocument()
+    const box = within(wa).getByLabelText('Message Deskavo on WhatsApp')
+    for (const [say, next] of [['teeth cleaning', /What day and time/], ['friday 5pm', /What’s your name/], ['Sam', /Thanks, Sam/]]) {
+      await user.type(box, `${say}{Enter}`)
+      expect(await within(wa).findByText(next)).toBeInTheDocument()
+    }
+    await user.type(box, '555 010 0123{Enter}')
+    const card = await within(wa).findByRole('figure', { name: 'New appointment request (demo)' })
+    expect(card).toHaveTextContent('teeth cleaning')
+    expect(card).toHaveTextContent('friday 5pm')
+    expect(card).toHaveTextContent('Not booked · not saved')
   })
 
   it('explains why Deskavo with five points, after the industries', () => {
@@ -173,19 +209,21 @@ describe('landing content', () => {
     })
   })
 
-  it('labels every picture of made-up businesses, people and figures as sample data', () => {
+  it('says once, quietly, that the hero and dashboard pictures are illustrative; the agent scenes carry no sample labels', () => {
     renderPage()
-    // The hero picture (one note for phones, one for desktop; CSS shows one) and the multi-business
-    // dashboard each carry the note...
-    expect(screen.getAllByText('Sample data: the businesses, people and figures shown are illustrative.')).toHaveLength(3)
-    expect(within(screen.getByRole('region', { name: /Multiple businesses\. One powerful dashboard\./ })).getByText(/^Sample data:/)).toBeInTheDocument()
-    // ...and each of the eight assistant scenes has its own badge.
-    PLANS.forEach((plan) => expect(within(document.getElementById(`agent-${plan.code}`)).getByText('Sample data')).toBeInTheDocument())
+    // The hero picture carries the plain grey note (one for phones, one for desktop; CSS shows one);
+    // the dashboard section no longer repeats it...
+    expect(screen.getAllByText('Sample data: the businesses, people and figures shown are illustrative.')).toHaveLength(2)
+    expect(within(screen.getByRole('region', { name: /Multiple businesses\. One powerful dashboard\./ })).queryByText(/^Sample data:/)).toBeNull()
+    // ...and the eight assistant scenes show their platforms without any "Sample" label (concepts approved 20 Dec 2026).
+    PLANS.forEach((plan) => expect(within(document.getElementById(`agent-${plan.code}`)).queryByText(/^Sample/)).toBeNull())
   })
 
   it('explains privacy, support and billing on the trust page, with an anchor for each and no promises not yet decided', () => {
     render(<TrustSection level={1} />)
-    const trust = screen.getByRole('region', { name: 'Clear about your data, your plan and your support.' })
+    const trust = screen.getByRole('region', { name: 'Your customers. Your data. That’s Deskavo.' })
+    // The does/never table says it plainly.
+    expect(within(trust).getByRole('table', { name: 'What Deskavo does and never does' })).toBeInTheDocument()
     for (const [id, title] of [['your-data', 'Privacy and your data'], ['support', 'Support'], ['billing', 'Plans and billing']]) {
       expect(within(trust).getByRole('article', { name: title })).toHaveAttribute('id', id)
     }
@@ -200,27 +238,33 @@ describe('landing content', () => {
     renderPage()
     const faq = screen.getByRole('region', { name: 'Frequently asked questions' })
     const question = within(faq).getByText('Which plans can I start today?')
+    const details = question.closest('details')
+    expect(details).not.toHaveAttribute('open')
     await user.click(question)
+    expect(details).toHaveAttribute('open')
     const live = PLANS.filter((p) => !p.comingSoon).map((p) => p.name)
-    live.forEach((name) => expect(question.closest('details')).toHaveTextContent(name))
-    expect(question.closest('details')).toHaveAttribute('open')
+    live.forEach((name) => expect(details).toHaveTextContent(name))
   })
 
-  it('groups the questions by topic, one topic at a time', async () => {
-    const user = userEvent.setup()
+  it('lists every question in one list, no topic buttons; each answer opens on click', () => {
     renderPage()
     const faq = screen.getByRole('region', { name: 'Frequently asked questions' })
-    expect(within(faq).getByText('Is there a setup fee?').closest('details')).toHaveAttribute('hidden')
-    await user.click(within(faq).getByRole('button', { name: /Plans and billing/ }))
-    expect(within(faq).getByRole('button', { name: /Plans and billing/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(faq).getByText('Is there a setup fee?').closest('details')).not.toHaveAttribute('hidden')
-    expect(within(faq).getByText('How do I get started?').closest('details')).toHaveAttribute('hidden')
+    expect(within(faq).queryByRole('group', { name: 'Question topics' })).toBeNull()
+    const all = faq.querySelectorAll('details')
+    expect(all.length).toBeGreaterThan(3)
+    all.forEach((d) => {
+      expect(d).not.toHaveAttribute('open')
+      expect(d).not.toHaveAttribute('hidden')
+    })
   })
 
   it('links the footer to the demos, privacy, support, billing and the FAQ', () => {
     renderPage()
     const footer = screen.getByRole('contentinfo')
-    expect(within(footer).getByRole('link', { name: 'Privacy and data' })).toHaveAttribute('href', '/trust#your-data')
+    // Privacy stays reachable as one small link in the copyright line; no contact line.
+    expect(within(footer).queryByRole('link', { name: 'Privacy and data' })).toBeNull()
+    expect(within(footer).getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/trust#your-data')
+    expect(within(footer).queryByText('To contact us, use the demo request form.')).toBeNull()
     expect(within(footer).getByRole('link', { name: 'Support' })).toHaveAttribute('href', '/trust#support')
     expect(within(footer).getByRole('link', { name: 'Billing and cancellation' })).toHaveAttribute('href', '/trust#billing')
     expect(within(footer).getByRole('link', { name: 'Demos' })).toHaveAttribute('href', '/demos')
@@ -287,7 +331,7 @@ describe('inquiry form', () => {
 
   it('disables the button while sending, then shows the reference', async () => {
     const bodies = inquiryApi(async () => {
-      await delay(50)
+      await delay(300) // long enough to see the sending state on a busy machine
       return HttpResponse.json({ leadId: crypto.randomUUID(), reference: 'PL-001200' }, { status: 201 })
     })
     const user = userEvent.setup()

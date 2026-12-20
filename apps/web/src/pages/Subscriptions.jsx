@@ -43,6 +43,9 @@ export default function Subscriptions() {
             normally: nothing pins or slides over another (the promise quote went on 16 Dec 2026). */}
         <HowItWorks />
         <AgentsSection />
+        {/* Soft bands where neighbouring sections' colours differ, so the page flows as one
+            (decoration only). The others already meet in the same colour. */}
+        <div aria-hidden="true" className="seam seam-soft-cream" />
         <BusinessesSection />
         <GrowthSection />
         <IndustriesSection />
@@ -50,7 +53,7 @@ export default function Subscriptions() {
         <FaqSection />
         <DemoCta />
       </main>
-      <div className="cta-dark relative z-10">
+      <div className="foot-navy relative z-10">
         <Footer />
       </div>
       <SiteAssistant />

@@ -1,0 +1,30 @@
+// The /demos page in free mode (approved 21 Dec 2026): nothing a visitor does there costs money.
+// The answers, memory and bookings live in demoAgent.js, shared by the voice call and both chats.
+// The voice call plays answers recorded once in each voice (scripts/record-demo-voices.js).
+// The display names are Deskavo's own; the keys are the Deepgram voices the clips were made with.
+
+export const VOICES = Object.freeze([
+  { key: 'helena', name: 'Trisha', desc: 'Caring, natural' },
+  { key: 'athena', name: 'Rebecca', desc: 'Calm, professional' },
+  { key: 'andromeda', name: 'Sasha', desc: 'Casual, expressive' },
+  { key: 'thalia', name: 'Angle', desc: 'Clear, upbeat' },
+])
+
+export const FREE_DEMOS = Object.freeze({
+  tag: 'Free · no sign-up',
+  headline: 'Talk to Deskavo. Right here.',
+  sub: 'Pick a voice and start a call, or chat with Deskavo on the website and on WhatsApp. Tell it about your business, or try booking an appointment.',
+  voiceTitle: 'AI Receptionist',
+  speak: (name) => `Call ${name}`,
+  startCall: (name) => `Start a call with ${name}`,
+  endCall: 'End call',
+  inCall: 'On a call',
+  listening: 'Listening…',
+  speechNote: 'Works best in Chrome or Edge. Your words are turned into text by your browser.',
+  noSpeech: 'Your browser can’t listen here. Tap an answer instead.',
+  website: 'Website Lead Desk',
+  whatsapp: 'WhatsApp Lead Desk',
+  live: 'Live chat',
+  card: { title: 'New appointment request', tag: 'Demo', service: 'Service', time: 'Preferred time', name: 'Name', contact: 'Contact', status: 'Status', waiting: 'Waiting for staff to confirm', note: 'Not booked · not saved' },
+  request: 'Like it? Request a demo for your business',
+})

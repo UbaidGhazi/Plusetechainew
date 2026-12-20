@@ -28,7 +28,7 @@ export function PublicLayout() {
         <Outlet />
       </main>
       <footer className={cx('border-t border-line-1 px-4 py-4 text-center text-sm text-text-2', onLogin ? 'bg-page/60' : 'bg-page')}>
-        {BRAND_NAME} · <a href="/subscriptions#privacy" className="underline-offset-4 hover:underline">Privacy</a>
+        {BRAND_NAME} · <a href="/trust#your-data" className="underline-offset-4 hover:underline">Privacy</a>
       </footer>
     </div>
   )

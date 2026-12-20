@@ -1,21 +1,16 @@
-import { useState } from 'react'
 import { PLANS } from '@pulse/shared'
-import { cx } from '../../lib/cx.js'
 import { FAQ } from './content.js'
 import { Mascot } from './Mascot.jsx'
 
-// Questions and answers before the final call to action, grouped by topic: the topic buttons show
-// one group at a time. Every answer stays in the page (the others are only hidden), so search
-// engines and the prerendered page keep all of them. Native <details>, so each answer opens by
-// keyboard and screen readers announce it. "Chat with us" opens the Deskavo assistant; the
-// mascot from the hero floats beside the heading.
+// Questions and answers before the final call to action: one list with thin dividers, no topic
+// filter. Each answer opens when its question is clicked (native <details>, so it works by keyboard and
+// screen readers, and every answer stays in the page for search engines).
+// "Chat with us" opens the Deskavo assistant; the mascot from the hero floats beside the heading.
 
 const live = PLANS.filter((p) => !p.comingSoon).map((p) => p.name)
 const LIVE = live.length > 1 ? `${live.slice(0, -1).join(', ')} and ${live.at(-1)}` : live[0]
 
 export function FaqSection() {
-  const [group, setGroup] = useState(FAQ.groups[0].id)
-
   return (
     <section id="faq" aria-labelledby="faq-title" className="faq-bg scroll-mt-16">
       <div className="mx-auto max-w-7xl px-4 py-16 md:px-12 md:py-28">
@@ -38,40 +33,18 @@ export function FaqSection() {
             </button>
           </div>
 
-          <div className="mt-10 md:mt-0">
-            <div role="group" aria-label="Question topics" className="flex flex-wrap gap-2">
-              {FAQ.groups.map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  aria-pressed={group === g.id}
-                  onClick={() => setGroup(g.id)}
-                  className={cx(
-                    'a-colors inline-flex min-h-10 items-center gap-2 rounded-pill border-[0.5px] px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
-                    group === g.id ? 'border-navy bg-navy text-white' : 'biz-chip text-text hover:bg-white',
-                  )}
-                >
-                  {g.label}
-                  <span className={cx('text-xs', group === g.id ? 'text-white/70' : 'text-text-2')}>
-                    {FAQ.items.filter((f) => f.group === g.id).length}
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            <div className="mt-6 space-y-1.5 md:min-h-[21rem]">
-              {FAQ.items.map(({ group: g, q, a }) => (
-                <details key={q} hidden={g !== group} className="faq-item group rounded-[18px] px-4 md:px-5">
-                  <summary className="flex min-h-15 cursor-pointer list-none items-center gap-3.5 py-3 text-base font-medium text-navy focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue md:text-lg [&::-webkit-details-marker]:hidden">
-                    <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0 text-text-2 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none">
-                      <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    {q}
-                  </summary>
-                  <p className="pb-5 pl-[1.875rem] text-sm leading-[1.6] text-text-2 md:text-base">{a.replace('{live}', LIVE)}</p>
-                </details>
-              ))}
-            </div>
+          <div className="mt-10 divide-y divide-navy/10 border-y border-navy/10 md:mt-0">
+            {FAQ.items.map(({ q, a }) => (
+              <details key={q} className="group">
+                <summary className="flex min-h-15 cursor-pointer list-none items-center justify-between gap-4 py-5 text-base font-semibold text-navy focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue md:text-lg [&::-webkit-details-marker]:hidden">
+                  {q}
+                  <svg aria-hidden="true" viewBox="0 0 16 16" className="size-4 shrink-0 text-text-2 transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none">
+                    <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                  </svg>
+                </summary>
+                <p className="faq-answer max-w-[65ch] pb-6 text-sm leading-[1.65] text-text-2 md:text-base">{a.replace('{live}', LIVE)}</p>
+              </details>
+            ))}
           </div>
         </div>
       </div>

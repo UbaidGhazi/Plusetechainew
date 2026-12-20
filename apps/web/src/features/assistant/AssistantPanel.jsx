@@ -3,7 +3,7 @@ import mark from '../../assets/deskavo-mark.svg'
 import teamOne from '../../assets/team-1.webp'
 import teamTwo from '../../assets/team-2.webp'
 import { cx } from '../../lib/cx.js'
-import { canListen, listenOnce } from '../demos/receptionist/speech.js'
+import { canListen, listenOnce } from '../demos/free/speech.js'
 import { ASSISTANT_COPY, assistantReply } from './assistantEngine.js'
 
 // The Deskavo assistant's chat panel (loaded on first open). Minimal, like a support messenger:
@@ -340,7 +340,7 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
           <div className="flex items-start gap-3 rounded-[16px] bg-soft-2 px-4 py-3 text-sm leading-relaxed text-text-2">
             <p className="flex-1">
               {ASSISTANT_COPY.privacy}{' '}
-              <a href="/subscriptions#privacy" onClick={onClose} className="text-text-strong underline underline-offset-2">
+              <a href="/trust#your-data" onClick={onClose} className="text-text-strong underline underline-offset-2">
                 Privacy
               </a>
               .

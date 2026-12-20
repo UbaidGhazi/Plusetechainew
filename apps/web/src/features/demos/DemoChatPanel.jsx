@@ -140,7 +140,7 @@ export function DemoChatPanel({
           <button
             type="submit"
             disabled={disabled || !draft.trim()}
-            className="a-colors h-11 rounded-control bg-dark-2 px-4 text-sm font-medium text-white hover:bg-dark-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-50"
+            className="a-colors h-11 rounded-pill bg-dark-2 px-5 text-sm font-medium text-white hover:bg-dark-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-50"
           >
             Send
           </button>

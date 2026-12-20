@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { clamp01 } from './useScrollVars.js'
+import { clamp01, stableViewport, steadyStep } from './useScrollVars.js'
 import { planByCode } from '@pulse/shared'
+import { AgentIcon } from '../../components/BrandIcon.jsx'
 import { cx } from '../../lib/cx.js'
 import { HOW } from './content.js'
 import { Reveal } from './Reveal.jsx'
@@ -14,39 +15,6 @@ import { Reveal } from './Reveal.jsx'
 // illustration with sample data, hidden from screen readers: the titles and texts carry the meaning.
 
 const SLIDE = 1.5 // px scrolled down per px the cards move sideways
-
-const ICONS = {
-  ai_receptionist: <path d="M6.5 4h3l1.5 4-2 1.2a10 10 0 0 0 5.8 5.8L16 13l4 1.5v3A2.5 2.5 0 0 1 17.5 20 14 14 0 0 1 4 6.5 2.5 2.5 0 0 1 6.5 4z" />,
-  website_lead_desk: <path d="M4 5h16v11H9l-5 4V5z" />,
-  whatsapp_lead_desk_care: (
-    <>
-      <path d="M4 20l1.3-3.8A8 8 0 1 1 8 19z" />
-      <path d="M9 10.5c.5 2 2 3.5 4.5 4.5" />
-    </>
-  ),
-  phone_web_lead_desk: (
-    <>
-      <path d="M4 13l2.5-7h11L20 13v5H4z" />
-      <path d="M4 13h5l1 2h4l1-2h5" />
-    </>
-  ),
-  booking_assist: (
-    <>
-      <rect x="4" y="5" width="16" height="15" rx="2" />
-      <path d="M4 10h16M9 3v4M15 3v4" />
-    </>
-  ),
-  reply_studio: <path d="M5 19l1-4L15.5 5.5a2 2 0 0 1 3 3L9 18z" />,
-  review_reply_desk: <path d="M12 4l2.4 5 5.3.6-4 3.6 1.1 5.3L12 15.8 7.2 18.5l1.1-5.3-4-3.6 5.3-.6z" />,
-}
-
-function AgentIcon({ code, className = 'size-4' }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {ICONS[code]}
-    </svg>
-  )
-}
 
 const Check = ({ className = 'size-3.5' }) => (
   <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -295,13 +263,23 @@ export function HowItWorks() {
   useEffect(() => {
     let frame = 0
     let shown = -1
+    const screen = stableViewport()
+    let vh = screen.get()
+    let geo = { spots: [], travel: 0 }
+    // Sizes are measured here, only when something really resizes: never while scrolling, so the
+    // page height stays put and nothing jumps.
+    const layout = () => {
+      const el = pin.current
+      if (!el || !viewport.current) return
+      vh = screen.get()
+      geo = measure()
+      el.style.height = `${Math.round(vh + geo.travel)}px`
+    }
     const update = () => {
       frame = 0
       const el = pin.current
       if (!el || !viewport.current) return
-      const vh = window.innerHeight
-      const { spots, travel } = measure()
-      el.style.height = `${Math.round(vh + travel)}px`
+      const { spots, travel } = geo
       const top = el.getBoundingClientRect().top
       // The headline writes itself in, word by word, as the panel comes up the screen; it is
       // complete before the panel pins and the cards start to move.
@@ -314,7 +292,7 @@ export function HowItWorks() {
       const x = spots.length ? spots[i] + ((spots[Math.min(i + 1, last)] ?? spots[i]) - spots[i]) * (f - i) : 0
       el.style.setProperty('--how-p', p.toFixed(4))
       el.style.setProperty('--how-x', `${x.toFixed(1)}px`)
-      const step = Math.round(f)
+      const step = steadyStep(f, shown)
       if (step !== shown) {
         shown = step
         setActive(step)
@@ -324,13 +302,22 @@ export function HowItWorks() {
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update)
     }
+    const onResize = () => {
+      layout()
+      onScroll()
+    }
+    layout()
     update()
     window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
+    window.addEventListener('resize', onResize)
+    // Fonts and pictures settling change the cards' widths once: measure again when they do.
+    const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null
+    if (sizes && row.current) sizes.observe(row.current)
     return () => {
       cancelAnimationFrame(frame)
+      sizes?.disconnect()
       window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
+      window.removeEventListener('resize', onResize)
     }
   }, [last, headline.length])
 
@@ -351,12 +338,14 @@ export function HowItWorks() {
   }
 
   return (
-    <section id="how" data-nav-tone="sky" aria-labelledby="how-title" className="how-sky relative scroll-mt-16 rounded-[28px_28px_40px_40px] text-white">
-      {/* A short white-to-sky-blue fade, so the heading sits close to the hero. */}
-      <div aria-hidden="true" className="h-10 sm:h-12" />
+    <section id="how" data-nav-tone="sky" aria-labelledby="how-title" className="how-sky relative -mt-24 scroll-mt-16 text-white sm:-mt-32">
+      {/* The section starts over the hero's bottom, see-through, and deepens to sky blue: no edge
+          between them. A blurred wash of the hero's colours sits behind the join (decoration). */}
+      <div aria-hidden="true" className="how-glow pointer-events-none absolute inset-x-0 top-0 h-72" />
+      <div aria-hidden="true" className="h-34 sm:h-44" />
 
       <div ref={pin} className="relative">
-        <div className="sticky top-0 flex h-dvh flex-col justify-start overflow-hidden pt-20 pb-6 sm:pt-22">
+        <div className="sticky top-0 flex h-svh flex-col justify-start overflow-hidden pt-20 pb-6 sm:pt-22">
           <div className="mx-auto max-w-5xl px-6 text-center">
             <p className="how-tag inline-flex items-center gap-2 rounded-pill px-4 py-1.5 text-sm font-semibold">
               <span aria-hidden="true" className="size-1.5 rounded-pill bg-white" />
@@ -376,7 +365,7 @@ export function HowItWorks() {
           <div className="mx-auto mt-5 w-full max-w-xl px-8 sm:mt-6">
             <div className="relative flex items-center justify-between">
               <span aria-hidden="true" className="absolute inset-x-3 top-1/2 h-0.5 -translate-y-1/2 overflow-hidden rounded-pill bg-white/20">
-                <span className="how-line block h-full rounded-pill bg-white" />
+                <span className="how-line block h-full w-full rounded-pill bg-white" />
               </span>
               {steps.map((s, i) => (
                 <button
@@ -406,17 +395,16 @@ export function HowItWorks() {
                     key={s.key}
                     className={cx(
                       'how-card how-tile relative flex shrink-0 flex-col overflow-hidden rounded-[30px]',
-                      'h-[clamp(24rem,calc(100dvh-370px),34rem)] w-[78vw] max-w-[22rem]',
-                      'sm:h-[clamp(20rem,calc(100dvh-365px),36rem)] sm:w-[clamp(17rem,calc((100dvh-365px)*0.78),27rem)] sm:max-w-none',
+                      'h-[clamp(24rem,calc(100svh-370px),34rem)] w-[78vw] max-w-[22rem]',
+                      'sm:h-[clamp(20rem,calc(100svh-365px),36rem)] sm:w-[clamp(17rem,calc((100svh-365px)*0.78),27rem)] sm:max-w-none',
                       // Short laptop screens: the line under the headline hides, so the cards get its room.
-                      '[@media(min-width:640px)_and_(max-height:680px)]:h-[calc(100dvh-300px)] [@media(min-width:640px)_and_(max-height:680px)]:w-[20rem]',
+                      '[@media(min-width:640px)_and_(max-height:680px)]:h-[calc(100svh-300px)] [@media(min-width:640px)_and_(max-height:680px)]:w-[20rem]',
                       i === active && 'how-card-on',
                     )}
                   >
                     {/* Portrait card: the picture takes the top two-thirds, then a short fade into dark navy
                         glass that holds the title, one or two lines of text and the agents' icons. */}
                     <div aria-hidden="true" className="how-pic relative flex basis-[66%] flex-none items-center justify-center overflow-hidden">
-                      <span className="absolute bottom-6 left-3 z-10 rounded-pill bg-page/85 px-2 py-0.5 text-[0.625rem] text-text-2">Sample</span>
                       <div key={plays[i]} className={cx('how-fit w-[24rem] shrink-0', s.key === 'schedule' && 'how-fit-tall')}>
                         <Scene />
                       </div>
@@ -442,7 +430,8 @@ export function HowItWorks() {
           </div>
         </div>
       </div>
-      <div aria-hidden="true" className="h-16 sm:h-24" />
+      {/* Navy fades into the next section's light grey: no edge, no rounded corner. */}
+      <div aria-hidden="true" className="how-end h-28 sm:h-40" />
     </section>
   )
 }

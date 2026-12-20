@@ -4,6 +4,7 @@
 // the private founding-client offer, discounts or anything the site does not say.
 import { PLANS, SOLUTIONS, formatCad, setupText } from './plans.js'
 import { SITE_ASSISTANT } from './demo.js'
+import { FREE_DEMOS, VOICES } from './siteCopy/freeDemos.js'
 import * as LANDING from './siteCopy/landing.js'
 import { PRODUCTS } from './siteCopy/solutions.js'
 
@@ -92,7 +93,7 @@ function pageItems() {
     item('page:dashboard', 'page', 'One dashboard for every business', `${L.BUSINESSES_INTRO.headline} ${L.BUSINESSES_INTRO.sub} ${L.GROWTH.headline} ${L.GROWTH.sub} ${L.GROWTH.stats.map((s) => `${s.value} ${s.label}`).join('; ')}.`, '/subscriptions#businesses'),
     item('page:why', 'page', 'Why choose Deskavo', `${L.WHY_INTRO.lead} ${L.WHY_INTRO.headline}. ${L.WHY_POINTS.map((w) => `${w.lead} ${w.text}`).join(' ')}`, '/subscriptions#why'),
     item('page:industries', 'page', 'Industries Deskavo works with', `${L.INDUSTRIES.headline} ${L.INDUSTRIES.sub} ${L.INDUSTRIES.items.map((i) => `${i.name}: ${i.use.toLowerCase()}`).join('; ')}. ${L.INDUSTRIES.note}`, '/subscriptions#industries'),
-    item('page:demos', 'page', 'Try the demos', `${L.DEMOS.headline} ${L.DEMOS.sub} ${Object.entries(L.DEMOS.items).map(([slug, t]) => `${SOLUTIONS.find((s) => s.slug === slug) ? planBy[SOLUTIONS.find((s) => s.slug === slug).planCode].name : slug} demo: ${t}`).join(' ')} ${L.DEMO_CTA.text}`, '/demos'),
+    item('page:demos', 'page', 'Try the demos', `${FREE_DEMOS.headline} ${FREE_DEMOS.sub} Voices: ${VOICES.map((v) => `${v.name} (${v.desc.toLowerCase()})`).join(', ')}. ${L.DEMO_CTA.text}`, '/demos'),
     item('page:compare', 'plan', 'Which plan does what', `${L.COMPARE.text} ${L.COMPARE.features.map(([what, codes]) => `${what}: ${listText(codes.map((c) => planBy[c].name))}`).join('. ')}. In every plan: ${L.COMPARE.every.toLowerCase()}. Available now: ${live}. Coming soon: ${soon}. ${L.PRICING_CTA.title} ${L.PRICING_CTA.text}`, '/pricing'),
     item('page:limits', 'plan', 'Usage limits and what happens at the limit', `${L.LIMITS_INTRO.text} ${PLANS.map((pl) => `${pl.name}: ${L.AT_LIMIT[pl.code]}`).join(' ')}`, '/pricing'),
     ...L.TRUST.groups.map((g) => item(`policy:${g.id}`, 'policy', g.title, `${g.points.join(' ')}${g.id === 'your-data' ? ` ${L.FOOTER.privacy}` : ''}${g.id === 'support' ? ` ${L.FOOTER.contact}` : ''}`, `/trust#${g.id}`)),

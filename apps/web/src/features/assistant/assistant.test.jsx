@@ -221,7 +221,7 @@ describe('Deskavo assistant chat', () => {
   it('shows the privacy note with a link, and it can be dismissed', async () => {
     const user = userEvent.setup()
     renderPanel()
-    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/subscriptions#privacy')
+    expect(screen.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/trust#your-data')
     await user.click(screen.getByRole('button', { name: 'Dismiss the privacy note' }))
     expect(screen.queryByText(ASSISTANT_COPY.privacy, { exact: false })).toBeNull()
   })

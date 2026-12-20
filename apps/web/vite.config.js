@@ -2,6 +2,7 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { msw } from 'msw/vite'
+import Icons from 'unplugin-icons/vite'
 
 // Public pages listed in the production sitemap (the same pages have titles in src/lib/seo.js).
 const PUBLIC_PATHS = [
@@ -11,9 +12,8 @@ const PUBLIC_PATHS = [
   '/solutions/ai-receptionist',
   '/solutions/website-lead-desk',
   '/solutions/whatsapp-lead-desk',
-  '/solutions/ai-receptionist/demo',
-  '/solutions/website-lead-desk/demo',
-  '/solutions/whatsapp-lead-desk/demo',
+  '/demos',
+  '/trust',
   '/signup',
 ]
 
@@ -66,6 +66,9 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       react(),
       tailwindcss(),
+      // Icons from Iconify, built into the bundle (nothing fetched while the site runs): real brand
+      // logos (logos set) and interface icons (lucide). Only the icons imported are included.
+      Icons({ compiler: 'jsx', jsx: 'react' }),
       searchVisibility(env.VITE_APP_ENV, (env.VITE_SITE_URL || 'https://deskavo.ca').replace(/\/$/, '')),
       // Mock API worker script (src/mocks): dev server only, so it never ships in a build.
       command === 'serve' && msw({ mode: 'worker-only' }),

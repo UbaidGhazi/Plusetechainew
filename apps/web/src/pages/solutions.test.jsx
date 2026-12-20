@@ -28,7 +28,7 @@ describe('/solutions', () => {
       const card = screen.getByRole('heading', { level: 2, name: plan.name }).closest('li')
       expect(within(card).getByText(priceLine(plan))).toBeInTheDocument()
       expect(within(card).getByRole('link', { name: `Learn more about ${plan.name}` })).toHaveAttribute('href', `/solutions/${s.slug}`)
-      expect(within(card).getByRole('link', { name: `Try the demo: ${plan.name}` })).toHaveAttribute('href', `/solutions/${s.slug}/demo`)
+      expect(within(card).getByRole('link', { name: `Try the demo: ${plan.name}` })).toHaveAttribute('href', '/demos')
     }
   })
 })
@@ -55,7 +55,7 @@ describe.each(SOLUTIONS.map((s) => [s.slug, s]))('/solutions/%s', (slug, solutio
   it('links Request a demo to the form with this plan and Try the demo to the demo page', () => {
     renderAt(`/solutions/${slug}`)
     expect(screen.getByRole('link', { name: `Request a demo of ${plan.name}` })).toHaveAttribute('href', `/demo?package=${plan.code}`)
-    expect(screen.getByRole('link', { name: `Try the demo: ${plan.name}` })).toHaveAttribute('href', `/solutions/${slug}/demo`)
+    expect(screen.getByRole('link', { name: `Try the demo: ${plan.name}` })).toHaveAttribute('href', '/demos')
   })
 
   it('opens one FAQ at a time, with numbers filled in from the plans config', async () => {

@@ -132,7 +132,7 @@ function PlanCard({ plan, index, tint }) {
           <a
             href={`/signup?plan=${plan.code}`}
             aria-label={`Choose this plan: ${plan.name}`}
-            className={buttonClasses({ variant: 'brand', className: 'mt-5 w-full justify-center rounded-[10px]' })}
+            className={buttonClasses({ variant: 'brand', className: 'mt-5 w-full justify-center' })}
           >
             Choose this plan
           </a>
@@ -140,7 +140,7 @@ function PlanCard({ plan, index, tint }) {
         <a
           href={`/demo?package=${plan.code}`}
           aria-label={`Request a demo of ${plan.name}`}
-          className={buttonClasses({ variant: 'secondary', className: cx('w-full justify-center rounded-[10px]', plan.comingSoon ? 'mt-5' : 'mt-2') })}
+          className={buttonClasses({ variant: 'secondary', className: cx('w-full justify-center', plan.comingSoon ? 'mt-5' : 'mt-2') })}
         >
           Request a demo
         </a>
