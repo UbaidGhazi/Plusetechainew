@@ -18,10 +18,11 @@ export const MFA_REQUIRED_ROLES = Object.freeze(['admin', 'lead_staff'])
 export const SUBSCRIBER_ROLES = Object.freeze(['owner', 'business_staff'])
 export const USER_STATUSES = Object.freeze(['active', 'suspended', 'removed'])
 
-export const LEAD_STATUSES = Object.freeze(['new', 'assigned', 'follow_up_due', 'booked', 'closed'])
+export const LEAD_STATUSES = Object.freeze(['new', 'assigned', 'in_progress', 'follow_up_due', 'booked', 'closed'])
 export const LEAD_STATUS_LABELS = Object.freeze({
   new: 'New',
   assigned: 'Assigned',
+  in_progress: 'In progress',
   follow_up_due: 'Follow-up due',
   booked: 'Booked',
   closed: 'Closed',

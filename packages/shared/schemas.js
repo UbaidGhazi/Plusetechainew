@@ -147,14 +147,22 @@ export const leadListResponseSchema = z.object({
   total: z.number().int().nonnegative(),
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
-  counts: z.object({ new: z.number(), followUpDue: z.number(), overdue: z.number(), booked: z.number() }),
+  counts: z.object({
+    new: z.number(),
+    followUpDue: z.number(),
+    overdue: z.number(),
+    booked: z.number(),
+    inProgress: z.number(),
+    open: z.number(),
+    done: z.number(),
+  }),
 })
 
 const booleanParam = z.preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean())
 
 /** GET /api/leads query string. Overdue leads always sort first. */
 export const leadListQuerySchema = z.object({
-  tab: z.enum(['all', 'overdue', 'mine']).default('all'),
+  tab: z.enum(['all', 'open', 'overdue', 'done', 'mine']).default('all'), // open: not booked or closed
   status: blankToUndefined(leadStatusSchema),
   owner: blankToUndefined(z.union([z.literal('me'), z.literal('none'), id])),
   channel: blankToUndefined(leadChannelSchema),

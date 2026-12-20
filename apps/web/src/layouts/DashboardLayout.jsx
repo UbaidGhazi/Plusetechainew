@@ -32,6 +32,7 @@ const ICONS = {
   plans: 'M3.5 4.5h6l7 7-5 5-7-7zM7 8h.01',
   users: 'M10 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 16.5a6 6 0 0 1 12 0',
   agent: 'M3.5 4.5h13v9h-7l-4 3v-3h-2zM7 9h.01M10 9h.01M13 9h.01',
+  voice: 'M6 3.5l2.5 3-1.5 2a8 8 0 0 0 4.5 4.5l2-1.5 3 2.5-1.5 2.5C9 16 4 11 3.5 5z',
   whatsapp: 'M10 3a7 7 0 0 0-6 10.6L3 17l3.5-1A7 7 0 1 0 10 3zM7.5 7.5c0 3 2 5 5 5',
 }
 const ACCENTS = ['accent-blue', 'accent-cyan', 'accent-lilac', 'accent-peach']
@@ -46,8 +47,10 @@ const ADMIN_LINKS = [
   link('/admin/users', 'Users', 'users', 1),
   link('/admin/leads', 'Leads', 'leads', 2),
   link('/admin/activity', 'Activity', 'activity', 3),
+  link('/admin/agents', 'Agents', 'agents', 3),
   link('/admin/agent', 'Website agent', 'agent', 0),
   link('/admin/whatsapp', 'WhatsApp', 'whatsapp', 1),
+  link('/admin/voice', 'Voice agent', 'voice', 2),
 ]
 const LEAD_LINKS = [link('/leads', 'Leads', 'leads', 0)]
 

@@ -24,6 +24,9 @@ const WHAT = {
   appointment: 'Appointment request',
   handoff: 'Talk to a person',
   inquiry: 'Demo request (website form)',
+  phone_demo: 'Demo request (phone call)',
+  phone_message: 'Message (phone call)',
+  phone_callback: 'Call back (phone call)',
 }
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])

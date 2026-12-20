@@ -60,7 +60,7 @@ export default defineConfig(({ command, mode }) => {
   const apiTarget = `http://localhost:${env.API_PORT || process.env.API_PORT || 3001}`
   // Same site, so HTTP-only cookies work. /widget.js and /widget/* are the chat widget's loader
   // and iframe page, served by the API (used by /demo/client-site).
-  const proxy = { '/api': { target: apiTarget }, '/widget': { target: apiTarget } }
+  const proxy = { '/api': { target: apiTarget, ws: true }, '/widget': { target: apiTarget } }
 
   return {
     plugins: [

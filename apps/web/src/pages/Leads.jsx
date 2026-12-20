@@ -8,6 +8,7 @@ import { cx } from '../lib/cx.js'
 import { leadQueryString, useLeads, useMembers } from '../features/leads/api.js'
 import { LEAD_CHANNEL_LABELS, LEAD_STATUS_LABELS, formatDate } from '../features/leads/labels.js'
 import { NewLeadDialog } from '../features/leads/NewLeadDialog.jsx'
+import { StatusMenu } from '../features/leads/StatusMenu.jsx'
 import { PageHeader } from '../layouts/PageHeader.jsx'
 
 // /app/leads, /leads and /admin/leads (spec 8, 11): summary tiles, tabs, filters, search, the lead table and pagination.
@@ -16,16 +17,27 @@ import { PageHeader } from '../layouts/PageHeader.jsx'
 // lands here. The lead detail opens over this page through the nested route (<Outlet />).
 
 const TILES = [
-  { key: 'new', label: 'New', tint: 'price-blue' },
-  { key: 'followUpDue', label: 'Follow-up due', tint: 'price-lilac' },
+  { key: 'open', label: 'Open', tint: 'price-blue' },
+  { key: 'inProgress', label: 'In progress', tint: 'price-lilac' },
   { key: 'overdue', label: 'Overdue', tint: 'price-peach' },
-  { key: 'booked', label: 'Booked', tint: 'dash-tile-mint' },
+  { key: 'done', label: 'Done', tint: 'dash-tile-mint' },
 ]
 const TABS = [
-  { key: 'all', label: 'All' },
+  { key: 'open', label: 'Open' },
   { key: 'overdue', label: 'Overdue' },
+  { key: 'done', label: 'Done' },
   { key: 'mine', label: 'Mine' },
+  { key: 'all', label: 'All' },
 ]
+// Open is the default view; a status filter (from a dashboard tile, say) shows every lead with it.
+const defaultTab = (params) => (params.get('status') ? 'all' : 'open')
+
+/** The URL's params with the view the page shows, so the API gets the default view too. */
+function withTab(params, tab) {
+  const next = new URLSearchParams(params)
+  next.set('tab', tab)
+  return next
+}
 const FILTER_KEYS = ['status', 'owner', 'channel', 'businessId', 'q']
 
 const HEADERS = {
@@ -157,16 +169,16 @@ function usePreviousVisit(userId) {
 export default function Leads() {
   const [params, setParams] = useSearchParams()
   const { me, user } = useAuth()
-  const leads = useLeads(params)
+  const tab = params.get('tab') ?? defaultTab(params)
+  const leads = useLeads(withTab(params, tab))
   const members = useMembers()
   const previousVisit = usePreviousVisit(user?.id)
   const [creating, setCreating] = useState(false)
 
-  const tab = params.get('tab') ?? 'all'
   const page = Number(params.get('page') ?? 1)
   const businesses = me?.businesses ?? []
   const manyBusinesses = businesses.length > 1
-  const filtered = FILTER_KEYS.some((k) => params.get(k)) || tab !== 'all'
+  const filtered = FILTER_KEYS.some((k) => params.get(k)) || tab !== defaultTab(params)
   const header = HEADERS[user?.role] ?? HEADERS.default
   const exportQs = leadQueryString(params, { page: false })
   const listQs = leadQueryString(params)
@@ -212,7 +224,7 @@ export default function Leads() {
       render: (l) => (
         <span className="flex flex-wrap gap-1">
           {l.overdue && <StatusBadge status="Overdue" />}
-          <StatusBadge status={LEAD_STATUS_LABELS[l.status]} />
+          <StatusMenu lead={l} />
         </span>
       ),
     },
@@ -244,7 +256,7 @@ export default function Leads() {
 
       <SummaryTiles counts={leads.data?.counts} />
 
-      <Tabs value={tab} overdueCount={leads.data?.counts.overdue} onChange={(t) => update({ tab: t === 'all' ? '' : t })} />
+      <Tabs value={tab} overdueCount={leads.data?.counts.overdue} onChange={(t) => update({ tab: t === defaultTab(params) ? '' : t })} />
 
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox key={params.get('q') ?? ''} initial={params.get('q') ?? ''} onSearch={(q) => q !== (params.get('q') ?? '') && update({ q })} />

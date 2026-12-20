@@ -27,6 +27,10 @@ import { createWaKnowledge } from './whatsapp/knowledge.js'
 import { createLinkCodes } from './whatsapp/linkCodes.js'
 import appWhatsAppRoutes from './routes/appWhatsApp.js'
 import agentChatRoutes from './routes/agentChat.js'
+import voiceAgentRoutes from './routes/voiceAgent.js'
+import adminAgentsRoutes from './routes/adminAgents.js'
+import { attachVoiceStream } from '@pulse/voice'
+import { STREAM_PATH, createReceptionist } from './voice/call.js'
 import { createFaqChatProvider } from './chat.js'
 import { createNotifier, createDevSender } from './notifications.js'
 import { registerAuth } from './auth/plugin.js'
@@ -58,6 +62,7 @@ import { createDevAuthProvider } from './auth/providers.js'
  *   whatsappModels     { chat, embeddings } for that agent; local search and no AI calls by default
  *   whatsappTranscriber  writes down voice notes (whatsapp/transcribe.js); none by default ("please type")
  *   whatsappRateLimit  { max, timeWindow } per IP for POST /api/whatsapp/events
+ *   voiceAgent         AI receptionist config (voice/call.js); null: the phone agent is off
  *   demoProvider       picks approved FAQs for the public demos (demo/providers.js); scripted by default
  *   demoRateLimit      { max, timeWindow } per IP for POST /api/demo/chat
  *   demoDailyBudgetUsd model spend per day for the demos; past it, scripted answers
@@ -101,6 +106,7 @@ export function buildApp({
   agentModels = { chat: null, embeddings: new LocalEmbeddings() },
   agentRateLimit = { max: 30, timeWindow: '1 minute' },
   leadMailer = null,
+  voiceAgent = null,
 } = {}) {
   const app = Fastify({
     trustProxy,
@@ -133,6 +139,15 @@ export function buildApp({
     : null
   app.decorate('siteAgent', siteAgent)
 
+  // Deskavo's AI receptionist (docs/ai-receptionist-plan.md): phone calls stream to /api/voice/stream.
+  const receptionist = voiceAgent && inquiryBusinessId
+    ? createReceptionist({ db, knowledge: app.agentKnowledge, businessId: inquiryBusinessId, notifier: app.notifier, leadMailer: app.leadMailer, config: voiceAgent, now, log: (line) => app.log.warn(line) })
+    : null
+  if (receptionist) {
+    const detach = attachVoiceStream(app.server, { path: STREAM_PATH, openAgent: receptionist.openAgent, hooks: receptionist.hooks, maxCallMs: voiceAgent.maxCallMs, log: (line) => app.log.warn(line) })
+    app.addHook('onClose', async () => detach())
+  }
+
   // WhatsApp link QR codes from the gateway, for the owner's WhatsApp screen (memory only).
   app.decorate('waLinkCodes', createLinkCodes({ now }))
 
@@ -150,6 +165,8 @@ export function buildApp({
     await scope.register(planRequestRoutes, { rateLimit: inquiryRateLimit, now, log: (line) => app.log.info(line) })
     await scope.register(widgetRoutes, { provider: chatProvider, rateLimit: chatRateLimit, now, ...(widgetDir ? { widgetDir } : {}) })
     await scope.register(voiceRoutes, { secret: voiceSecret, aiProvider: voiceAiProvider, notifier: app.notifier, rateLimit: voiceRateLimit, now })
+    await scope.register(voiceAgentRoutes, { receptionist, businessId: inquiryBusinessId })
+    await scope.register(adminAgentsRoutes, { now })
     const waAgent =
       whatsappAgent ??
       createWhatsAppAgent({

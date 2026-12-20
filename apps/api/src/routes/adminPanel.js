@@ -20,6 +20,9 @@ import {
 } from '@pulse/shared'
 import { sendError } from '../errors.js'
 import { nearLimit, usageRows } from '../usage.js'
+import { revenueSummary } from '../revenue.js'
+
+const REVENUE_TIME_ZONE = 'America/Toronto' // Pulse Tech AI's own day, for "this month" and the chart
 
 // Admin panel screens added in step 4 (docs/dashboards-plan.md): Overview, Dashboard access,
 // Approvals, Plans and pricing, Billing status and Users. Pulse admins only; every change is
@@ -130,6 +133,7 @@ export default async function adminPanelRoutes(app, { provider, now = () => Date
         const b = businesses.find((x) => x.id === r.businessId)
         return { ...r, tenantId: b.tenantId, tenantName: b.tenantName }
       }),
+      revenue: await revenueSummary(db, { today: todayIn(REVENUE_TIME_ZONE, new Date(now())) }),
       failedDeliveries: failed.n,
       recentWarnings: recentWarnings.map((w) => ({ ...w, id: Number(w.id), createdAt: new Date(w.createdAt).toISOString() })),
       pendingApprovals: Number(pending.n),

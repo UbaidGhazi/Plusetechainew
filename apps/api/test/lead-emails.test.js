@@ -17,7 +17,8 @@ const PULSE = IDS.businesses.pulse
 const TO = 'owner@example.test'
 let db
 let knowledge
-let clock = Date.parse('2026-12-15T15:00:00Z')
+// From the real time: a new email's first try is stamped with the database's now().
+let clock = Date.now() + 60_000
 
 beforeAll(async () => {
   db = await createDb({ url: '' })

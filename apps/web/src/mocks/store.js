@@ -171,6 +171,9 @@ export function createStore({ now = () => new Date() } = {}) {
 
   function filterLeads(u, query) {
     let items = visibleLeads(u, query)
+    const isDone = (l) => l.status === 'booked' || l.status === 'closed'
+    if (query.tab === 'open') items = items.filter((l) => !isDone(l))
+    if (query.tab === 'done') items = items.filter(isDone)
     if (query.tab === 'overdue') items = items.filter((l) => l.overdue)
     if (query.tab === 'mine') items = items.filter((l) => l.ownerId === u.id)
     if (query.status) items = items.filter((l) => l.status === query.status)
@@ -202,6 +205,9 @@ export function createStore({ now = () => new Date() } = {}) {
         followUpDue: all.filter((l) => l.status === 'follow_up_due').length,
         overdue: all.filter((l) => l.overdue).length,
         booked: all.filter((l) => l.status === 'booked').length,
+        inProgress: all.filter((l) => l.status === 'in_progress').length,
+        open: all.filter((l) => l.status !== 'booked' && l.status !== 'closed').length,
+        done: all.filter((l) => l.status === 'booked' || l.status === 'closed').length,
       },
     }
   }

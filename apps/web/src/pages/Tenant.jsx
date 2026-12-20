@@ -8,6 +8,7 @@ import { PageHeader } from '../layouts/PageHeader.jsx'
 import { AccountPanel, ChannelsPanel, ProfilePanel, RoutingPanel, UsagePanel } from '../features/admin/TenantPanels.jsx'
 import { AccessPanel } from '../features/admin/AccessPanel.jsx'
 import { AgentSummaryPanel } from '../features/admin/AgentSummaryPanel.jsx'
+import { GoLiveChecklist } from '../features/admin/GoLiveChecklist.jsx'
 
 // /admin/tenants/:id (spec 12): Profile, Routing, Channels, Dashboard access, Usage and Account tabs.
 // Deskavo's own account also has a Website agent tab (its agent's chats, requests and usage).
@@ -69,6 +70,7 @@ export default function Tenant() {
           <span className="rounded-pill bg-page/80 px-2.5 py-1 text-xs font-medium text-text">{planName(t.planCode)}</span>
         </div>
       </PageHeader>
+      <GoLiveChecklist tenant={t} />
       <TenantTabs
         tabs={tabs}
         value={tab.key}

@@ -52,7 +52,7 @@ const bodyRows = async () => within(await table()).getAllByRole('row').slice(1)
 
 describe('/app/leads', () => {
   it('shows the summary tiles and 25 leads, overdue first and labelled', async () => {
-    renderApp('/app/leads')
+    renderApp('/app/leads?tab=all')
     const rows = await bodyRows()
     expect(rows).toHaveLength(25)
     const tiles = screen.getByRole('list', { name: 'Lead summary' })
@@ -183,13 +183,31 @@ describe('/leads (lead panel, step 5)', () => {
   it('holds only Deskavo’s own leads, in Lead panel wording', async () => {
     renderApp('/leads')
     const rows = await bodyRows()
-    const own = store.db.leads.filter((l) => l.businessId === IDS.businesses.pulse)
+    // The default view is Open: every lead not booked or closed.
+    const own = store.db.leads.filter((l) => l.businessId === IDS.businesses.pulse && !['booked', 'closed'].includes(l.status))
     expect(rows).toHaveLength(own.length)
     expect(screen.getAllByText('Lead panel').length).toBeGreaterThan(1) // the menu title and the page eyebrow
     expect(screen.getByText(/Subscribers’ leads are not here/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Export CSV' })).toHaveAttribute('href', '/api/leads/export')
-    const tabs = ['All', 'Overdue', 'Mine'].map((name) => screen.getByRole('button', { name: new RegExp(`^${name}`) }))
-    expect(tabs).toHaveLength(3)
+    const views = within(screen.getByRole('group', { name: 'Lead views' }))
+    const tabs = ['Open', 'Overdue', 'Done', 'Mine', 'All'].map((name) => views.getByRole('button', { name: new RegExp(`^${name}`) }))
+    expect(tabs).toHaveLength(5)
+  })
+
+  it('changes a status from the table, moves it to Done, and can undo', async () => {
+    const user = userEvent.setup()
+    renderApp('/leads')
+    const rows = await bodyRows()
+    const first = rows[0]
+    const ref = within(first).getByRole('link').textContent
+    await user.selectOptions(within(first).getByLabelText(`Status of ${ref}`), 'closed')
+    expect(await screen.findByText(`${ref}: Closed`)).toBeInTheDocument()
+    const links = () => screen.queryAllByRole('link', { name: ref })
+    await waitFor(() => expect(links()).toHaveLength(0)) // left the Open view
+    await user.click(within(screen.getByRole('group', { name: 'Lead views' })).getByRole('button', { name: /^Done/ }))
+    await waitFor(() => expect(links().length).toBeGreaterThan(0))
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(links()).toHaveLength(0)) // open again, so not in Done
   })
 
   it('says not found for a subscriber’s lead', async () => {

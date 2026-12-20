@@ -75,6 +75,18 @@ function ToastItem({ toast, onDismiss }) {
         <p className="text-sm font-medium text-text">{toast.title}</p>
         {toast.description && <p className="mt-0.5 text-sm text-text-2">{toast.description}</p>}
       </div>
+      {toast.action && (
+        <button
+          type="button"
+          onClick={() => {
+            toast.action.onClick()
+            onDismiss()
+          }}
+          className="a-colors -my-1 min-h-9 shrink-0 rounded-pill px-3 text-sm font-medium text-blue-ink hover:bg-blue-tint focus-visible:outline-2 focus-visible:outline-blue"
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button
         type="button"
         onClick={onDismiss}

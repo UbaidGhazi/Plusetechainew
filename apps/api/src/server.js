@@ -6,7 +6,7 @@ import { authProviderFromEnv } from './auth/providers.js'
 import { createBrokenChatProvider } from './chat.js'
 import { demoProviderFromEnv } from './demo/providers.js'
 import { assistantProviderFromEnv } from './assistant/providers.js'
-import { agentModelsFromEnv } from './agent/models.js'
+import { agentModelsFromEnv, createGeminiChatModel } from './agent/models.js'
 import { transcriberFromEnv } from './whatsapp/transcribe.js'
 import { ensureLocalSiteKnowledge } from './agent/knowledge.js'
 import { createLeadMailer, leadMailSenderFromEnv } from './leadEmails.js'
@@ -70,8 +70,13 @@ if (!inquiryBusinessId) {
 // password), or in local development without them, .eml files in .data/mail-preview to open.
 const leadMailSender = env.LEAD_ALERT_EMAIL ? leadMailSenderFromEnv(env, { previewDir: fileURLToPath(new URL('../../../.data/mail-preview/', import.meta.url)) }) : null
 const leadMailer = createLeadMailer({ db, sender: leadMailSender, to: env.LEAD_ALERT_EMAIL, dashboardUrl: env.DASHBOARD_URL || 'http://localhost:5173', log: (line) => console.warn(line) })
+// Deskavo's AI receptionist (docs/ai-receptionist-plan.md): on when DEEPGRAM_API_KEY is set. Calls
+// come in through Twilio when its keys and VOICE_PUBLIC_URL are set too; otherwise only the
+// admin's browser test phone can reach it.
+const voiceAgent = voiceAgentFromEnv(env)
 const app = buildApp({
   db,
+  voiceAgent,
   logger: true,
   inquiryBusinessId,
   // Tests may raise the limit; the default is 5 per IP per 10 minutes.
@@ -113,6 +118,7 @@ if (!env.DATABASE_URL) {
 app.log.info(`Lead emails: ${!leadMailer ? 'off (set LEAD_ALERT_EMAIL)' : leadMailSender.name === 'smtp' ? 'sent by SMTP' : 'saved as files in .data/mail-preview (set SMTP_USER and SMTP_PASS to send)'}`)
 if (env.LEAD_ALERT_EMAIL && !leadMailer) app.log.warn('LEAD_ALERT_EMAIL is set but SMTP_USER and SMTP_PASS are not: no lead emails in production.')
 app.log.info(`Demo answers: ${demoProvider.name}`)
+app.log.info(`AI receptionist: ${!voiceAgent ? 'off (set DEEPGRAM_API_KEY)' : voiceAgent.twilio && voiceAgent.publicUrl ? `on, Twilio calls to ${voiceAgent.publicUrl}` : 'on, browser test phone only (set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and VOICE_PUBLIC_URL for phone calls)'}`)
 app.log.info(`Deskavo assistant: ${assistantProvider.name}`)
 if (authProvider.name === 'dev') app.log.warn('Using the dev sign-in (password "demo"). Never use this outside local development and tests.')
 
@@ -156,4 +162,27 @@ async function localOwnBusiness(db) {
     [DESKAVO_IDS.business, IDS.businesses.pulse],
   )
   return rows[0]?.id ?? null
+}
+
+function voiceAgentFromEnv(env) {
+  if (!env.DEEPGRAM_API_KEY) return null
+  const missing = ['GEMINI_API_KEY', 'VOICE_WEBHOOK_SECRET'].filter((k) => !env[k])
+  if (missing.length) {
+    console.error(`DEEPGRAM_API_KEY is set but ${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} not: the AI receptionist stays off.`)
+    return null
+  }
+  const model = env.VOICE_AGENT_MODEL || undefined
+  return {
+    deepgramKey: env.DEEPGRAM_API_KEY,
+    geminiKey: env.GEMINI_API_KEY,
+    model,
+    voice: env.VOICE_AGENT_VOICE || undefined,
+    secret: env.VOICE_WEBHOOK_SECRET,
+    publicUrl: env.VOICE_PUBLIC_URL || null,
+    twilio: env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN ? { accountSid: env.TWILIO_ACCOUNT_SID, authToken: env.TWILIO_AUTH_TOKEN, phone: env.TWILIO_PHONE_NUMBER || null } : null,
+    staffNumber: env.STAFF_TRANSFER_NUMBER || null,
+    maxCallMs: Math.max(2, Number(env.VOICE_MAX_CALL_MINUTES) || 10) * 60_000,
+    blockedNumbers: (env.VOICE_BLOCKED_NUMBERS || '').split(',').map((n) => n.replace(/[^\d+]/g, '')).filter(Boolean),
+    summaryModel: createGeminiChatModel({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || undefined }),
+  }
 }

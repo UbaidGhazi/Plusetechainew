@@ -105,6 +105,15 @@ describe('GET /api/leads', () => {
     const mine = (await get(HANA, '/api/leads?tab=mine&pageSize=100')).json()
     expect(mine.items.every((l) => l.ownerId === U.harbourA)).toBe(true)
 
+    // Open: not booked or closed. Done: booked or closed. Together they are every lead.
+    const open = (await get(HANA, '/api/leads?tab=open&pageSize=100')).json()
+    const done = (await get(HANA, '/api/leads?tab=done&pageSize=100')).json()
+    const all = (await get(HANA, '/api/leads?pageSize=100')).json()
+    expect(open.items.every((l) => !['booked', 'closed'].includes(l.status))).toBe(true)
+    expect(done.items.every((l) => ['booked', 'closed'].includes(l.status))).toBe(true)
+    expect(open.total + done.total).toBe(all.total)
+    expect([open.counts.open, open.counts.done]).toEqual([open.total, done.total])
+
     const unowned = (await get(HANA, '/api/leads?owner=none&pageSize=100')).json()
     expect(unowned.items.every((l) => l.ownerId === null)).toBe(true)
 
@@ -148,6 +157,16 @@ describe('acceptance test 3: a passed due date makes the lead overdue', () => {
 
     const booked = await call(HANA, 'PATCH', `/api/leads/${lead.id}`, { version: after.version, status: 'booked' })
     expect(booked.json().overdue).toBe(false)
+
+    // In progress: an open status, counted on its own tile and recorded in the history.
+    const working = await call(HANA, 'PATCH', `/api/leads/${lead.id}`, { version: booked.json().version, status: 'in_progress', dueDate: today })
+    expect(working.statusCode).toBe(200)
+    expect(working.json().status).toBe('in_progress')
+    const list = (await get(HANA, '/api/leads?tab=open&q=Due date test')).json()
+    expect(list.items.map((l) => l.id)).toEqual([lead.id])
+    expect(list.counts.inProgress).toBeGreaterThan(0)
+    const history = (await get(HANA, `/api/leads/${lead.id}/history`)).json()
+    expect(JSON.stringify(history)).toContain('in_progress')
   })
 })
 

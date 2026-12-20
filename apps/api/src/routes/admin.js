@@ -167,7 +167,8 @@ export default async function adminRoutes(app, { now = () => Date.now() }) {
       // A new account is activated by approving its setup in Approvals, which also switches its channels on.
       if (tenant.status === 'onboarding' && to !== 'cancelled') return { status: 409, message: 'This account is still setting up. Approve its activation request in Approvals, or cancel it.' }
 
-      await tx.query('update tenants set status = $2 where id = $1', [tenant.id, to])
+      // cancelled_at dates the end of the account's revenue (admin overview); reactivating clears it.
+      await tx.query(`update tenants set status = $2, cancelled_at = case when $2 = 'cancelled' then current_date else null end where id = $1`, [tenant.id, to])
       // Suspending sends live channels to the fallback destination; cancelling turns them all off.
       // Activating leaves channels as they are, so an admin turns each back on on purpose.
       let changed = []

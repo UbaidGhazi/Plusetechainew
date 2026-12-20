@@ -132,6 +132,7 @@ A new agent (its own code, not the website chat's) that answers customers on a b
 
 ## Section 13: Live AI voice agent (P0 directive 15 Dec 2026, due 22 Dec)
 Plan: `docs/voice-agent-plan.md`. Waits for the C$100 spend approval and company vendor accounts.
+Updated plan (19 Dec): `docs/ai-receptionist-plan.md`: Deskavo's own receptionist, Deepgram Voice Agent + Gemini for the conversation, a LangGraph action graph for every action, AWS instead of Render. Its 10 build steps replace the steps below.
 - [ ] 1. Render deploy of API + voice engine; Twilio number; first live call (AC-01)
 - [ ] 2. Live loop: Deepgram speech-to-text → API → Gemini answer → Aura-2 voice (AC-02, AC-03)
 - [ ] 3. Interruptions, sentence streaming, latency under 1.5 s (AC-04)

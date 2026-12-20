@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { UsageMeter } from '../../components/ui/index.js'
 import { useAdminOverview } from '../../features/admin/api.js'
+import { Revenue } from '../../features/admin/Revenue.jsx'
 import { LEVEL_CLASSES, LEVEL_LABELS, describeAdminActivity } from '../../features/admin/labels.js'
 import { Card, QueryState } from '../../features/app/parts.jsx'
 import { formatDateTime } from '../../features/leads/labels.js'
@@ -42,6 +43,8 @@ export default function AdminOverview() {
               <p className="text-sm text-text-2">
                 Accounts: {data.accounts.active} active, {data.accounts.onboarding ?? 0} setting up, {data.accounts.suspended} suspended, {data.accounts.cancelled} cancelled.
               </p>
+
+              <Revenue revenue={data.revenue} />
 
               <div className="grid gap-4 lg:grid-cols-2">
                 <Card title="Usage warnings">

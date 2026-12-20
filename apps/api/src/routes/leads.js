@@ -80,6 +80,8 @@ function scopeConditions(where, request, businessId) {
 
 function filterConditions(where, request, query) {
   scopeConditions(where, request, query.businessId)
+  if (query.tab === 'open') where.add(`l.status not in ('booked', 'closed')`)
+  if (query.tab === 'done') where.add(`l.status in ('booked', 'closed')`)
   if (query.tab === 'overdue') where.add(OVERDUE_SQL)
   if (query.tab === 'mine') where.add('l.owner_id = ?', request.user.id)
   if (query.status) where.add('l.status = ?', query.status)
@@ -160,7 +162,10 @@ export default async function leadRoutes(app, { notifier }) {
         `select count(*) filter (where l.status = 'new')::int as new,
                 count(*) filter (where l.status = 'follow_up_due')::int as "followUpDue",
                 count(*) filter (where ${OVERDUE_SQL})::int as overdue,
-                count(*) filter (where l.status = 'booked')::int as booked
+                count(*) filter (where l.status = 'booked')::int as booked,
+                count(*) filter (where l.status = 'in_progress')::int as "inProgress",
+                count(*) filter (where l.status not in ('booked', 'closed'))::int as open,
+                count(*) filter (where l.status in ('booked', 'closed'))::int as done
            ${from} ${scope.sql()}`,
         scope.params,
       )
