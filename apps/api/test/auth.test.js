@@ -320,10 +320,36 @@ describe('business scope', () => {
   })
 })
 
+describe('sign-in tabs', () => {
+  const login = (email, portal) => app.inject({ method: 'POST', url: '/api/auth/login', headers: json, payload: { email, password: DEV_AUTH.password, ...(portal ? { portal } : {}) } })
+
+  it('each tab lets in only its own roles; the message comes only after a correct password', async () => {
+    const owner = await login('a@harbour.test', 'admin')
+    expect(owner.statusCode).toBe(403)
+    expect(owner.json().error.message).toBe('This is a business account. Sign in on the Business tab.')
+    expect(owner.cookies.some((c) => c.name === 'pulse_session')).toBe(false)
+    expect((await login('a@harbour.test', 'lead')).statusCode).toBe(403)
+    expect((await login('a@harbour.test', 'business')).statusCode).toBe(200)
+
+    const admin = await login('admin@pulse.test', 'business')
+    expect(admin.statusCode).toBe(403)
+    expect(admin.json().error.message).toBe('This is an admin account. Sign in on the Admin tab.')
+    expect((await login('sales@pulse.test', 'admin')).json().error.message).toBe('This is a lead staff account. Sign in on the Lead staff tab.')
+
+    // A wrong password on the wrong tab still gets the one generic message.
+    const wrong = await app.inject({ method: 'POST', url: '/api/auth/login', headers: json, payload: { email: 'a@harbour.test', password: 'nope', portal: 'admin' } })
+    expect(wrong.statusCode).toBe(401)
+  })
+})
+
 describe('auth provider choice', () => {
   it('refuses the dev sign-in outside local development', () => {
-    expect(() => authProviderFromEnv({ NODE_ENV: 'production' })).toThrow(/SUPABASE_URL is required/)
-    expect(() => authProviderFromEnv({ DATABASE_URL: 'postgres://x' })).toThrow(/SUPABASE_URL is required/)
+    expect(() => authProviderFromEnv({ NODE_ENV: 'production' })).toThrow(/needs the database/)
+    expect(() => authProviderFromEnv({ DATABASE_URL: 'postgres://x' })).toThrow(/needs the database/)
+    // With the database: our own passwords; the demo-password fallback only in local development.
+    expect(authProviderFromEnv({ NODE_ENV: 'production' }, () => {}, { db }).name).toBe('local')
+    expect(authProviderFromEnv({ DATABASE_URL: 'postgres://x' }, () => {}, { db }).name).toBe('local')
+    expect(authProviderFromEnv({}, () => {}, { db }).name).toBe('local+dev')
     expect(() => authProviderFromEnv({ SUPABASE_URL: 'https://x.supabase.co' })).toThrow(/SUPABASE_ANON_KEY/)
     expect(authProviderFromEnv({}).name).toBe('dev')
     expect(authProviderFromEnv({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'k' }).name).toBe('supabase')
@@ -332,7 +358,7 @@ describe('auth provider choice', () => {
   it('skips the code step only for the dev sign-in with DEV_SKIP_MFA=true', async () => {
     expect(authProviderFromEnv({}).skipMfa).toBe(false)
     expect(authProviderFromEnv({ DEV_SKIP_MFA: 'true' }).skipMfa).toBe(true)
-    expect(() => authProviderFromEnv({ NODE_ENV: 'production', DEV_SKIP_MFA: 'true' })).toThrow(/SUPABASE_URL is required/)
+    expect(authProviderFromEnv({ NODE_ENV: 'production', DEV_SKIP_MFA: 'true' }, () => {}, { db }).skipMfa).toBe(false)
     const local = buildApp({ db, authProvider: authProviderFromEnv({ DEV_SKIP_MFA: 'true' }), authRateLimit: { max: 1000, timeWindow: '1 minute' } })
     await local.ready()
     try {

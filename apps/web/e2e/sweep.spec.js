@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { DEV_AUTH, IDS } from '@pulse/db/seed-data'
 import { totp } from '../../api/src/auth/totp.js'
+import { loginUrl } from './loginUrl.js'
 
 // Spec 15, acceptance test 10: "Keyboard and 360 px mobile pass: every action reachable and
 // readable". Every page, at desktop and 360 px (two projects): no axe (WCAG 2.1 AA) violations,
@@ -15,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 async function signIn(page, email) {
-  await page.goto('/login')
+  await page.goto(loginUrl(email))
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(DEV_AUTH.password)
   await page.getByRole('button', { name: 'Sign in' }).click()

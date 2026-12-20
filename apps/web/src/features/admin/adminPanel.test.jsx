@@ -229,7 +229,7 @@ describe('two-step sign-in setup', () => {
     signInAs(null)
     store.userByEmail('sales@pulse.test').mfaEnabled = false
     const user = userEvent.setup()
-    const router = renderApp('/login')
+    const router = renderApp('/login?as=lead')
     await user.type(await screen.findByLabelText('Email'), 'sales@pulse.test')
     await user.type(screen.getByLabelText('Password'), 'demo')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))

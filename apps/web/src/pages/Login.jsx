@@ -12,9 +12,12 @@ import { MfaSecret } from '../features/mfa/MfaSecret.jsx'
 // /login (spec 7, 11): one form for everyone. Email and password, then the MFA code for enrolled
 // users (or, for an admin or lead staff account without MFA, setting it up first), and a reset link. Wrong credentials get one generic message and the card shakes once.
 // The server decides the role; after sign-in the route guard sends the user back to the page they
-// asked for, or to their home (/admin, /leads or /app). The entry labels below change wording only.
+// asked for, or to their home (/admin, /leads or /app). The tab chosen limits which roles may sign in.
 
-/** Entry labels (?as=business|lead|admin). They never decide where anyone lands. */
+/**
+ * Sign-in tabs (?as=business|lead|admin). Each lets in only its own roles (the API checks, see
+ * SIGN_IN_PORTALS): Business for owners and their staff, Lead staff, and Admin for Deskavo admins.
+ */
 const ENTRIES = [
   { key: 'business', label: 'Business', intro: 'Sign in to see your leads, calls and usage.' },
   { key: 'lead', label: 'Lead staff', intro: 'Sign in to the lead panel to follow up demo requests and enquiries.' },
@@ -90,7 +93,8 @@ export default function Login() {
   const submitPassword = passwordForm.handleSubmit(async (values) => {
     setNotice(null)
     try {
-      const result = await api('/auth/login', { method: 'POST', body: values })
+      // The tab decides who may sign in here (the API checks): Admin only admins, and so on.
+      const result = await api('/auth/login', { method: 'POST', body: { ...values, portal: entry.key } })
       if (result.mfaRequired) {
         passwordForm.resetField('password')
         setStep('mfa')

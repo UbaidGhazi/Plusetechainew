@@ -28,6 +28,7 @@ import {
   isSpamTrapFilled,
   leadListQuerySchema,
   leadPatchSchema,
+  SIGN_IN_PORTALS,
   loginSchema,
   manualLeadSchema,
   mfaSchema,
@@ -254,7 +255,7 @@ export function createHandlers(store, { defaultEmail = null } = {}) {
       const r = store.createUser(user, data)
       if (r.error === 'conflict') return problem(409, { fieldErrors: r.fieldErrors })
       if (r.error) return problem(422, { fieldErrors: r.fieldErrors })
-      return HttpResponse.json(r.user, { status: 201 })
+      return HttpResponse.json({ ...r.user, passwordSet: false, inviteSent: true, invite: 'sent' }, { status: 201 })
     })),
     http.patch(`${API}/admin/users/:id`, route(adminOnly, async ({ request, params, user }) => {
       const { data, invalid } = parse(adminUserPatchSchema, (await readJson(request)) ?? {})
@@ -313,6 +314,12 @@ export function createHandlers(store, { defaultEmail = null } = {}) {
       const u = store.userByEmail(data.email)
       // Mock only: any seeded .test user signs in with the password "demo". Same message for every failure.
       if (!u || data.password !== DEV_AUTH.password) return problem(401, { message: 'That email and password do not match. Check them and try again.' })
+      // Like the API: each sign-in tab lets in only its own roles.
+      if (data.portal && !SIGN_IN_PORTALS[data.portal].includes(u.role)) {
+        const tab = u.role === 'admin' ? 'Admin' : u.role === 'lead_staff' ? 'Lead staff' : 'Business'
+        const kind = u.role === 'admin' ? 'an admin' : u.role === 'lead_staff' ? 'a lead staff' : 'a business'
+        return problem(403, { message: `This is ${kind} account. Sign in on the ${tab} tab.` })
+      }
       if (u.status !== 'active') return HttpResponse.json({ error: { code: 'account_suspended', message: 'This account is suspended. Contact Deskavo support to restore access.' } }, { status: 403 })
       if (u.mfaEnabled) {
         challengeEmail = u.email

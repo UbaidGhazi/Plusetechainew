@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { DEV_AUTH } from '@pulse/db/seed-data'
 import { totp } from '../../api/src/auth/totp.js'
+import { loginUrl } from './loginUrl.js'
 
 // Section 5: sign-in, roles and the dashboard shell against the production build and the real
 // API (dev sign-in provider, in-memory database; see playwright.config.js). Desktop and 360 px.
@@ -9,7 +10,7 @@ import { totp } from '../../api/src/auth/totp.js'
 const isNarrow = (page) => page.viewportSize().width < 768
 
 async function signIn(page, email, { mfa = false } = {}) {
-  await page.goto('/login')
+  await page.goto(loginUrl(email))
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(DEV_AUTH.password)
   await page.getByRole('button', { name: 'Sign in' }).click()

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { DEV_AUTH, IDS } from '@pulse/db/seed-data'
 import { totp } from '../../api/src/auth/totp.js'
+import { loginUrl } from './loginUrl.js'
 
 // Spec 15, acceptance test 5: "Reach chat monthly cap; break the AI service" -> fallback form.
 // Runs against its own API (port 3102) started with CHAT_PROVIDER=broken, so every AI answer
@@ -37,7 +38,7 @@ async function sendDetails(chat, name) {
 async function adminSession(browser, baseURL) {
   const context = await browser.newContext({ baseURL })
   const page = await context.newPage()
-  await page.goto('/login')
+  await page.goto(loginUrl('admin@pulse.test'))
   await page.getByLabel('Email').fill('admin@pulse.test')
   await page.getByLabel('Password').fill(DEV_AUTH.password)
   await page.getByRole('button', { name: 'Sign in' }).click()

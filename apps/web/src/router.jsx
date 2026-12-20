@@ -63,6 +63,8 @@ export const routes = [
         element: <RedirectIfSignedIn />,
         children: [{ path: '/login', ...page(() => import('./pages/Login.jsx')) }],
       },
+      // From an invitation or reset email: choose a password (works signed in or out).
+      { path: '/set-password', ...page(() => import('./pages/SetPassword.jsx')) },
       { path: '*', element: <NotFound /> },
     ],
   },

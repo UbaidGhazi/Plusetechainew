@@ -1,5 +1,6 @@
-import { fieldErrors, loginSchema, mfaSchema, resetRequestSchema, MFA_REQUIRED_ROLES, SPECIFIC_ERROR_CODES, USER_ROLES } from '@pulse/shared'
+import { fieldErrors, loginSchema, mfaSchema, resetRequestSchema, MFA_REQUIRED_ROLES, SIGN_IN_PORTALS, SPECIFIC_ERROR_CODES, USER_ROLES } from '@pulse/shared'
 import { sendError } from '../errors.js'
+import { MIN_PASSWORD_LENGTH } from '../auth/passwords.js'
 import { SESSION_COOKIE, CHALLENGE_COOKIE, SIGN_IN_STATUSES, SUSPENDED_MESSAGE, businessesFor, meBody } from '../auth/plugin.js'
 
 const WRONG_CREDENTIALS = 'That email and password do not match. Check them and try again.'
@@ -7,6 +8,14 @@ const WRONG_CODE = 'That code did not work. Enter the latest code from your auth
 const CHALLENGE_GONE = 'Your sign-in timed out. Enter your email and password again.'
 const SETUP_FAILED = 'That code did not work. Check the time on your phone and enter the latest code.'
 const ALREADY_ON = 'Two-step sign-in is already on for this account.'
+const WRONG_PORTAL = {
+  owner: 'This is a business account. Sign in on the Business tab.',
+  business_staff: 'This is a business account. Sign in on the Business tab.',
+  lead_staff: 'This is a lead staff account. Sign in on the Lead staff tab.',
+  admin: 'This is an admin account. Sign in on the Admin tab.',
+  default: 'This account cannot sign in here.',
+}
+const LINK_GONE = 'This link has expired or was already used. Ask for a new one: use "Forgot your password?" on the sign-in page.'
 const signedIn = USER_ROLES
 
 /**
@@ -99,6 +108,11 @@ export default async function authRoutes(app, { provider, rateLimit }) {
       : { rows: [] }
     const user = rows[0]
     if (!user) return sendError(reply, 401, { message: WRONG_CREDENTIALS })
+    // Each sign-in tab lets in only its own roles: a business owner cannot use the Admin tab.
+    // Said only after a correct password, like "suspended", so it reveals nothing to a guesser.
+    if (input.portal && !SIGN_IN_PORTALS[input.portal].includes(user.role)) {
+      return sendError(reply, 403, { message: WRONG_PORTAL[user.role] ?? WRONG_PORTAL.default })
+    }
     if (!(await canSignIn(user))) return suspended(reply)
     if (verified.authUserId) await db.query('update users set auth_user_id = $2 where id = $1 and auth_user_id is null', [user.id, verified.authUserId])
     // Local dev only: the dev provider (refused in production) can skip the code step (DEV_SKIP_MFA=true).
@@ -164,6 +178,31 @@ export default async function authRoutes(app, { provider, rateLimit }) {
     const done = await finishSetup(request, reply, input.code, { userId: request.user.id })
     if (done.error) return done.error()
     return { mfaEnabled: true }
+  })
+
+  // The page an invitation or reset email links to: is the link still good, and whose is it.
+  app.get('/api/auth/password', { config: { access: 'visitor', rateLimit } }, async (request, reply) => {
+    const link = await app.passwordLinks.find(String(request.query?.token ?? ''))
+    if (!link || link.status !== 'active') return sendError(reply, 404, { message: LINK_GONE })
+    reply.header('Cache-Control', 'no-store')
+    return { purpose: link.purpose, name: link.name, email: link.email }
+  })
+
+  // Sets the password from that link, once. The person then signs in as usual.
+  app.post('/api/auth/password', { config: { access: 'visitor', rateLimit } }, async (request, reply) => {
+    const token = typeof request.body?.token === 'string' ? request.body.token : ''
+    const password = typeof request.body?.password === 'string' ? request.body.password : ''
+    if (password.length < MIN_PASSWORD_LENGTH || password.length > 200) {
+      return sendError(reply, 422, { fieldErrors: { password: [`Use at least ${MIN_PASSWORD_LENGTH} characters.`] } })
+    }
+    const link = await app.passwordLinks.find(token)
+    if (!link || link.status !== 'active') return sendError(reply, 404, { message: LINK_GONE })
+    if (password.toLowerCase().includes(link.email.split('@')[0].toLowerCase()) && link.email.split('@')[0].length >= 4) {
+      return sendError(reply, 422, { fieldErrors: { password: ['Choose a password that does not contain your email name.'] } })
+    }
+    const done = await app.passwordLinks.use(token, password)
+    if (!done) return sendError(reply, 404, { message: LINK_GONE })
+    return reply.code(204).send()
   })
 
   app.post('/api/auth/reset', { config: { access: 'visitor', rateLimit } }, async (request, reply) => {

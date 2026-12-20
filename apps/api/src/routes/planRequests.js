@@ -11,6 +11,7 @@ import {
   planRequestSchema,
   todayIn,
 } from '@pulse/shared'
+import { sendInvite } from '../auth/invite.js'
 import { sendError } from '../errors.js'
 
 // Plan request flow (docs/dashboards-plan.md, step 6):
@@ -157,14 +158,14 @@ export default async function planRequestRoutes(app, { rateLimit, now = () => Da
       await activity(tx, { tenantId: tenant.id, actorId, action: 'plan_request.approved', entityType: 'plan_request', entityId: id, details: { planCode: plan.code, ref: r.ref } })
       await activity(tx, { tenantId: tenant.id, actorId, action: 'tenant.created', entityType: 'tenant', entityId: tenant.id, details: { planCode: plan.code, planVersion: plan.version } })
       await activity(tx, { tenantId: tenant.id, actorId, action: 'user.created', entityType: 'user', entityId: owner.id, details: { role: 'owner' } })
-      return { status: 200, tenantId: tenant.id }
+      return { status: 200, tenantId: tenant.id, ownerId: owner.id }
     })
 
     if (result.status === 404) return sendError(reply, 404)
     if (result.status === 409) return sendError(reply, 409, { message: 'Someone already decided this request. Refresh to see the latest.' })
     if (result.status === 422) return invalid(reply, result.field, result.message)
-    // Simulated invite email: no email provider is approved yet, and the address is not logged.
-    if (result.tenantId) logLine('owner invite email (simulated)')
+    // The owner's invitation: a one-time link to set their password (auth/accountEmails.js).
+    if (result.ownerId) await sendInvite(app, result.ownerId, logLine, 'owner')
     const { rows } = await db.query(`select ${REQUEST_COLUMNS} from plan_requests r left join users d on d.id = r.decided_by where r.id = $1`, [id])
     return requestView(rows[0])
   })

@@ -18,6 +18,7 @@ import {
   subscriptionUpdateSchema,
   todayIn,
 } from '@pulse/shared'
+import { sendInvite } from '../auth/invite.js'
 import { sendError } from '../errors.js'
 import { nearLimit, usageRows } from '../usage.js'
 import { revenueSummary } from '../revenue.js'
@@ -433,7 +434,7 @@ export default async function adminPanelRoutes(app, { provider, now = () => Date
   // ---------- Users ----------
 
   const USER_COLUMNS = `u.id, u.name, u.email, u.role, u.status, u.tenant_id as "tenantId", t.name as "tenantName",
-    u.mfa_enabled as "mfaEnabled", u.last_sign_in_at as "lastSignInAt"`
+    u.mfa_enabled as "mfaEnabled", u.last_sign_in_at as "lastSignInAt", u.password_hash is not null as "passwordSet"`
   const userView = (u) => ({ ...u, lastSignInAt: u.lastSignInAt ? new Date(u.lastSignInAt).toISOString() : null })
   const oneUser = async (q, id) =>
     (await q.query(`select ${USER_COLUMNS} from users u left join tenants t on t.id = u.tenant_id where u.id = $1`, [id])).rows[0] ?? null
@@ -486,9 +487,21 @@ export default async function adminPanelRoutes(app, { provider, now = () => Date
       await log(tx, request, { tenantId, action: 'user.created', entityType: 'user', entityId: rows[0].id, details: { role: input.role } })
       return oneUser(tx, rows[0].id)
     })
-    // Simulated invite email: no email provider is approved yet, and the address is not logged.
-    logLine('admin user invite email (simulated)')
-    return reply.code(201).send(userView(user))
+    // Their invitation: a one-time link to set a password (auth/accountEmails.js).
+    // invite: 'sent' | 'preview' (email not set up, saved as a local file) | 'not_sent'
+    const invite = await sendInvite(app, user.id, logLine, user.role)
+    return reply.code(201).send({ ...userView(user), inviteSent: invite === 'sent', invite })
+  })
+
+  // Sends the invitation again (lost email, link expired): a new link, the old one stops working.
+  app.post('/api/admin/users/:id/invite', { config: adminOnly }, async (request, reply) => {
+    if (!UUID.test(request.params.id)) return sendError(reply, 404)
+    const user = await oneUser(db, request.params.id)
+    if (!user || user.status !== 'active') return sendError(reply, 404)
+    const invite = await sendInvite(app, user.id, logLine, user.role)
+    await log(db, request, { tenantId: user.tenantId, action: 'user.invite_sent', entityType: 'user', entityId: user.id, details: { result: invite } })
+    if (invite === 'not_sent') return sendError(reply, 503, { message: 'The invitation could not be sent. Check the email settings (SMTP_USER and SMTP_PASS), then try again.' })
+    return { inviteSent: invite === 'sent', invite }
   })
 
   app.patch('/api/admin/users/:id', { config: adminOnly }, async (request, reply) => {

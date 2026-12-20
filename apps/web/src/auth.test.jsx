@@ -36,8 +36,12 @@ function renderApp(path) {
 
 const h1 = (name) => screen.findByRole('heading', { level: 1, name })
 
-async function signIn(user, email, { code } = {}) {
-  await user.type(await screen.findByLabelText('Email'), email)
+// Picks the sign-in tab that lets this account in (tab: null keeps the one shown).
+const tabFor = (email) => (email.startsWith('admin@') ? 'Admin' : email.startsWith('sales@') ? 'Lead staff' : 'Business')
+async function signIn(user, email, { code, tab = tabFor(email) } = {}) {
+  const field = await screen.findByLabelText('Email')
+  if (tab) await user.click(screen.getByRole('button', { name: tab }))
+  await user.type(field, email)
   await user.type(screen.getByLabelText('Password'), 'demo')
   await user.click(screen.getByRole('button', { name: 'Sign in' }))
   if (code) {
@@ -58,14 +62,27 @@ describe('/login', () => {
     expect(screen.getByRole('region', { name: 'Sign in' }).parentElement).toHaveClass('a-error')
   })
 
-  it('changes only the wording with the entry labels; the account decides the dashboard', async () => {
+  it('each tab lets in only its own accounts: a business owner cannot use Admin or Lead staff', async () => {
     const user = userEvent.setup()
     const router = renderApp('/login?as=admin')
     expect(await screen.findByText(/Sign in to the admin panel/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Admin' })).toHaveAttribute('aria-pressed', 'true')
+    await signIn(user, 'a@harbour.test', { tab: null })
+    expect(await screen.findByRole('alert')).toHaveTextContent('This is a business account. Sign in on the Business tab.')
+    expect(router.state.location.pathname).toBe('/login')
+
     await user.click(screen.getByRole('button', { name: 'Lead staff' }))
     expect(screen.getByText(/Sign in to the lead panel/)).toBeInTheDocument()
-    await signIn(user, 'a@harbour.test')
+    await user.clear(screen.getByLabelText('Email'))
+    await user.clear(screen.getByLabelText('Password'))
+    await signIn(user, 'a@harbour.test', { tab: null })
+    expect(await screen.findByText('This is a business account. Sign in on the Business tab.')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+
+    await user.click(screen.getByRole('button', { name: 'Business' }))
+    await user.clear(screen.getByLabelText('Email'))
+    await user.clear(screen.getByLabelText('Password'))
+    await signIn(user, 'a@harbour.test', { tab: null })
     expect(await h1('Overview')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/app')
   })

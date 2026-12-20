@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { useMutation } from '@tanstack/react-query'
+import { api } from '../../lib/apiClient.js'
 import { ADMIN_CREATABLE_ROLES, ROLE_LABELS, USER_ROLES } from '@pulse/shared'
 import { Button, ConfirmDialog, DataTable, Field, useToast } from '../../components/ui/index.js'
 import { useCreateUser, useResetMfa, useTenants, useUpdateUser, useUsers } from '../../features/admin/api.js'
@@ -17,6 +19,12 @@ import { useTitle } from '../../lib/useTitle.js'
 
 const ROLE_GROUP = { admin: ['admin', 'lead_staff'], lead_staff: ['admin', 'lead_staff'], owner: ['owner', 'business_staff'], business_staff: ['owner', 'business_staff'] }
 const STATUS_LABELS = { active: 'Active', suspended: 'Suspended' }
+// Why an invitation did not reach the person's inbox.
+const NOT_EMAILED = {
+  preview: 'Email is not set up yet (SMTP_PASS is empty), so it was only saved in .data/mail-preview. Add SMTP_PASS to .env, restart the API, then use Send invite.',
+  not_sent: 'Email is not set up. Use Send invite once it is.',
+}
+
 const selectClass =
   'a-colors h-11 rounded-pill border border-line-2 bg-page px-3 text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue'
 
@@ -31,11 +39,15 @@ function CreateUser() {
       trigger="Create account"
       triggerVariant="primary"
       title="Create an account"
-      description="They get an email to sign in (simulated for now). Admins and lead staff set up two-step sign-in the first time."
+      description="They get an invitation email with a link to choose their password, then sign in with this email. Admins and lead staff also set up two-step sign-in the first time."
       submitLabel="Create account"
       onSubmit={async (form) => {
-        await create.mutateAsync({ name: form.get('name'), email: form.get('email'), role: form.get('role'), tenantId: form.get('tenantId') || undefined })
-        toast({ title: 'Account created', variant: 'success' })
+        const made = await create.mutateAsync({ name: form.get('name'), email: form.get('email'), role: form.get('role'), tenantId: form.get('tenantId') || undefined })
+        toast(
+          made.inviteSent
+            ? { title: 'Account created', description: `Invitation sent to ${made.email}.`, variant: 'success' }
+            : { title: 'Account created, invitation not emailed', description: NOT_EMAILED[made.invite] ?? NOT_EMAILED.not_sent, variant: 'error' },
+        )
       }}
     >
       {(errors) => (
@@ -109,6 +121,7 @@ export default function Users() {
   const filters = { q: params.get('q') ?? '', role: params.get('role') ?? '' }
   const users = useUsers(filters)
   const reset = useResetMfa()
+  const invite = useMutation({ mutationFn: (id) => api(`/admin/users/${id}/invite`, { method: 'POST', body: {} }) })
   const toast = useToast()
   const [resetting, setResetting] = useState(null)
   const [search, setSearch] = useState(filters.q)
@@ -135,7 +148,12 @@ export default function Users() {
       ),
     },
     { key: 'status', header: 'Status', render: (u) => STATUS_LABELS[u.status] ?? u.status },
-    { key: 'lastSignInAt', header: 'Last sign-in', render: (u) => (u.lastSignInAt ? formatDateTime(u.lastSignInAt) : 'Never') },
+    {
+      key: 'lastSignInAt',
+      header: 'Last sign-in',
+      render: (u) =>
+        u.lastSignInAt ? formatDateTime(u.lastSignInAt) : u.passwordSet ? 'Never' : <span className="text-text-2">Invited, no password yet</span>,
+    },
     {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -145,6 +163,26 @@ export default function Users() {
         ) : (
           <div className="flex flex-wrap gap-2">
             <EditUser user={u} />
+            {!u.passwordSet && u.status === 'active' && (
+              <Button
+                variant="secondary"
+                aria-label={`Send the invitation to ${u.name} again`}
+                disabled={invite.isPending}
+                onClick={() =>
+                  invite.mutate(u.id, {
+                    onSuccess: (r) =>
+                      toast(
+                        r.inviteSent
+                          ? { title: `Invitation sent to ${u.email}`, description: 'The link works once, for 72 hours.', variant: 'success' }
+                          : { title: 'Invitation not emailed', description: NOT_EMAILED[r.invite] ?? NOT_EMAILED.not_sent, variant: 'error' },
+                      ),
+                    onError: (err) => toast({ title: 'Invitation not sent', description: err?.message ?? 'Try again.', variant: 'error' }),
+                  })
+                }
+              >
+                Send invite
+              </Button>
+            )}
             {u.mfaEnabled && (
               <Button variant="secondary" aria-label={`Reset two-step sign-in for ${u.name}`} onClick={() => setResetting(u)}>
                 Reset two-step

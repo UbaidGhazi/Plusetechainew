@@ -35,6 +35,7 @@ import { createFaqChatProvider } from './chat.js'
 import { createNotifier, createDevSender } from './notifications.js'
 import { registerAuth } from './auth/plugin.js'
 import { createDevAuthProvider } from './auth/providers.js'
+import { createPasswordLinks } from './auth/passwords.js'
 
 /**
  * App factory. Tests pass an in-memory database and call app.inject() without opening a port.
@@ -107,6 +108,8 @@ export function buildApp({
   agentRateLimit = { max: 30, timeWindow: '1 minute' },
   leadMailer = null,
   voiceAgent = null,
+  accountMailer = null,
+  passwordLinks = null,
 } = {}) {
   const app = Fastify({
     trustProxy,
@@ -124,6 +127,10 @@ export function buildApp({
   })
 
   registerAuth(app, { db, secureCookies, allowedOrigins, now })
+  // One-time links to set a password (auth/passwords.js) and the emails that carry them
+  // (auth/accountEmails.js): invitations when an account is added, and resets.
+  app.decorate('passwordLinks', passwordLinks ?? createPasswordLinks({ db, now }))
+  app.decorate('accountMailer', accountMailer)
   const notifier = createNotifier({ db, sender: notificationSender, onError: (err) => app.log.error({ err }, 'notification delivery failed') })
   app.decorate('notifier', autoDeliver ? notifier : { ...notifier, kick: () => {} })
   // The website agent's knowledge (docs/agent.md). It belongs to the business that gets the site's inquiries.

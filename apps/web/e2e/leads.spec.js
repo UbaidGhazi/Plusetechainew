@@ -4,12 +4,13 @@ import { DEV_AUTH, IDS } from '@pulse/db/seed-data'
 import { nextBusinessDay, todayIn } from '@pulse/shared'
 import { totp } from '../../api/src/auth/totp.js'
 import { formatDate } from '../src/features/leads/labels.js'
+import { loginUrl } from './loginUrl.js'
 
 // Section 6 "done when": spec acceptance tests 1, 3 and 7, against the production build and the
 // real API (in-memory database). Desktop and 360 px.
 
 async function signIn(page, email) {
-  await page.goto('/login')
+  await page.goto(loginUrl(email))
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(DEV_AUTH.password)
   await page.getByRole('button', { name: 'Sign in' }).click()
@@ -149,7 +150,7 @@ test('step 5: when two people edit one lead, the second save gets a conflict mes
   // An admin saves a change first.
   const admin = await browser.newContext({ baseURL })
   const adminPage = await admin.newPage()
-  await adminPage.goto('/login')
+  await adminPage.goto(loginUrl('admin@pulse.test'))
   await adminPage.getByLabel('Email').fill('admin@pulse.test')
   await adminPage.getByLabel('Password').fill(DEV_AUTH.password)
   await adminPage.getByRole('button', { name: 'Sign in' }).click()

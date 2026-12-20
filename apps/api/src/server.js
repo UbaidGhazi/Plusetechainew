@@ -10,6 +10,8 @@ import { agentModelsFromEnv, createGeminiChatModel } from './agent/models.js'
 import { transcriberFromEnv } from './whatsapp/transcribe.js'
 import { ensureLocalSiteKnowledge } from './agent/knowledge.js'
 import { createLeadMailer, leadMailSenderFromEnv } from './leadEmails.js'
+import { LINK_HOURS, createPasswordLinks } from './auth/passwords.js'
+import { createAccountMailer } from './auth/accountEmails.js'
 
 const env = process.env
 const port = Number(env.API_PORT) || 3001
@@ -17,14 +19,6 @@ const host = env.API_HOST || '127.0.0.1'
 
 if (env.DATABASE_URL && !env.INQUIRY_BUSINESS_ID) {
   console.error('INQUIRY_BUSINESS_ID is required when DATABASE_URL is set.')
-  process.exit(1)
-}
-
-let authProvider
-try {
-  authProvider = authProviderFromEnv(env, (msg) => console.info(msg))
-} catch (err) {
-  console.error(err.message)
   process.exit(1)
 }
 
@@ -70,6 +64,24 @@ if (!inquiryBusinessId) {
 // password), or in local development without them, .eml files in .data/mail-preview to open.
 const leadMailSender = env.LEAD_ALERT_EMAIL ? leadMailSenderFromEnv(env, { previewDir: fileURLToPath(new URL('../../../.data/mail-preview/', import.meta.url)) }) : null
 const leadMailer = createLeadMailer({ db, sender: leadMailSender, to: env.LEAD_ALERT_EMAIL, dashboardUrl: env.DASHBOARD_URL || 'http://localhost:5173', log: (line) => console.warn(line) })
+// Invitation and password-reset emails, each with a one-time link to set a password: the same
+// sender (Gmail when SMTP_USER and SMTP_PASS are set, else .eml files in .data/mail-preview locally).
+const passwordLinks = createPasswordLinks({ db })
+const accountMailer = createAccountMailer({
+  db,
+  links: passwordLinks,
+  sender: leadMailSenderFromEnv(env, { previewDir: fileURLToPath(new URL('../../../.data/mail-preview/', import.meta.url)) }),
+  appUrl: env.DASHBOARD_URL || 'http://localhost:5173',
+  hours: LINK_HOURS,
+  log: (line) => console.warn(line),
+})
+let authProvider
+try {
+  authProvider = authProviderFromEnv(env, (msg) => console.info(msg), { db, sendReset: accountMailer.reset })
+} catch (err) {
+  console.error(err.message)
+  process.exit(1)
+}
 // Deskavo's AI receptionist (docs/ai-receptionist-plan.md): on when DEEPGRAM_API_KEY is set. Calls
 // come in through Twilio when its keys and VOICE_PUBLIC_URL are set too; otherwise only the
 // admin's browser test phone can reach it.
@@ -83,6 +95,8 @@ const app = buildApp({
   inquiryRateLimit: { max: Number(env.INQUIRY_RATE_LIMIT_MAX) || 5, timeWindow: '10 minutes' },
   trustProxy: env.TRUST_PROXY === 'true' ? true : Number(env.TRUST_PROXY) || false,
   authProvider,
+  accountMailer,
+  passwordLinks,
   // Tests may raise the sign-in limit too; the default is 10 per IP per 15 minutes per step.
   authRateLimit: { max: Number(env.AUTH_RATE_LIMIT_MAX) || 10, timeWindow: '15 minutes' },
   // Local dev runs on plain http; every other environment must be HTTPS.
@@ -121,6 +135,8 @@ app.log.info(`Demo answers: ${demoProvider.name}`)
 app.log.info(`AI receptionist: ${!voiceAgent ? 'off (set DEEPGRAM_API_KEY)' : voiceAgent.twilio && voiceAgent.publicUrl ? `on, Twilio calls to ${voiceAgent.publicUrl}` : 'on, browser test phone only (set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and VOICE_PUBLIC_URL for phone calls)'}`)
 app.log.info(`Deskavo assistant: ${assistantProvider.name}`)
 if (authProvider.name === 'dev') app.log.warn('Using the dev sign-in (password "demo"). Never use this outside local development and tests.')
+if (accountMailer.mode !== 'smtp') app.log.warn('Invitation and reset emails are NOT emailed: set SMTP_USER and SMTP_PASS (a Gmail app password). Until then they are saved in .data/mail-preview.')
+if (authProvider.name === 'local+dev') app.log.warn('Local sign-in: people without their own password yet use the demo password (local development only).')
 
 // Alerts are also sent right after each change; this picks up retries and anything missed.
 const delivery = setInterval(() => app.notifier.deliverPending().catch((err) => app.log.error({ err }, 'notification delivery failed')), 30_000)

@@ -246,6 +246,14 @@ export const activityEntrySchema = z.object({
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email('Enter your email address.')),
   password: z.string().min(1, 'Enter your password.'),
+  // The sign-in tab used. Each accepts only its own roles (SIGN_IN_PORTALS); none given: any role.
+  portal: z.enum(['business', 'lead', 'admin']).optional(),
+})
+/** Which roles each sign-in tab lets in. Deskavo's admin panel is for admins only. */
+export const SIGN_IN_PORTALS = Object.freeze({
+  business: Object.freeze(['owner', 'business_staff']),
+  lead: Object.freeze(['lead_staff']),
+  admin: Object.freeze(['admin']),
 })
 export const mfaSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.') })
 export const resetRequestSchema = z.object({

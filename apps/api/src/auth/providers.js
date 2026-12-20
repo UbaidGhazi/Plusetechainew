@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { DEV_AUTH } from '@pulse/db'
 import { verifyTotp } from './totp.js'
+import { checkPassword, newTotpSecret } from './passwords.js'
 
 /**
  * Auth providers check passwords, MFA codes and send reset links. The API owns sessions,
@@ -105,8 +106,56 @@ export function createSupabaseAuthProvider({ url, anonKey, resetRedirectTo, fetc
   }
 }
 
-/** Picks the provider from the environment. The dev provider is refused in production. */
-export function authProviderFromEnv(env, log) {
+/**
+ * Our own passwords (auth/passwords.js): each person sets theirs from an invitation or reset link,
+ * and has their own authenticator secret. devFallback (local development only, never in
+ * production): someone with no password of their own yet signs in with the demo password and the
+ * demo code, so the seeded accounts keep working.
+ */
+export function createLocalAuthProvider({ db, sendReset = async () => {}, devFallback = false, skipMfa = false, log = () => {} }) {
+  const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
+  const person = async (email) =>
+    (await db.query(`select password_hash, mfa_secret from users where email = $1 and status = 'active'`, [String(email).trim().toLowerCase()])).rows[0] ?? null
+  return {
+    name: devFallback ? 'local+dev' : 'local',
+    skipMfa: devFallback && skipMfa,
+    mfaStateInApi: true,
+    async verifyPassword(email, password) {
+      const p = await person(email)
+      if (p?.password_hash) return (await checkPassword(password, p.password_hash)) ? { authUserId: null, mfa: { state: { email } } } : null
+      if (devFallback && same(String(password), DEV_AUTH.password)) return { authUserId: null, mfa: { state: { email } } }
+      return null
+    },
+    async verifyMfa(state, code) {
+      const p = await person(state?.email ?? '')
+      const secret = p?.mfa_secret ?? (devFallback ? DEV_AUTH.totpSecret : null)
+      return Boolean(secret) && verifyTotp(secret, code)
+    },
+    async startMfaSetup({ email }) {
+      const secret = newTotpSecret()
+      return { secret, uri: otpauthUri(email, secret), state: { email, secret } }
+    },
+    async confirmMfaSetup(state, code) {
+      if (!state?.secret || !verifyTotp(state.secret, code)) return false
+      await db.query(`update users set mfa_secret = $2 where email = $1`, [state.email, state.secret])
+      return true
+    },
+    async resetMfa({ email }) {
+      await db.query(`update users set mfa_secret = null where email = $1`, [email])
+    },
+    async sendResetLink(email) {
+      const sent = await sendReset(email)
+      if (!sent) log('password reset link not sent (unknown address, or no email sender)')
+    },
+  }
+}
+
+/**
+ * Picks the provider from the environment: Supabase when SUPABASE_URL is set, else our own
+ * passwords (with the demo-password fallback only in local development). Without db (tests that
+ * build no server), the dev provider, refused in production.
+ */
+export function authProviderFromEnv(env, log, { db, sendReset } = {}) {
   if (env.SUPABASE_URL) {
     if (!env.SUPABASE_ANON_KEY) throw new Error('SUPABASE_ANON_KEY is required with SUPABASE_URL.')
     return createSupabaseAuthProvider({
@@ -115,8 +164,11 @@ export function authProviderFromEnv(env, log) {
       resetRedirectTo: env.PASSWORD_RESET_REDIRECT_URL,
     })
   }
-  if (env.NODE_ENV === 'production' || env.DATABASE_URL) {
-    throw new Error('SUPABASE_URL is required: the dev sign-in is only for local development and tests.')
+  const production = env.NODE_ENV === 'production' || Boolean(env.DATABASE_URL)
+  if (!db) {
+    if (production) throw new Error('The sign-in needs the database: pass db to authProviderFromEnv.')
+    return createDevAuthProvider({ log, skipMfa: env.DEV_SKIP_MFA === 'true' })
   }
-  return createDevAuthProvider({ log, skipMfa: env.DEV_SKIP_MFA === 'true' })
+  // Our own passwords; the demo-password fallback only in local development.
+  return createLocalAuthProvider({ db, sendReset, devFallback: !production, skipMfa: env.DEV_SKIP_MFA === 'true', log })
 }

@@ -2,12 +2,13 @@ import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { DEV_AUTH, IDS } from '@pulse/db/seed-data'
 import { totp } from '../../api/src/auth/totp.js'
+import { loginUrl } from './loginUrl.js'
 
 // Section 7: admin and usage screens against the production build and the real API
 // (in-memory database). Desktop and 360 px share one API, so each test leaves data usable by the next.
 
 async function signIn(page, email) {
-  await page.goto('/login')
+  await page.goto(loginUrl(email))
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Password').fill(DEV_AUTH.password)
   await page.getByRole('button', { name: 'Sign in' }).click()
@@ -133,7 +134,7 @@ test('step 4: new lead staff set up two-step sign-in at their first sign-in', as
   const next = await browser.newContext({ baseURL })
   const p = await next.newPage()
   await p.emulateMedia({ reducedMotion: 'reduce' })
-  await p.goto('/login')
+  await p.goto(loginUrl(email))
   await p.getByLabel('Email').fill(email)
   await p.getByLabel('Password').fill(DEV_AUTH.password)
   await p.getByRole('button', { name: 'Sign in' }).click()
@@ -176,7 +177,7 @@ test('step 6: a plan request becomes a live account only after two admin approva
   await expectAccessible(v, 'signup done')
 
   const tryOwner = await newPage()
-  await tryOwner.p.goto('/login')
+  await tryOwner.p.goto(loginUrl(email))
   await tryOwner.p.getByLabel('Email').fill(email)
   await tryOwner.p.getByLabel('Password').fill(DEV_AUTH.password)
   await tryOwner.p.getByRole('button', { name: 'Sign in' }).click()
@@ -201,7 +202,7 @@ test('step 6: a plan request becomes a live account only after two admin approva
   // 3. The owner signs in, lands on setup and submits it for activation.
   const owner = await newPage()
   const o = owner.p
-  await o.goto('/login')
+  await o.goto(loginUrl(email))
   await o.getByLabel('Email').fill(email)
   await o.getByLabel('Password').fill(DEV_AUTH.password)
   await o.getByRole('button', { name: 'Sign in' }).click()

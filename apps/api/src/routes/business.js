@@ -12,6 +12,7 @@ import {
   planByCode,
   teamInviteSchema,
 } from '@pulse/shared'
+import { sendInvite } from '../auth/invite.js'
 import { sendError } from '../errors.js'
 import { usageRows } from '../usage.js'
 import { OVERDUE_SQL } from './leads.js'
@@ -430,8 +431,8 @@ export default async function businessDashboardRoutes(app, { now = () => Date.no
       await log(tx, request, { action: 'team.invited', entityType: 'user', entityId: rows[0].id, details: { businesses: input.businessIds.length } })
       return rows[0]
     })
-    // Simulated invite email: no email provider is approved yet, and the address is not logged.
-    logLine('team invite email (simulated)')
+    // Their invitation: a one-time link to set a password (auth/accountEmails.js).
+    await sendInvite(app, user.id, logLine, 'business_staff')
     return reply.code(201).send((await teamOf(request.user.tenantId)).find((m) => m.id === user.id))
   })
 
