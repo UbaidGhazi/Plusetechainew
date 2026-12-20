@@ -98,7 +98,8 @@ export default async function voiceAgentRoutes(app, { receptionist, businessId =
     const { rows: [s] } = businessId
       ? await app.db.query(`select mode, voice, rotation from receptionist_settings where business_id = $1`, [businessId])
       : { rows: [] }
-    return { mode: s?.mode ?? 'one', voice: s?.voice ?? 'helena', rotation: s?.rotation ?? [], choices: VOICE_CHOICES.map(({ key, name, description }) => ({ key, name, description })) }
+    // No setting saved yet: all four take turns, as the receptionist does (voice/call.js).
+    return { mode: s?.mode ?? 'turns', voice: s?.voice ?? 'helena', rotation: s?.rotation ?? VOICE_CHOICES.map((v) => v.key), choices: VOICE_CHOICES.map(({ key, name, description }) => ({ key, name, description })) }
   })
 
   app.put('/api/admin/voice/settings', { config: { access: ['admin'] } }, async (request, reply) => {

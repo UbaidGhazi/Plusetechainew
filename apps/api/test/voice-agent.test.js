@@ -424,7 +424,7 @@ describe('routes', () => {
     const put = (body) => app.inject({ method: 'PUT', url: '/api/admin/voice/settings', headers: admin, payload: body })
     expect((await app.inject({ method: 'GET', url: '/api/admin/voice/settings', headers: await as('sales@pulse.test') })).statusCode).toBe(403)
     const first = (await app.inject({ method: 'GET', url: '/api/admin/voice/settings', headers: admin })).json()
-    expect(first).toMatchObject({ mode: 'one', voice: 'helena' })
+    expect(first).toMatchObject({ mode: 'turns', voice: 'helena', rotation: ['helena', 'andromeda', 'thalia', 'athena'] })
     expect(first.choices.map((c) => c.key)).toEqual(['helena', 'andromeda', 'thalia', 'athena'])
 
     expect((await put({ mode: 'turns', voice: 'helena', rotation: ['athena'] })).statusCode).toBe(422)
@@ -449,6 +449,17 @@ describe('routes', () => {
 
     await put({ mode: 'one', voice: 'andromeda', rotation: [] })
     expect(await start()).toEqual(['andromeda', 'aura-2-andromeda-en'])
+  })
+
+  it('with no setting saved, the four voices take turns in order, call after call', async () => {
+    const business = IDS.businesses.harbourA // no receptionist setting yet
+    const r = createReceptionist({ db, knowledge: { published: async () => null }, businessId: business, config: { secret: SECRET, geminiKey: 'g' }, now: () => MONDAY_3PM })
+    const voices = []
+    for (let i = 0; i < 5; i++) {
+      const token = signCallToken(SECRET, { c: `CA-row-${i}`, t: 1 }, { now: MONDAY_3PM })
+      voices.push((await r.hooks.start({ callSid: null, parameters: { token } })).context.voice)
+    }
+    expect(voices).toEqual(['helena', 'andromeda', 'thalia', 'athena', 'helena'])
   })
 
   it('plays a sample of each voice, made once', async () => {

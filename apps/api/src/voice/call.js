@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { openDeepgramAgent } from '@pulse/voice'
 import { createActionGraph, runAction } from './actions.js'
-import { greetingFor, knowledgeForCall, receptionistPrompt, receptionistSettings, voiceModel } from './receptionist.js'
+import { VOICE_CHOICES, greetingFor, knowledgeForCall, receptionistPrompt, receptionistSettings, voiceModel } from './receptionist.js'
 import { createSummaryGraph } from './summary.js'
 import { SORRY, createTwilioClient, signCallToken, twiml, verifyCallToken } from './twilio.js'
 
@@ -43,6 +43,12 @@ export function createReceptionist({ db, knowledge, businessId, notifier = null,
    */
   async function pickVoice(carried) {
     if (carried && voiceModel(carried)) return carried
+    // Until an admin saves a setting, all four voices take turns (Helena first).
+    await db.query(
+      `insert into receptionist_settings (business_id, mode, voice, rotation) values ($1, 'turns', 'helena', $2)
+       on conflict (business_id) do nothing`,
+      [businessId, VOICE_CHOICES.map((v) => v.key)],
+    )
     const { rows: [turn] } = await db.query(
       `update receptionist_settings set next_turn = next_turn + 1
         where business_id = $1 and mode = 'turns' and cardinality(rotation) > 0

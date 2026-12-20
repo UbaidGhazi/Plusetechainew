@@ -1,6 +1,6 @@
 -- AI receptionist voices (docs/leads-revenue-agents-plan.md, part 5).
 -- mode 'one': every call uses `voice`. mode 'turns': each new call uses the next voice in `rotation`
--- (next_turn says which). Without a row the receptionist uses VOICE_AGENT_VOICE or Helena.
+-- (next_turn says which). The first call adds a row with all four taking turns, Helena first.
 create table receptionist_settings (
   business_id uuid primary key references businesses (id) on delete cascade,
   mode        text not null default 'one' check (mode in ('one', 'turns')),
