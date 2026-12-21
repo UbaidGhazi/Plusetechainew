@@ -51,7 +51,7 @@ const SCHEMA = {
  * Google Gemini through its REST API. `fetchImpl` is replaceable in tests. The key goes in a
  * header, never in the URL.
  */
-export function createGeminiAssistant({ apiKey, model = 'gemini-3.1-flash-lite', fetchImpl = fetch, timeoutMs = 10_000, retries = 1 } = {}) {
+export function createGeminiAssistant({ apiKey, model = 'gemini-3.5-flash-lite', fetchImpl = fetch, timeoutMs = 10_000, retries = 1 } = {}) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
   return {
     name: 'gemini',

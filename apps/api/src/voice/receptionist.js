@@ -20,7 +20,7 @@ export const VOICE_CHOICES = Object.freeze([
   { key: 'athena', name: 'Athena', model: 'aura-2-athena-en', description: 'Calm, smooth, professional' },
 ])
 export const voiceModel = (key) => VOICE_CHOICES.find((v) => v.key === key)?.model ?? null
-export const DEFAULT_THINK_MODEL = 'gemini-3.1-flash-lite'
+export const DEFAULT_THINK_MODEL = 'gemini-3.5-flash-lite'
 const MAX_KNOWLEDGE_CHARS = 18_000 // keeps every turn quick; the most useful passages come first
 const KIND_ORDER = ['plan', 'about', 'faq', 'policy', 'page']
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']

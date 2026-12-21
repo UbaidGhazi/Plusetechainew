@@ -128,7 +128,7 @@ export function createFakeChatModel(respond) {
  * Gemini's chat model with structured output: the reply must match the zod schema or it fails.
  * "Busy" answers (429, 500, 503) are tried once more after a short pause, within the same time limit.
  */
-export function createGeminiChatModel({ apiKey, model = 'gemini-3.1-flash-lite', fetchImpl = fetch, timeoutMs = 8_000, retryDelayMs = 400 }) {
+export function createGeminiChatModel({ apiKey, model = 'gemini-3.5-flash-lite', fetchImpl = fetch, timeoutMs = 8_000, retryDelayMs = 400 }) {
   return {
     name: 'gemini',
     model,
