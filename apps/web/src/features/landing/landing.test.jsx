@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest'
 import { cleanup, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -119,21 +119,34 @@ describe('landing content', () => {
   })
 
   it('takes a demo appointment request in the chat and shows it, without booking or saving it', async () => {
-    const user = userEvent.setup()
-    render(<DemosSection />)
-    const wa = screen.getByRole('region', { name: 'WhatsApp Lead Desk demo' })
-    await user.click(within(wa).getByRole('button', { name: 'Book an appointment' }))
-    expect(await within(wa).findByText('Happy to help. What would you like to book?')).toBeInTheDocument()
-    const box = within(wa).getByLabelText('Message Deskavo on WhatsApp')
-    for (const [say, next] of [['teeth cleaning', /What day and time/], ['friday 5pm', /What’s your name/], ['Sam', /Thanks, Sam/]]) {
-      await user.type(box, `${say}{Enter}`)
-      expect(await within(wa).findByText(next)).toBeInTheDocument()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 21, 10, 0)) // Monday 21 December 2026, so "monday" is the 28th
+    try {
+      const user = userEvent.setup()
+      render(<DemosSection />)
+      const wa = screen.getByRole('region', { name: 'WhatsApp Lead Desk demo' })
+      await user.click(within(wa).getByRole('button', { name: 'Book an appointment' }))
+      expect(await within(wa).findByText(/this is a demo, so nothing will actually be booked/)).toBeInTheDocument()
+      const box = within(wa).getByLabelText('Message Deskavo on WhatsApp')
+      for (const [say, next] of [
+        ['teeth cleaning', /What day and time/],
+        ['monday 2pm', /Monday, 28 December 2026 at 2:00 pm is open/],
+        ['Sam', /S-A-M, Sam\. Is that right/],
+        ['yes', /Thanks, Sam/],
+        ['555 010 0123', /Your number is 555 010 0123, is that correct/],
+        ['yes', /Shall I send it to the team/],
+      ]) {
+        await user.type(box, `${say}{Enter}`)
+        expect((await within(wa).findAllByText(next)).length).toBeGreaterThan(0)
+      }
+      await user.type(box, 'yes{Enter}')
+      const card = await within(wa).findByRole('figure', { name: 'New appointment request (demo)' })
+      expect(card).toHaveTextContent('Teeth cleaning')
+      expect(card).toHaveTextContent('Monday, 28 December 2026 at 2:00 pm')
+      expect(card).toHaveTextContent('Not booked · not saved')
+    } finally {
+      vi.useRealTimers()
     }
-    await user.type(box, '555 010 0123{Enter}')
-    const card = await within(wa).findByRole('figure', { name: 'New appointment request (demo)' })
-    expect(card).toHaveTextContent('teeth cleaning')
-    expect(card).toHaveTextContent('friday 5pm')
-    expect(card).toHaveTextContent('Not booked · not saved')
   })
 
   it('explains why Deskavo with five points, after the industries', () => {

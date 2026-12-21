@@ -5,6 +5,8 @@ import { BrandIcon, UiIcon } from '../../components/BrandIcon.jsx'
 import { Avatar } from './Avatar.jsx'
 import { BusinessLogo } from './BusinessLogo.jsx'
 import { cx } from '../../lib/cx.js'
+import { LineIcon as Icon } from '../../components/LineIcon.jsx'
+import { LINE_ICONS as I } from '../../components/lineIcons.js'
 import { BUSINESSES_INTRO } from './content.js'
 import { ScaleToFit } from './ScaleToFit.jsx'
 
@@ -107,34 +109,6 @@ const STEPS = 5
 
 // Each channel chip's interface icon (WhatsApp shows its own logo instead).
 const CHANNEL_ICON = { Phone: 'phone', 'Website chat': 'chat', 'Booking page': 'calendar', 'Callback inbox': 'inbox' }
-
-function Icon({ d, className = 'size-4' }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" className={cx('shrink-0 text-text-2', className)}>
-      <path d={d} stroke="currentColor" strokeWidth="1.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
-const I = {
-  star: 'M8 2.5l1.7 3.4 3.8.6-2.7 2.6.6 3.8L8 11.1l-3.4 1.8.6-3.8-2.7-2.6 3.8-.6z',
-  mail: 'M2.5 4.5h11v7h-11zM2.5 4.5 8 9l5.5-4.5',
-  note: 'M4 2.5h5.5L12 5v8.5H4zM9.5 2.5V5H12M6 8.5h4M8 6.5v4',
-  task: 'M3 3h10v10H3zM5.5 8l2 2 3-3.5',
-  send: 'M2.5 8 13.5 3l-3 10.5-2.5-4.5zM8 9l5.5-6',
-  more: 'M8 3.5v.1M8 8v.1M8 12.5v.1',
-  id: 'M2.5 3.5h11v9h-11zM5 7h2.5M5 9.5h4',
-  building: 'M4 13.5V2.5h8v11M6.5 5h1M8.5 5h1M6.5 7.5h1M8.5 7.5h1M7 13.5v-2.5h2v2.5',
-  at: 'M10.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zm0 0v1a1.5 1.5 0 0 0 3 0V8a5.5 5.5 0 1 0-2.2 4.4',
-  pin: 'M8 14s4.5-4 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 10 8 14 8 14zM8 8a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
-  people: 'M6 7.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM2.5 13c0-2 1.6-3.5 3.5-3.5S9.5 11 9.5 13M10.5 7.5a1.8 1.8 0 1 0 0-3.6M11.5 9.6c1.2.4 2 1.6 2 3.4',
-  clock: 'M8 4.5V8l2.5 1.5M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12z',
-  grid: 'M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z',
-  pulse: 'M2 8h3l2-4 2 8 2-4h3',
-  calendar: 'M3 4h10v9H3zM3 6.5h10M5.5 2.5v3M10.5 2.5v3',
-  spark: 'M8 2.5 9.2 6.8 13.5 8l-4.3 1.2L8 13.5 6.8 9.2 2.5 8l4.3-1.2z',
-  chat: 'M3 3.5h10v7H7l-3 2.5v-2.5H3z',
-}
 
 export function BusinessesSection() {
   const [index, setIndex] = useState(0)

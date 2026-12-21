@@ -62,6 +62,23 @@ describe('Overview', () => {
     expect(staff.businesses.map((b) => b.businessId)).toEqual([B.harbourA])
   })
 
+  it('gives each business its details, lead counts, next lead, staff and recent lead events', async () => {
+    const owner = (await get(HARBOUR_OWNER, '/api/app/overview')).json()
+    const a = owner.businesses.find((b) => b.businessId === B.harbourA)
+    expect(Object.keys(a.leadCounts)).toEqual(['new', 'followUpDue', 'overdue', 'booked', 'open'])
+    expect(a.timeZone).toMatch(/^America\//)
+    expect(a.staff.length).toBeGreaterThan(0)
+    if (a.upcoming) expect(a.upcoming).toEqual(expect.objectContaining({ leadId: expect.any(String), title: expect.any(String), dueDate: expect.any(String) }))
+    expect(a.activity.length).toBeLessThanOrEqual(5)
+    for (const e of a.activity) expect(['lead.created', 'lead.assigned', 'lead.status_changed']).toContain(e.action)
+
+    // Staff see only their own business, so no other business's leads or people leak in.
+    const staff = (await get(HARBOUR_STAFF, '/api/app/overview')).json()
+    expect(staff.businesses).toHaveLength(1)
+    expect(staff.businesses[0].businessId).toBe(B.harbourA)
+    expect(staff.businesses[0].activity).toEqual(a.activity)
+  })
+
   it('is not for admins or lead staff', async () => {
     expect((await get(ADMIN, '/api/app/overview')).statusCode).toBe(403)
     expect((await get(LEAD_STAFF, '/api/app/overview')).statusCode).toBe(403)

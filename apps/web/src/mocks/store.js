@@ -622,7 +622,44 @@ export function createStore({ now = () => new Date() } = {}) {
         overdue: leads.filter((l) => l.overdue).length,
         booked: leads.filter((l) => l.status === 'booked').length,
       },
-      businesses: usageById(ids).map((r) => ({ ...r, planName: planOf(r.businessId)?.name ?? null, agents: agentsOf(r.businessId) })),
+      businesses: usageById(ids).map((r) => ({ ...r, planName: planOf(r.businessId)?.name ?? null, agents: agentsOf(r.businessId), ...overviewDetails(r.businessId, leads) })),
+    }
+  }
+
+  // Same shape as the API's business card details (overview, 21 Dec 2026).
+  function overviewDetails(businessId, allLeads) {
+    const b = business(businessId)
+    const leads = allLeads.filter((l) => l.businessId === businessId)
+    const today = todayFor(businessId)
+    const next = leads
+      .filter((l) => l.status !== 'closed' && l.dueDate && l.dueDate >= today)
+      .sort((x, y) => x.dueDate.localeCompare(y.dueDate))[0]
+    const events = db.activity
+      .filter((a) => a.businessId === businessId && a.entityType === 'lead' && ['lead.created', 'lead.assigned', 'lead.status_changed'].includes(a.action))
+      .sort((x, y) => y.createdAt.localeCompare(x.createdAt))
+      .slice(0, 5)
+    return {
+      timeZone: b.timeZone,
+      hours: b.hours ?? {},
+      callbackInbox: b.callbackInbox ?? null,
+      leadCounts: {
+        new: leads.filter((l) => l.status === 'new').length,
+        followUpDue: leads.filter((l) => l.status === 'follow_up_due').length,
+        overdue: leads.filter((l) => l.overdue).length,
+        booked: leads.filter((l) => l.status === 'booked').length,
+        open: leads.filter((l) => !['booked', 'closed'].includes(l.status)).length,
+      },
+      upcoming: next ? { leadId: next.id, contactName: next.contact.name, title: next.nextAction ?? next.request, dueDate: next.dueDate, status: next.status } : null,
+      staff: db.memberships.filter((m) => m.businessId === businessId).map((m) => user(m.userId)?.name).filter(Boolean).sort(),
+      lastActivityAt: events[0]?.createdAt ?? null,
+      activity: events.map((e) => ({
+        action: e.action,
+        actorName: e.actorId ? (user(e.actorId)?.name ?? null) : null,
+        contactName: byId(db.leads, e.entityId)?.contactName ?? null,
+        leadId: e.entityId,
+        to: e.action === 'lead.status_changed' ? (e.details?.to ?? null) : e.action === 'lead.assigned' ? (e.details?.ownerName ?? null) : null,
+        at: e.createdAt,
+      })),
     }
   }
 

@@ -45,7 +45,7 @@ export default function Pricing() {
       </a>
       <Navbar />
       <main id="main">
-        <section aria-labelledby="pricing-title" className="price-page relative overflow-hidden">
+        <section aria-labelledby="pricing-title" className="price-page relative -mt-17 overflow-hidden pt-17">
           <div className="relative mx-auto max-w-7xl px-4 pt-16 pb-20 md:px-8 md:pt-24 md:pb-24">
             <Reveal className="mx-auto max-w-5xl text-center">
               <span className="inline-block rounded-control bg-blue-tint px-2.5 py-1 text-sm font-medium text-blue-ink">{PRICING_INTRO.tag}</span>

@@ -110,14 +110,87 @@ export default async function businessDashboardRoutes(app, { now = () => Date.no
     ).rows[0]
     const usage = await usageRows(db, { businessIds, now: new Date(now()) })
     const subs = await subscriptionsOf(businessIds)
+    const details = await overviewDetails(businessIds)
     return {
       counts,
       businesses: usage.map((u) => {
         const sub = subs.find((s) => s.businessId === u.businessId)
-        return { ...u, planName: sub?.planName ?? null, agents: agentsFor(sub?.planCode, u.channels) }
+        return { ...u, planName: sub?.planName ?? null, agents: agentsFor(sub?.planCode, u.channels), ...details(u.businessId) }
       }),
     }
   })
+
+  // The business card on the overview (21 Dec 2026): the business's own details, its lead counts,
+  // the next lead due, who works on it, and its last few lead events. All for businesses in scope.
+  async function overviewDetails(businessIds) {
+    const [info, counts, upcoming, staff, activity] = await Promise.all([
+      db.query(
+        `select id, time_zone as "timeZone", hours, callback_inbox as "callbackInbox" from businesses where id = any($1::uuid[])`,
+        [businessIds],
+      ),
+      db.query(
+        `select l.business_id as "businessId",
+                count(*) filter (where l.status = 'new')::int as new,
+                count(*) filter (where l.status = 'follow_up_due')::int as "followUpDue",
+                count(*) filter (where ${OVERDUE_SQL})::int as overdue,
+                count(*) filter (where l.status = 'booked')::int as booked,
+                count(*) filter (where l.status not in ('booked', 'closed'))::int as open
+           from leads l join businesses b on b.id = l.business_id
+          where l.business_id = any($1::uuid[]) group by l.business_id`,
+        [businessIds],
+      ),
+      db.query(
+        `select distinct on (l.business_id) l.business_id as "businessId", l.id as "leadId", l.contact_name as "contactName",
+                coalesce(l.next_action, l.request) as title, l.due_date::text as "dueDate", l.status
+           from leads l join businesses b on b.id = l.business_id
+          where l.business_id = any($1::uuid[]) and l.status not in ('closed')
+            and l.due_date >= (now() at time zone b.time_zone)::date
+          order by l.business_id, l.due_date, l.created_at`,
+        [businessIds],
+      ),
+      db.query(
+        `select m.business_id as "businessId", u.name from memberships m join users u on u.id = m.user_id
+          where m.business_id = any($1::uuid[]) and u.status = 'active' order by u.name`,
+        [businessIds],
+      ),
+      db.query(
+        `select * from (
+           select a.business_id as "businessId", a.action, a.details, a.created_at as at, u.name as "actorName",
+                  l.contact_name as "contactName", l.id as "leadId",
+                  row_number() over (partition by a.business_id order by a.created_at desc, a.id desc) as n
+             from activity_log a left join users u on u.id = a.actor_id left join leads l on l.id = a.entity_id
+            where a.business_id = any($1::uuid[]) and a.entity_type = 'lead'
+              and a.action in ('lead.created', 'lead.assigned', 'lead.status_changed')
+         ) x where n <= 5 order by at desc`,
+        [businessIds],
+      ),
+    ])
+    const empty = { new: 0, followUpDue: 0, overdue: 0, booked: 0, open: 0 }
+    return (businessId) => {
+      const own = (rows) => rows.filter((r) => r.businessId === businessId)
+      const b = info.rows.find((r) => r.id === businessId)
+      const { businessId: _c, ...leadCounts } = counts.rows.find((r) => r.businessId === businessId) ?? empty
+      const next = upcoming.rows.find((r) => r.businessId === businessId)
+      const events = own(activity.rows)
+      return {
+        timeZone: b?.timeZone ?? null,
+        hours: b?.hours ?? {},
+        callbackInbox: b?.callbackInbox ?? null,
+        leadCounts: { ...empty, ...leadCounts },
+        upcoming: next ? { leadId: next.leadId, contactName: next.contactName, title: next.title, dueDate: next.dueDate, status: next.status } : null,
+        staff: own(staff.rows).map((r) => r.name),
+        lastActivityAt: events[0] ? new Date(events[0].at).toISOString() : null,
+        activity: events.map((e) => ({
+          action: e.action,
+          actorName: e.actorName, // null: the assistant (a lead that came in by itself)
+          contactName: e.contactName,
+          leadId: e.leadId,
+          to: e.action === 'lead.status_changed' ? (e.details?.to ?? null) : e.action === 'lead.assigned' ? (e.details?.ownerName ?? null) : null,
+          at: new Date(e.at).toISOString(),
+        })),
+      }
+    }
+  }
 
   // ---------- Calls (phone plans) ----------
 

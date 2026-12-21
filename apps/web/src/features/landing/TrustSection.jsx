@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import Check from '~icons/lucide/check'
 import X from '~icons/lucide/x'
 import { buttonClasses } from '../../components/ui/buttonStyles.js'
@@ -6,26 +7,21 @@ import { TRUST } from './content.js'
 import { Reveal } from './Reveal.jsx'
 
 // /trust (redesigned 20 Dec 2026, direction B with A's detail grid, after Apple's privacy page and
-// Linear's security page, in Deskavo's colours): a sky-blue opening with drifting light, then deep
-// navy with slow glows behind a does/never table, two statement tiles, four number cards and every
+// Linear's security page, in Deskavo's colours): a sky-blue opening like the demos page, then deep
+// navy with slow blue glows behind a does/never table, two statement tiles, four number cards and every
 // point in detail. The background moves only by transform and opacity, and stops with Reduce Motion.
 // Each detail group keeps its anchor for the footer links (#your-data, #support, #billing).
 
-const NUMBER_TONE = ['trust-num-blue', 'trust-num-violet', 'trust-num-peach', 'trust-num-sky']
+const NUMBER_TONE = ['trust-num-blue', 'trust-num-deep', 'trust-num-peach', 'trust-num-sky']
 
 export function TrustSection({ level = 2 }) {
   const Heading = `h${level}`
   const Sub = `h${level + 1}`
   const Group = `h${level + 2}`
   return (
-    <section id="trust" aria-labelledby="trust-title" className="scroll-mt-16 overflow-hidden">
-      {/* Opening: the hero's sky blue, with soft light drifting behind the words. */}
-      <div data-nav-tone="sky" className="trust-sky relative -mt-17 pt-17">
-        <div aria-hidden="true" className="trust-drift pointer-events-none absolute inset-0">
-          <span className="trust-blob trust-blob-a" />
-          <span className="trust-blob trust-blob-b" />
-          <span className="trust-blob trust-blob-c" />
-        </div>
+    <section id="trust" aria-labelledby="trust-title" className="-mt-17 scroll-mt-16 overflow-hidden">
+      {/* Opening: the same sky blue as the top of the demos page, fading into the navy below. */}
+      <div data-nav-tone="sky" className="trust-sky relative pt-17">
         <div className="relative mx-auto max-w-5xl px-4 pt-20 pb-40 text-center md:pt-28 md:pb-56">
           <Reveal as="p" index={0} className="inline-block rounded-pill bg-page/60 px-3.5 py-1 text-sm font-medium text-blue-ink backdrop-blur-sm">
             {TRUST.tag}
@@ -81,17 +77,10 @@ export function TrustSection({ level = 2 }) {
             ))}
           </div>
 
-          {/* Four numbers, in the site's blue, violet, peach and sky. */}
+          {/* Four numbers, in the site's blue, deep blue, peach and sky. */}
           <Sub className="text-white mt-28 text-[2rem] leading-[1.06] font-semibold tracking-[-0.03em] md:mt-36 md:text-[3.25rem]">{TRUST.numbers.title}</Sub>
         </div>
-        <ul className="relative mx-auto mt-10 flex max-w-5xl snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-4 pb-2 [scrollbar-width:none] md:grid md:grid-cols-4 md:overflow-visible md:pb-0">
-          {TRUST.numbers.items.map(([n, text], i) => (
-            <li key={n} className={cx('trust-num flex h-80 w-[72vw] max-w-[17rem] shrink-0 snap-center flex-col justify-between rounded-[26px] p-6 md:w-auto md:max-w-none', NUMBER_TONE[i])}>
-              <span className="text-[3rem] leading-none font-semibold tracking-[-0.04em]">{n}</span>
-              <span className="text-[1.125rem] leading-snug">{text}</span>
-            </li>
-          ))}
-        </ul>
+        <NumberCards items={TRUST.numbers.items} />
 
         {/* Every point, grouped: a label on the left, the points beside it. */}
         <div className="relative mx-auto max-w-5xl px-4 pt-28 md:pt-36">
@@ -139,5 +128,45 @@ function Mark({ yes = false }) {
     <span className={cx('inline-grid size-7 place-items-center rounded-pill', yes ? 'bg-mint text-booked-ink' : 'bg-danger-bg text-danger')}>
       {yes ? <Check className="size-4" aria-label="Yes" role="img" /> : <X className="size-4" aria-label="Never" role="img" />}
     </span>
+  )
+}
+
+// Phones: the four cards turn like the voice demo (centre card in front, neighbours tilted behind),
+// with swipe, arrows and dots. From md up they sit side by side as a plain grid.
+function NumberCards({ items }) {
+  const [on, setOn] = useState(0)
+  const touch = useRef(null)
+  const go = (i) => setOn((i + items.length) % items.length)
+  const onTouchStart = (e) => (touch.current = e.touches[0].clientX)
+  const onTouchEnd = (e) => {
+    if (touch.current == null) return
+    const dx = e.changedTouches[0].clientX - touch.current
+    touch.current = null
+    if (Math.abs(dx) > 40) go(on + (dx < 0 ? 1 : -1))
+  }
+  return (
+    <div className="relative mx-auto mt-10 max-w-5xl px-4">
+      <div className="flex items-center gap-1.5 md:block">
+        <button type="button" onClick={() => go(on - 1)} aria-label="Previous card" className="voice-arrow md:hidden">‹</button>
+        <ul className="bill-stage min-w-0 flex-1" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+          {items.map(([n, text], k) => {
+            const d = ((k - on + items.length + 1) % items.length) - 1
+            const place = d === 0 ? 'bill-on' : d === -1 ? 'bill-left' : d === 1 ? 'bill-right' : 'bill-away'
+            return (
+              <li key={n} onClick={() => d !== 0 && go(k)} className={cx('trust-num bill-card flex flex-col justify-between rounded-[26px] p-6', NUMBER_TONE[k], place)}>
+                <span className="text-[3rem] leading-none font-semibold tracking-[-0.04em]">{n}</span>
+                <span className="text-[1.125rem] leading-snug">{text}</span>
+              </li>
+            )
+          })}
+        </ul>
+        <button type="button" onClick={() => go(on + 1)} aria-label="Next card" className="voice-arrow md:hidden">›</button>
+      </div>
+      <div className="mt-4 flex justify-center gap-2 md:hidden" aria-hidden="true">
+        {items.map(([n], k) => (
+          <span key={n} className={cx('h-2 rounded-pill transition-all duration-300', k === on ? 'w-6 bg-navy' : 'w-2 bg-line-3')} />
+        ))}
+      </div>
+    </div>
   )
 }

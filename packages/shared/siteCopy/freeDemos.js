@@ -25,6 +25,6 @@ export const FREE_DEMOS = Object.freeze({
   website: 'Website Lead Desk',
   whatsapp: 'WhatsApp Lead Desk',
   live: 'Live chat',
-  card: { title: 'New appointment request', tag: 'Demo', service: 'Service', time: 'Preferred time', name: 'Name', contact: 'Contact', status: 'Status', waiting: 'Waiting for staff to confirm', note: 'Not booked · not saved' },
+  card: { title: 'New appointment request', tag: 'Demo', service: 'Service', time: 'Preferred time', name: 'Name', contact: 'Contact', status: 'Status', waiting: 'Waiting for staff to confirm', filling: 'Being filled in', empty: '…', note: 'Not booked · not saved' },
   request: 'Like it? Request a demo for your business',
 })

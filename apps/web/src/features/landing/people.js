@@ -12,9 +12,9 @@ export const PEOPLE = {
   'Ella Moreau': { photo: null },
   'Grace Kim': { photo: null },
   // The team members who follow up.
-  Sam: { photo: null },
-  Alex: { photo: null },
-  Jordan: { photo: null },
+  Sam: { photo: '/people/sam.webp' },
+  Alex: { photo: '/people/alex.webp' },
+  Jordan: { photo: '/people/jordan.webp' },
   // Staff of the example businesses in the dashboard section.
   Mia: { photo: null },
   Leo: { photo: null },

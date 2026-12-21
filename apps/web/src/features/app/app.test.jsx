@@ -89,6 +89,30 @@ describe('/app screens', () => {
     expect(screen.queryByRole('heading', { name: 'Harbour Business B' })).toBeNull()
   })
 
+  it('Overview shows the business card: details, highlights and its latest lead events', async () => {
+    signInAs('a@harbour.test')
+    renderApp('/app')
+    const card = await screen.findByRole('article', { name: 'Harbour Business A' })
+    const details = within(card).getByText('Plan').closest('dl')
+    expect(within(details).getByText('Staff')).toBeInTheDocument()
+    expect(within(card).getByText(/new leads? waiting|No new leads waiting/)).toBeInTheDocument()
+    expect(within(card).getByRole('heading', { name: 'Upcoming' })).toBeInTheDocument()
+    expect(within(card).getByRole('heading', { name: 'Follow-up' })).toBeInTheDocument()
+    expect(within(card).getByRole('meter', { name: 'Voice minutes' })).toBeInTheDocument()
+    expect(within(card).getByRole('heading', { name: 'Activity' })).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: /Leads/ })).toHaveAttribute('href', `/app/leads?businessId=${IDS.businesses.harbourA}`)
+  })
+
+  it('Overview switches between businesses for an owner of two', async () => {
+    signInAs('both@harbour.test')
+    const user = userEvent.setup()
+    renderApp('/app')
+    expect(await screen.findByRole('article', { name: 'Harbour Business A' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Harbour Business B/ }))
+    expect(await screen.findByRole('article', { name: 'Harbour Business B' })).toBeInTheDocument()
+    expect(screen.queryByRole('article', { name: 'Harbour Business A' })).toBeNull()
+  })
+
   it('Calls lists answered calls with minutes, and a voicemail with no details', async () => {
     signInAs('both@harbour.test')
     renderApp('/app/calls')

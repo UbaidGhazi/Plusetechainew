@@ -179,6 +179,7 @@ export const LINES = {
   demo: { text: 'Happy to set that up. Tap Request a demo on this page, and the team will contact you to pick a time.' },
   person: { text: 'Of course. On a real call I would transfer you to the team. Here, tap Request a demo and a person will contact you.', chat: () => 'Of course. Tap Request a demo on this page, and a person from the team will contact you.' },
 
+  hi: { text: 'Hi there! Ask me anything about Deskavo, or tell me about your business.' },
   hello: { text: 'I’m doing well, thanks for asking! What would you like to know about Deskavo?' },
   thanks: { text: 'You’re welcome! Anything else you’d like to know?' },
   bye: { text: 'Thanks for talking with Deskavo. Have a great day!' },
@@ -191,11 +192,36 @@ export const LINES = {
 
   'book-service': { text: 'Happy to help. What would you like to book?', chat: (ctx) => `Happy to help. What would you like to book? ${industryFor(ctx.biz).book}`.trim() },
   'book-time': { text: 'Got it. What day and time works best for you?' },
-  'book-name': { text: 'Noted. In a real setup I’d check your calendar here. What’s your name?' },
   'book-contact': { text: 'Thanks. And the best phone number or email to reach you?', chat: (ctx) => `Thanks, ${ctx.booking.name}. And the best phone number or email to reach you?` },
   'book-contact-again': { text: 'Sorry, I didn’t catch a phone number or email. Could you say it again?' },
-  'book-done': { text: 'All set. Your team would receive this request and confirm the time with you. This is a demo, so nothing was booked or saved.' },
   'book-stop': { text: 'No problem, I’ve stopped the booking. Anything else you’d like to know about Deskavo?' },
+
+  // The booking, step by step (added 21 Dec 2026). Lines that repeat the visitor's details say them
+  // in chat; the voice can't say a name or a number it never recorded, so it points to the screen,
+  // where the call shows the request filling in.
+  'book-intro': { text: 'Just so you know, this is a demo, so nothing will actually be booked.' },
+  'book-day': { text: 'Which day works for you?', chat: (ctx) => `Which day works for you at ${hourText(ctx.booking.hour)}?` },
+  'book-hour': { text: 'What time works for you that day? We’re open 9 am to 5 pm.', chat: (ctx) => `What time works on ${dateText(ctx.booking.day)}? We’re open 9 am to 5 pm.` },
+  'book-past': { text: 'That time has already passed. Which day works for you?' },
+  'book-baddate': { text: 'That date isn’t on the calendar. Which day did you mean?', chat: (ctx) => `${ctx.booking.bad.month} doesn’t have a ${ctx.booking.bad.day}${ordinal(ctx.booking.bad.day)}. Which day did you mean?` },
+  'book-far': { text: 'We take bookings up to three months ahead. Could you pick a closer day?' },
+  'book-nodate': { text: 'Sorry, I didn’t catch the date. Could you say a day, like Monday or the twelfth of January?', chat: () => 'Sorry, I didn’t catch the date. Could you say a day, like Monday or 12 January?' },
+  'book-weekend': { text: 'We’re closed on weekends. I’ve put the nearest weekday on the screen. Does that work?', chat: (ctx) => `We’re closed on weekends. The nearest weekday is ${altText(ctx.booking.alt)}. Does that work?` },
+  'book-holiday': { text: 'We’re closed that day for a holiday. I’ve put the next open day on the screen. Does that work?', chat: (ctx) => `We’re closed that day for a holiday. The next open day is ${altText(ctx.booking.alt)}. Does that work?` },
+  'book-late': { text: 'We’re open 9 am to 5 pm. I’ve put the nearest time on the screen. Would that work?', chat: (ctx) => `We’re open 9 am to 5 pm. Would ${altText(ctx.booking.alt)} work instead?` },
+  'book-slot': { text: 'Good news, that time is open. May I have your name?', chat: (ctx) => `Good news, ${ctx.booking.time} is open. May I have your name?` },
+  'book-name-ask': { text: 'May I have your name?' },
+  'book-name-again': { text: 'Sorry, I didn’t catch your name. Could you say it again?' },
+  'book-name-check': { text: 'Thanks. I’ve put your name on the screen. Is the spelling right?', chat: (ctx) => `Thanks! I have your name as ${spell(ctx.booking.name)}, ${ctx.booking.name}. Is that right?` },
+  'book-name-spell': { text: 'Sorry about that. Could you spell your name for me?' },
+  'book-contact-bad': { text: 'That doesn’t look like a full phone number. Could you share it with the area code, or give me an email instead?' },
+  'book-email-bad': { text: 'That email doesn’t look complete. Could you check it? For example, name at gmail dot com.', chat: () => 'That email doesn’t look complete. Could you check it? For example, name@gmail.com.' },
+  'book-contact-check': { text: 'I’ve put your contact details on the screen. Are they correct?', chat: (ctx) => `Your ${ctx.booking.contactKind === 'email' ? 'email' : 'number'} is ${ctx.booking.contact}, is that correct?` },
+  'book-contact-fix': { text: 'Sorry about that. What’s the right phone number or email?' },
+  'book-final': { text: 'Here’s your request on the screen. Shall I send it to the team?', chat: (ctx) => `Here’s your request: ${ctx.booking.service}, ${ctx.booking.time}, for ${ctx.booking.name}, ${ctx.booking.contact}. Shall I send it to the team?` },
+  'book-change': { text: 'Sure. What would you like to change: the service, the time, your name or your contact details?' },
+  'book-sent': { text: 'Sent! Your team would get this request and confirm the time with you. Remember, this is a demo, so nothing was booked or saved.' },
+  ack: { text: 'Alright! Anything else you’d like to know about Deskavo?' },
 }
 
 /** What a line says in a voice (the recordings), and in the chats. */
@@ -230,7 +256,7 @@ const INTENTS = [
   ['transfer', [[w('transfer\\w*', 'pass (the )?calls?', 'forward (the )?calls?', 'connect (me|the call|the caller|callers?)', 'put (me|them) through', 'call to me', 'calls to (me|my)', 'to my (staff|team)'), 3]]],
   ['unknown', [[w('(dont|do not|doesnt|does not|cant|cannot) know', 'not know', 'no answer', 'doesnt have (the|an) answer', 'wrong answer', 'cant answer', 'stuck'), 3]]],
   ['calendar', [[w('calendar', 'availability', 'available (slots?|times?)', 'free (slots?|times?)', 'double book\\w*', 'check (my|the) schedule', 'google calendar', 'outlook'), 3]]],
-  ['book-start', [[w('i (want|wanna|would like|need|d like|wish) (to )?(book|make|schedule|get) (an? )?(appointment|booking|slot|visit|reservation|table|cleaning|consultation)?', 'i want (an? )?(appointment|booking)', 'book (me|my|for me)', 'can i book', 'lets book', 'make (an? )?(appointment|booking|reservation)', 'i need (an? )?appointment', 'schedule (me|my)', 'book it', 'booking (krni|karni)', 'appointment (chahiye|lena)', 'try (it|booking)'), 5], [/^(please )?book\b/, 5]]],
+  ['book-start', [[w('i (want|wanna|would like|need|d like|wish) (to )?(book|make|schedule|get) (an? )?(appointment|booking|slot|visit|reservation|table|cleaning|consultation)?', 'i want (an? )?(appointment|booking)', 'book (me|my|for me)', 'can i book', 'lets book', 'make (an? )?(appointment|booking|reservation)', 'i need (an? )?appointment', 'schedule (me|my)', 'book it', 'i (want|wanna|would like|need|d like) (to )?book', 'booking (krni|karni)', 'appointment (chahiye|lena)', 'try (it|booking)'), 5], [/^(please )?book\b/, 5]]],
   ['notify', [[w('notif\\w*', 'alert\\w*', 'how (do )?i know', 'know when', 'new (customer|lead|client|patient|enquiry|inquiry|booking)', 'where (do i )?see', 'email me', 'text me', 'get (the )?leads'), 3]]],
   ['leadlook', [[w('what (does|do|is) (a )?leads?', 'leads? look', 'example', 'show me (a )?(lead|dashboard)', 'dashboard'), 2]]],
   ['madeup', [[w('make up', 'made up', 'makes up', 'making up', 'lie', 'lies', 'lying', 'hallucinat\\w*', 'guess\\w*', 'wrong (info|information|price|answers?)', 'invent\\w*', 'false', 'accurate', 'accuracy'), 3]]],
@@ -254,7 +280,9 @@ const INTENTS = [
   ['catalog', [[w('catalog', 'catalogue', 'products?', 'services?', 'offer', 'offers', 'offering', 'sell', 'solutions?', 'packages?', 'plans?', 'options', 'kya kya', 'features'), 1], [w('what (do|does) you (offer|sell|have)'), 2]]],
   ['what', [[w('what is (deskavo|this|it)', 'whats (deskavo|this)', 'what (do|does) (you|deskavo|it) do', 'tell me about', 'about (deskavo|you|your company)', 'explain', 'how (does|do) (it|this|deskavo|you) work', 'deskavo', 'your company', 'kya (karta|karti) hai', 'kya hai', 'overview', 'introduce'), 1]]],
   ['thanks', [[w('thanks', 'thank you', 'thanku', 'thankyou', 'ty', 'tysm', 'cheers', 'shukriya', 'appreciate it', 'appreciated'), 1]]],
-  ['hello', [[w('hi+', 'hey+', 'hiya', 'hel+o+', 'hola', 'yo', 'sup', 'wass?up', 'whats up', 'good (morning|afternoon|evening)', 'how are you', 'how are ya', 'hw are you', 'how you doing', 'hows it going', 'how (do you do|have you been)', '(as+)?sala+m', 'as+alam\\w*', 'salaam'), 1]]],
+  // "How are you" outweighs a plain "hi", so "hi, how are you" gets the how-are-you answer.
+  ['hello', [[w('how are you', 'how are ya', 'hw are you', 'how you doing', 'hows it going', 'how (do you do|have you been)', 'wass?up', 'whats up'), 1.5]]],
+  ['hi', [[w('hi+', 'hey+', 'hiya', 'hel+o+', 'hola', 'yo', 'sup', 'good (morning|afternoon|evening)', '(as+)?sala+m', 'as+alam\\w*', 'salaam'), 1]]],
 ]
 const ORDER = INTENTS.map(([id]) => id)
 
@@ -286,63 +314,291 @@ function bestIntent(t) {
   return { id: best, score: best ? scores[best] : 0, industry }
 }
 
-// ── Booking details (a demo: shown back, never saved) ──────────────────────────────────────────────
+// ── Booking (a demo: shown back, never saved) ──────────────────────────────────────────────────────
+// Demo opening hours: Monday to Friday, 9 am to 5 pm, bookable up to three months ahead. Every
+// weekday slot in hours is free (there is no real calendar behind the demo).
 
-const DAY = '(?:today|tonight|tomorrow|tmrw|(?:this|next) (?:week|weekend)|(?:this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|weekend)'
-const TIME = '(?:\\d{1,2}(?::\\d{2})? ?(?:am|pm|a\\.m\\.|p\\.m\\.)|\\d{1,2}:\\d{2}|morning|afternoon|evening|noon|night|after work|asap)'
-const TIME_RE = new RegExp(`\\b(${DAY}|${TIME})\\b(?:[ ,]*(?:at |around |in the )?\\b(${DAY}|${TIME})\\b)*`, 'i')
-const SERVICE_RE = /\b((?:teeth |dental |deep |home |carpet |hair |car |first )?(?:cleaning|check ?-?up|consultation|filling|whitening|exam|haircut|hair ?cut|colou?r|manicure|pedicure|nails|facial|massage|viewing|showing|valuation|oil change|repair|tune ?-?up|inspection|table for \w+|table|reservation|quote|estimate|tour|fitting|pickup|visit))\b/i
-const NAME_RE = /\b(?:my name is|my names|name is|i am|i'm|im|this is|it's|its|call me)\s+([a-z][a-z'-]+(?:\s+[a-z][a-z'-]+)?)/i
-const NOT_NAME = /^(a|an|the|not|looking|interested|here|fine|good|ok|okay|free|available|from|in|at|on|calling|running|booking|trying|going)\b/i
-const CONTACT_RE = /[\w.+-]+@[\w-]+\.[\w.]+|\+?\d[\d\s().-]{5,}\d/
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MON = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
+const monthOf = (m) => ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(m.slice(0, 3))
+const WEEKDAY_RE = /\b(?:(?:this|next|coming)\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tues?|wed|thu(?:rs?)?|fri|sat|weekend)\b/
+const OPEN = 9
+const CLOSE = 17
+const AHEAD_DAYS = 92
+// Closed on these days (month, day), on top of weekends: New Year, Canada Day, Christmas, Boxing Day.
+const HOLIDAYS = [[0, 1], [6, 1], [11, 25], [11, 26]]
+const closed = (d) => d.getDay() === 0 || d.getDay() === 6 || HOLIDAYS.some(([m, day]) => d.getMonth() === m && d.getDate() === day)
+const nextOpen = (d) => {
+  let x = addDays(d, 1)
+  while (closed(x)) x = addDays(x, 1)
+  return x
+}
 
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+const daysBetween = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) / 864e5)
+const realDate = (y, m, d) => {
+  const x = new Date(y, m, d)
+  return x.getMonth() === m && x.getDate() === d ? x : null
+}
+const ordinal = (n) => (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
+const dateText = (d) => `${DAY_NAMES[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`
+const hourText = ({ h, m }) => `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
+const whenText = (date, hour) => `${dateText(date)} at ${hourText(hour)}`
+const altText = (alt) => (alt.date && alt.hour ? whenText(alt.date, alt.hour) : alt.date ? dateText(alt.date) : hourText(alt.hour))
+const spell = (name) => name.toUpperCase().split(' ').map((part) => part.split('').join('-')).join(' ')
+
+/** A day and a time of day in a message, relative to now. `bad` is a date that doesn't exist. */
+export function parseWhen(raw, now) {
+  const s = raw.toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1')
+  const today = startOfDay(now)
+  let date = null
+  let bad = null
+  const dm = s.match(new RegExp(`\\b(\\d{1,2})\\s+(?:of\\s+)?${MON}\\b(?:,?\\s+(\\d{4})\\b)?`))
+  const md = !dm && s.match(new RegExp(`\\b${MON}\\s+(\\d{1,2})\\b(?:,?\\s+(\\d{4})\\b)?`))
+  if (dm || md) {
+    const [day, month, year] = dm ? [+dm[1], monthOf(dm[2]), dm[3]] : [+md[2], monthOf(md[1]), md[3]]
+    let y = year ? +year : today.getFullYear()
+    if (!year && realDate(y, month, day) && realDate(y, month, day) < today) y += 1 // "28 January": the next one
+    date = realDate(y, month, day)
+    if (!date) bad = { month: MONTH_NAMES[month], day }
+  } else if (/\b(day after tomorrow|parso)\b/.test(s)) date = addDays(today, 2)
+  else if (/\b(today|tonight|aaj)\b/.test(s)) date = today
+  else if (/\b(tomorrow|tomorow|tommorow|tmrw|tmr|kal)\b/.test(s)) date = addDays(today, 1)
+  else if (/\bnext week\b/.test(s)) date = addDays(today, ((8 - today.getDay()) % 7) || 7)
+  else {
+    const wd = s.match(WEEKDAY_RE)
+    if (wd) {
+      const target = wd[1] === 'weekend' ? 6 : DAY_NAMES.findIndex((n) => n.toLowerCase().startsWith(wd[1].slice(0, 3)))
+      date = addDays(today, ((target - today.getDay() + 7) % 7) || 7)
+    }
+  }
+
+  let hour = null
+  const ap = s.match(/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)(?=\W|$)/)
+  const clock = !ap && s.match(/\b(\d{1,2}):(\d{2})\b/)
+  const at = !ap && !clock && s.match(new RegExp(`\\b(?:at|around|by)\\s+(\\d{1,2})\\b(?!\\s*${MON})`))
+  if (ap && +ap[1] >= 1 && +ap[1] <= 12) hour = { h: (+ap[1] % 12) + (ap[3].startsWith('p') ? 12 : 0), m: +(ap[2] ?? 0) }
+  else if (clock && +clock[1] <= 23 && +clock[2] <= 59) hour = { h: +clock[1] < 8 ? +clock[1] + 12 : +clock[1], m: +clock[2] }
+  else if (at && +at[1] >= 1 && +at[1] <= 12) hour = { h: +at[1] <= 7 ? +at[1] + 12 : +at[1], m: 0 }
+  else if (/\b(noon|midday|lunch ?time)\b/.test(s)) hour = { h: 12, m: 0 }
+  else if (/\bmorning\b/.test(s)) hour = { h: 10, m: 0 }
+  else if (/\bafternoon\b/.test(s)) hour = { h: 14, m: 0 }
+  else if (/\b(evening|after work)\b/.test(s)) hour = { h: 16, m: 0 }
+  else if (/\b(night|tonight)\b/.test(s)) hour = { h: 20, m: 0 }
+  return { date, hour, bad }
+}
+
+/** A phone number or email in a message: { value, kind } when it looks complete, { bad } when not. */
+export function parseContact(raw) {
+  const email = raw.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*/)
+  if (email) return /@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}$/i.test(email[0]) ? { value: email[0].toLowerCase(), kind: 'email' } : { bad: 'email' }
+  const phone = raw.match(/\+?\d[\d\s().-]*\d/)
+  if (!phone) return {}
+  const digits = phone[0].replace(/\D/g, '')
+  if (digits.length < 7) return {}
+  const plus = phone[0].startsWith('+')
+  const group = (d) => `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`
+  if (!plus && digits.length === 10) return { value: group(digits), kind: 'phone' }
+  if (!plus && digits.length === 11 && digits[0] === '1') return { value: `+1 ${group(digits.slice(1))}`, kind: 'phone' }
+  if (!plus && digits.length === 11 && digits[0] === '0') return { value: `${digits.slice(0, 4)} ${digits.slice(4)}`, kind: 'phone' }
+  if ((plus && digits.length >= 8 && digits.length <= 15) || (!plus && digits.length >= 12 && digits.length <= 13)) return { value: plus ? tidy(phone[0], 24) : `+${digits}`, kind: 'phone' }
+  return { bad: 'phone' }
+}
+
+const SERVICE_RE = /\b((?:teeth |dental |deep |home |carpet |hair |car |first )?(?:cleaning|check ?-?up|consultation|filling|whitening|exam|haircut|hair ?cut|colou?r|manicure|pedicure|nails|facial|massage|viewing|showing|valuation|oil change|repair|tune ?-?up|inspection|table for \w+|table|reservation|quote|estimate|tour|fitting|pickup|visit|ai receptionist|demo))\b/i
+const NAME_RE = /\b(?:my name is|my names|name is|i am|i'm|im|this is|call me)\s+([a-z][a-z'-]+(?:\s+[a-z][a-z'-]+)?)/i
+const NOT_NAME = /^(a|an|the|not|looking|interested|here|fine|good|ok|okay|free|available|from|in|at|on|calling|running|booking|trying|going|yes|no|hi|hello|thanks|what|how|why|when|where|can|is|do|does)\b/i
+const FILLER = /\b(uh+|um+|er+|hm+|well|so|okay|ok|yes|yeah|yep|no|nope|nah|actually|sorry|sure|its|it's|it is|is|my name is|my names|name is|i am|i'm|im|this is|call me|mera naam|naam|hai|name)\b/g
+
+// Words that make a message a sentence, not a name ("i want to book").
+const NOT_NAME_WORD = w('i', 'want', 'wanna', 'need', 'like', 'book', 'booking', 'appointment', 'to', 'for', 'please', 'can', 'you', 'me', 'the', 'and', 'what', 'how', 'deskavo', 'price', 'time', 'today', 'tomorrow')
 const titleCase = (s) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase())
 const tidy = (s, max = 60) => s.replace(/\s+/g, ' ').replace(/^[\s,.-]+|[\s,.?!-]+$/g, '').slice(0, max)
-const validContact = (s) => /@/.test(s) || (s.match(/\d/g) ?? []).length >= 7
+
+/** A name in a message: fillers ("uh", "my name is") dropped, spelled letters joined, two words at most. */
+function nameFrom(raw) {
+  if (/\d|@/.test(raw)) return null
+  let s = raw.toLowerCase().replace(/[^a-z\s'-]/g, ' ').replace(FILLER, ' ').replace(/\s+/g, ' ').trim()
+  if (/^([a-z] )+[a-z]$/.test(s)) s = s.replace(/ /g, '') // "u b a i d"
+  if (!s || NOT_NAME.test(s) || NOT_NAME_WORD.test(s)) return null
+  const words = s.split(' ').filter((x) => x.length > 1 || s.length === 1).slice(0, 2)
+  return words.length && words.every((x) => x.length <= 20) ? titleCase(words.join(' ')) : null
+}
 
 function bookingDetails(raw) {
   const found = {}
   const service = raw.match(SERVICE_RE)
-  if (service) found.service = tidy(service[1].toLowerCase())
-  const time = raw.match(TIME_RE)
-  if (time) found.time = tidy(time[0])
+  if (service) found.service = tidy(service[1].toLowerCase()).replace(/^./, (c) => c.toUpperCase())
   const name = raw.match(NAME_RE)
   if (name && !NOT_NAME.test(name[1])) found.name = titleCase(tidy(name[1].toLowerCase(), 40))
-  const contact = raw.match(CONTACT_RE)
-  if (contact && validContact(contact[0])) found.contact = tidy(contact[0], 60)
+  const contact = parseContact(raw)
+  if (contact.value) Object.assign(found, { contact: contact.value, contactKind: contact.kind })
   return found
 }
 
-const STEPS = ['service', 'time', 'name', 'contact']
-const nextStep = (booking) => STEPS.find((s) => !booking[s])
+const NO = w('no', 'nope', 'nah', 'nahi', 'wrong', 'incorrect', 'not right', 'not correct', 'galat', 'change')
+const STOP = w('cancel', 'stop', 'never ?mind', 'forget it', 'leave it', 'no thanks', 'not now')
+const REASK = { 'book-service': 'book-service', 'book-time': 'book-time', 'book-name': 'book-name-ask', 'book-name-ok': 'book-name-check', 'book-contact': 'book-contact', 'book-contact-ok': 'book-contact-check', 'book-final': 'book-final' }
 
-function bookingTurn(ctx, raw, t) {
-  const step = ctx.awaiting.slice('book-'.length)
-  if (w('cancel', 'stop', 'never ?mind', 'forget it', 'leave it', 'no thanks', 'nahi', 'not now').test(t)) {
-    return { ctx: { ...ctx, awaiting: null, booking: {} }, ids: ['book-stop'] }
-  }
-  const found = bookingDetails(raw)
-  const booking = { ...ctx.booking }
-  for (const s of STEPS) if (found[s] && !booking[s]) booking[s] = found[s]
-  if (!found[step]) {
-    const asked = bestIntent(t)
-    // A question in the middle of the booking: answer it, then ask again where we stopped.
-    if (asked.score >= 2 && !['booking', 'book-start', 'hours', 'catalog'].includes(asked.id)) {
-      const answer = handle({ ...ctx, booking, awaiting: null }, raw, t, asked)
-      return { ...answer, ids: [...answer.ids, `book-${step}`], ctx: { ...answer.ctx, awaiting: `book-${step}`, booking } }
-    }
-    if (step === 'contact') return { ctx: { ...ctx, booking }, ids: ['book-contact-again'] }
-    const said = tidy(raw.replace(/^(i want|i'd like|i would like|id like|book|a|an|my|it's|its|for|please)\s+/gi, ''), step === 'name' ? 40 : 60)
-    if (!said) return { ctx, ids: [`book-${step}`] }
-    booking[step] = step === 'name' ? titleCase(said.toLowerCase().split(' ').slice(0, 2).join(' ')) : said
-  }
-  return askNext({ ...ctx, booking })
+/** What to ask next, once the booking has moved on. */
+function askNext(ctx, lead = []) {
+  const b = ctx.booking
+  const at = (awaiting, id) => ({ ctx: { ...ctx, awaiting }, ids: [...lead, id].filter(Boolean) })
+  if (!b.service) return at('book-service', 'book-service')
+  if (!b.time) return at('book-time', 'book-time')
+  if (!b.name) return at('book-name', lead.includes('book-slot') ? null : 'book-name-ask')
+  if (!b.nameOk) return at('book-name-ok', 'book-name-check')
+  if (!b.contact) return at('book-contact', 'book-contact')
+  if (!b.contactOk) return at('book-contact-ok', 'book-contact-check')
+  return at('book-final', 'book-final')
 }
 
-function askNext(ctx) {
-  const step = nextStep(ctx.booking)
-  if (step) return { ctx: { ...ctx, awaiting: `book-${step}` }, ids: [`book-${step}`] }
-  return { ctx: { ...ctx, awaiting: null, booking: {} }, ids: ['book-done'], card: { ...ctx.booking } }
+/** The day and time: checked against the demo's calendar and hours before moving on. */
+function timeTurn(ctx, raw, now) {
+  const p = parseWhen(raw, now)
+  if (!p.date && !p.hour && !p.bad) return null
+  const b = { ...ctx.booking }
+  delete b.alt
+  const same = (id, extra = {}) => ({ ctx: { ...ctx, awaiting: 'book-time', booking: { ...b, ...extra } }, ids: [id] })
+  if (p.bad) return same('book-baddate', { bad: p.bad })
+  const date = p.date ?? b.day ?? null
+  const hour = p.hour ?? b.hour ?? null
+  if (date) {
+    const ahead = daysBetween(now, date)
+    if (ahead < 0 || (ahead === 0 && hour && hour.h <= now.getHours())) return same('book-past', { day: null, hour: p.hour ? null : b.hour })
+    if (ahead > AHEAD_DAYS) return same('book-far', { day: null })
+    if (closed(date)) {
+      const line = date.getDay() === 0 || date.getDay() === 6 ? 'book-weekend' : 'book-holiday'
+      const alt = { date: nextOpen(date), hour: hour && hour.h >= OPEN && hour.h < CLOSE ? hour : hour ? { h: hour.h < OPEN ? OPEN : CLOSE - 1, m: 0 } : null }
+      return { ctx: { ...ctx, awaiting: 'book-alt', booking: { ...b, alt, altLine: line } }, ids: [line] }
+    }
+  }
+  if (hour && (hour.h < OPEN || hour.h >= CLOSE)) {
+    const alt = { date, hour: { h: hour.h < OPEN ? OPEN : CLOSE - 1, m: 0 } }
+    return { ctx: { ...ctx, awaiting: 'book-alt', booking: { ...b, alt, altLine: 'book-late' } }, ids: ['book-late'] }
+  }
+  if (date && hour) {
+    const booking = { ...b, time: whenText(date, hour), day: null, hour: null }
+    return askNext({ ...ctx, booking }, booking.name ? [] : ['book-slot'])
+  }
+  return date ? same('book-hour', { day: date }) : same('book-day', { hour })
+}
+
+/** Yes to a suggested day or time: take it, then carry on (or ask for what is still missing). */
+function takeAlt(ctx) {
+  const { alt, ...b } = ctx.booking
+  const date = alt.date ?? b.day
+  const hour = alt.hour ?? b.hour
+  if (date && hour) {
+    const booking = { ...b, time: whenText(date, hour), day: null, hour: null }
+    return askNext({ ...ctx, booking }, booking.name ? [] : ['book-slot'])
+  }
+  const booking = { ...b, day: date ?? null, hour: hour ?? null }
+  return { ctx: { ...ctx, awaiting: 'book-time', booking }, ids: [date ? 'book-hour' : 'book-day'] }
+}
+
+function contactTurn(ctx, raw) {
+  const c = parseContact(raw)
+  if (c.value) return { ctx: { ...ctx, awaiting: 'book-contact-ok', booking: { ...ctx.booking, contact: c.value, contactKind: c.kind, contactOk: false } }, ids: ['book-contact-check'] }
+  if (c.bad) return { ctx: { ...ctx, awaiting: 'book-contact' }, ids: [c.bad === 'email' ? 'book-email-bad' : 'book-contact-bad'] }
+  return null
+}
+
+function bookingTurn(ctx, raw, t, now) {
+  const step = ctx.awaiting
+  const b = ctx.booking
+  if (STOP.test(t)) return { ctx: { ...ctx, awaiting: null, booking: {} }, ids: ['book-stop'] }
+  const yes = YES.test(t) && !NO.test(t)
+  const no = NO.test(t)
+  const again = (id = REASK[step] ?? b.altLine) => ({ ctx, ids: [id] })
+
+  // A question in the middle of the booking: answer it, then ask again where we stopped.
+  const asked = bestIntent(t)
+  const question = asked.score >= 2 && !['booking', 'book-start', 'hours', 'catalog', 'calendar'].includes(asked.id)
+  const middle = () => {
+    const answer = handle({ ...ctx, awaiting: null }, raw, t, asked, now)
+    return { ...answer, ids: [...answer.ids, REASK[step] ?? b.altLine], ctx: { ...answer.ctx, awaiting: step, booking: b } }
+  }
+
+  switch (step) {
+    case 'book-service': {
+      if (question) return middle()
+      const said = tidy(raw.replace(/^(i want|i'd like|i would like|id like|book|a|an|my|it's|its|for|please|uh+|um+)\s+/gi, ''), 60)
+      if (!said || ACK_ONLY.test(t)) return again()
+      const found = bookingDetails(raw)
+      const { timeSaid, ...rest } = b
+      const service = found.service ?? said.toLowerCase()
+      const booking = { ...rest, service: service[0].toUpperCase() + service.slice(1) }
+      return timeTurn({ ...ctx, booking }, `${timeSaid ?? ''} ${raw}`, now) ?? askNext({ ...ctx, booking })
+    }
+    case 'book-time':
+      return timeTurn(ctx, raw, now) ?? (question ? middle() : again(ACK_ONLY.test(t) ? 'book-time' : 'book-nodate'))
+    case 'book-alt': {
+      const other = timeTurn(ctx, raw, now) // a different day or time instead of the one suggested
+      if (other) return other
+      if (yes) return takeAlt(ctx)
+      if (no) return { ctx: { ...ctx, awaiting: 'book-time', booking: { ...b, alt: null } }, ids: ['book-time'] }
+      return question ? middle() : again()
+    }
+    case 'book-name': {
+      if (question) return middle()
+      const name = nameFrom(raw)
+      if (!name) return again('book-name-again')
+      return askNext({ ...ctx, booking: { ...b, name, nameOk: false } })
+    }
+    case 'book-name-ok': {
+      if (yes) return askNext({ ...ctx, booking: { ...b, nameOk: true } })
+      const name = nameFrom(raw.replace(/^\s*(no|nope|nah|nahi|wrong|not right)\b[\s,.]*/i, ''))
+      if (name && name !== b.name) return askNext({ ...ctx, booking: { ...b, name, nameOk: false } })
+      if (no) return { ctx: { ...ctx, awaiting: 'book-name', booking: { ...b, name: null } }, ids: ['book-name-spell'] }
+      return question ? middle() : again()
+    }
+    case 'book-contact':
+      return contactTurn(ctx, raw) ?? (question ? middle() : again('book-contact-again'))
+    case 'book-contact-ok': {
+      if (yes) return askNext({ ...ctx, booking: { ...b, contactOk: true } })
+      const fixed = contactTurn(ctx, raw)
+      if (fixed) return fixed
+      if (no) return { ctx: { ...ctx, awaiting: 'book-contact', booking: { ...b, contact: null } }, ids: ['book-contact-fix'] }
+      return question ? middle() : again()
+    }
+    case 'book-final': {
+      if (yes) return { ctx: { ...ctx, awaiting: null, booking: {} }, ids: ['book-sent'], card: { service: b.service, time: b.time, name: b.name, contact: b.contact } }
+      const clear = (keys, awaiting, id) => ({ ctx: { ...ctx, awaiting, booking: { ...b, ...Object.fromEntries(keys.map((k) => [k, null])) } }, ids: [id] })
+      if (/\b(time|date|day|when)\b/.test(t)) return timeTurn({ ...ctx, booking: { ...b, time: null } }, raw, now) ?? clear(['time'], 'book-time', 'book-time')
+      if (/\b(name|spelling)\b/.test(t)) return clear(['name', 'nameOk'], 'book-name', 'book-name-spell')
+      if (/\b(number|phone|email|contact)\b/.test(t)) return contactTurn(ctx, raw) ?? clear(['contact', 'contactOk'], 'book-contact', 'book-contact-fix')
+      if (/\b(service|appointment|booking)\b/.test(t)) return clear(['service'], 'book-service', 'book-service')
+      if (no) return again('book-change')
+      return question ? middle() : again()
+    }
+    default:
+      return askNext(ctx)
+  }
+}
+
+/** A booking starts: say it's a demo, take whatever the first message already gave, ask for the rest. */
+function startBooking(ctx, raw, now, service = null) {
+  const booking = bookingDetails(raw)
+  if (service && !booking.service) booking.service = service[0].toUpperCase() + service.slice(1)
+  if (booking.name) booking.nameOk = false
+  const when = parseWhen(raw, now)
+  const gaveTime = Boolean(when.date || when.hour || when.bad)
+  // Without a service yet, a day or time given now waits until the service is known.
+  if (gaveTime && !booking.service) booking.timeSaid = raw
+  const started = { ...ctx, booking }
+  const next = (gaveTime && booking.service && timeTurn({ ...started, awaiting: 'book-time' }, raw, now)) || askNext(started)
+  return { ...next, ids: ['book-intro', ...next.ids] }
+}
+
+/** The request as it stands, for the voice call to show while the visitor answers. */
+function draftOf(ctx) {
+  if (!ctx.awaiting?.startsWith('book-')) return null
+  const b = ctx.booking
+  const time = b.alt ? `${altText(b.alt)} (suggested)` : b.time ?? (b.day ? dateText(b.day) : b.hour ? hourText(b.hour) : null)
+  return { service: b.service ?? null, time, name: b.name ?? null, contact: b.contact ?? null }
 }
 
 // ── The conversation ───────────────────────────────────────────────────────────────────────────────
@@ -372,7 +628,7 @@ function bizAnswer(ctx) {
   return { ...rec, ids: [line, ...rec.ids] }
 }
 
-function handle(ctx, raw, t, best) {
+function handle(ctx, raw, t, best, now = new Date()) {
   const base = { ...ctx, misses: 0, offtopic: 0 }
   switch (best.id) {
     case 'biz':
@@ -389,7 +645,7 @@ function handle(ctx, raw, t, best) {
     case 'unified':
       return recommend(base, channelsIn(t))
     case 'book-start':
-      return askNext({ ...base, booking: bookingDetails(raw) })
+      return startBooking(base, raw, now)
     case 'booking':
     case 'calendar':
       return { ctx: { ...base, awaiting: 'try-book' }, ids: ['booking'] }
@@ -398,32 +654,48 @@ function handle(ctx, raw, t, best) {
   }
 }
 
-const YES = w('yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'please', 'haan', 'han', 'ji', 'lets do it', 'go ahead', 'why not', 'of course')
+const YES = w('yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'please', 'haan', 'han', 'ji', 'lets do it', 'go ahead', 'why not', 'of course', 'correct', 'right', 'thats right', 'perfect', 'works', 'that works', 'sounds good', 'send it', 'theek', 'thik', 'sahi')
+// A short reply on its own ("ok", "hmm", "no"): never treated as a question outside Deskavo.
+const ACK_ONLY = /^(ok|okay|k|kk|hm+|yes|yeah|yep|yup|sure|cool|nice|great|good|fine|alright|all right|got it|i see|oh|ah|wow|right|theek|theek hai|thik hai|acha|achha|accha|haan|han|ji|no|nope|nah|nahi|not really|maybe|later)( (ok|okay|then|sure|thanks|great|cool|hai))*$/
 const MORE = /^(ok |okay |and |so )?(tell me more|more( info| information| details)?|go on|continue|elaborate|explain more|details|aur batao|what else|and then)\b/
 
 /**
  * The agent's answer to one message. Returns the new memory, the line ids to say (in order), and
  * when a booking is complete, the demo card. `end` is true after goodbye.
  */
-export function reply(ctx, raw) {
+export function reply(ctx, raw, now = new Date()) {
   const t = understand(raw)
   const best = bestIntent(t)
   ctx = withBiz(ctx, best.industry && (SELF.test(t) || HELP.test(t) || ctx.awaiting === 'business') ? best.industry : null, t)
   let out
 
-  if (ctx.awaiting?.startsWith('book-')) out = bookingTurn(ctx, raw, t)
-  else if (best.id === 'bye' || best.id === 'advice') out = handle(ctx, raw, t, best)
-  else if (ctx.awaiting === 'business' && (best.industry || (best.score < 2 && !['hello', 'thanks'].includes(best.id)))) {
+  if (ctx.awaiting?.startsWith('book-')) out = bookingTurn(ctx, raw, t, now)
+  else if (best.id === 'bye' || best.id === 'advice') out = handle(ctx, raw, t, best, now)
+  else if (ACK_ONLY.test(t)) {
+    // "ok", "yes", "no" answer the last question; with no question open, the agent just carries on.
+    const yes = YES.test(t) && !NO.test(t)
+    if (ctx.awaiting === 'try-book' && yes) out = startBooking(ctx, '', now)
+    else if (ctx.awaiting === 'business' && yes) out = { ctx, ids: ['ask-business'] }
+    else if (ctx.awaiting === 'channel' && yes) out = { ctx, ids: ['ask-channel'] }
+    else out = { ctx: { ...ctx, awaiting: null }, ids: ['ack'] }
+  }
+  else if (ctx.awaiting === 'business' && (best.industry || (best.score < 2 && !['hi', 'hello', 'thanks'].includes(best.id)))) {
     // The answer to "what kind of business?": a business we know, or one we don't (still helped).
     out = bizAnswer({ ...withBiz(ctx, best.industry ?? OTHER, t), misses: 0, offtopic: 0 })
   } else if (ctx.awaiting === 'channel' && channelsIn(t).length && best.score < 3) out = recommend(ctx, channelsIn(t))
-  else if (ctx.awaiting === 'try-book' && YES.test(t) && best.score < 3) out = askNext({ ...ctx, booking: {} })
+  else if (ctx.awaiting === 'try-book' && YES.test(t) && best.score < 3) out = startBooking(ctx, '', now)
+  else if (ctx.awaiting === 'try-book' && best.score < 2 && !DOMAIN.test(t)) {
+    // The answer to "tell me what you'd like to book": that is the service.
+    const service = tidy(raw, 60)
+    const started = startBooking(ctx, raw, now)
+    out = started.ctx.booking.service || !service ? started : startBooking({ ...ctx }, `${raw}`, now, service)
+  }
   else if (ctx.channels.length && channelsIn(t).length && w('also', 'and', 'too', 'bhi', 'both', 'plus', 'as well').test(t) && best.score < 3) {
     out = recommend(ctx, channelsIn(t)) // "and WhatsApp too?" after a suggestion
   } else if (MORE.test(t) && t.split(' ').length <= 4) {
     const product = ctx.products[0]
     out = { ctx, ids: [product ? `more-${product}` : ctx.biz ? `biz-${ctx.biz}` : 'what-more'] }
-  } else if (best.id) out = handle(ctx, raw, t, best)
+  } else if (best.id) out = handle(ctx, raw, t, best, now)
   else if (DOMAIN.test(t)) {
     const misses = ctx.misses + 1
     out = { ctx: { ...ctx, misses, awaiting: null }, ids: [misses >= 2 ? 'unclear2' : 'unclear'] }
@@ -433,7 +705,7 @@ export function reply(ctx, raw) {
   }
 
   const memory = out.ctx
-  return { ...out, text: out.ids.map((id) => chatText(id, memory)).join(' '), chips: chipsFor(out), end: out.ids.includes('bye') }
+  return { ...out, text: out.ids.map((id) => chatText(id, memory)).join(' '), chips: chipsFor(out), end: out.ids.includes('bye'), draft: draftOf(memory) }
 }
 
 /** The chat's opening message. */
@@ -445,10 +717,13 @@ export const CHIPS = {
   business: ['Clinic', 'Salon', 'Real estate', 'Auto shop', 'Restaurant', 'Other'],
   channel: ['Phone', 'Website', 'WhatsApp', 'All of them'],
   unclear: ['What it does for my business', 'Prices', 'Bookings', 'WhatsApp and website'],
+  confirm: ['Yes', 'No'],
 }
+const YES_NO_STEPS = ['book-alt', 'book-name-ok', 'book-contact-ok', 'book-final']
 function chipsFor({ ctx, ids }) {
   if (ctx.awaiting === 'business') return CHIPS.business
   if (ctx.awaiting === 'channel') return CHIPS.channel
+  if (YES_NO_STEPS.includes(ctx.awaiting)) return CHIPS.confirm
   if (ids.includes('unclear') || ids.includes('offtopic')) return CHIPS.unclear
   return []
 }

@@ -7,15 +7,18 @@ import { canListen, listenOnce } from './speech.js'
 
 // The free voice demo on /demos: a 3D carousel of Deskavo's four voices, run like a phone call.
 // One tap starts the call: the voice says hello, then listens, answers and listens again, until the
-// visitor taps End call, says goodbye, or stays quiet twice. The browser turns speech into text and
+// visitor taps End call or says goodbye (after two silences, answer buttons take over). The browser turns speech into text and
 // the demo agent (packages/shared/siteCopy/demoAgent.js) picks the answer, remembering the business
 // and a booking in progress; the answer plays as clips recorded once in that voice (public/demo-voice,
 // scripts/record-demo-voices.js). No AI or speech service is called by Deskavo, so a call costs
 // nothing. A finished booking shows as a demo card (never saved). Without speech recognition
-// (e.g. Safari), answer buttons stand in.
+// (e.g. Safari), answer buttons stand in; they also appear when the browser hears nothing for a
+// while (iPhone recognition is unreliable). One audio element is unlocked by the Start call tap and
+// reused for every clip, because iPhone browsers only play sound started by a tap.
 
 const clip = (voice, id) => `/demo-voice/${voice}/${id}.mp3`
-const QUIET_LIMIT = 2 // silences in a row before the call ends
+const QUIET_LIMIT = 2 // silences in a row before answer buttons take over
+const TAP_AFTER_MS = 8000 // listening this long without words shows answer buttons
 
 export function VoiceDemo() {
   const [index, setIndex] = useState(0)
@@ -24,7 +27,10 @@ export function VoiceDemo() {
   const [said, setSaid] = useState('') // read to screen readers only
   const [note, setNote] = useState(null)
   const [card, setCard] = useState(null)
+  const [draft, setDraft] = useState(null) // the request filling in, shown while the voice asks
   const [chips, setChips] = useState(CHIPS.start)
+  const [taps, setTaps] = useState(false)
+  const tapTimer = useRef(null)
   const audio = useRef(null)
   const stopListening = useRef(null)
   const call = useRef({ on: false, quiet: 0 })
@@ -34,6 +40,7 @@ export function VoiceDemo() {
 
   function endCall() {
     call.current = { on: false, quiet: 0 }
+    clearTimeout(tapTimer.current)
     audio.current?.pause()
     stopListening.current?.()
     setInCall(false)
@@ -45,9 +52,12 @@ export function VoiceDemo() {
     if (!call.current.on || !listenable) return setState('idle')
     setState('listening')
     let heard = false
+    clearTimeout(tapTimer.current)
+    tapTimer.current = setTimeout(() => setTaps(true), TAP_AFTER_MS)
     stopListening.current = listenOnce({
       onText: (text) => {
         heard = true
+        clearTimeout(tapTimer.current)
         call.current.quiet = 0
         answer(text)
       },
@@ -60,8 +70,9 @@ export function VoiceDemo() {
       onEnd: () => {
         if (heard || !call.current.on) return
         call.current.quiet += 1
-        if (call.current.quiet >= QUIET_LIMIT) endCall()
-        else listen()
+        if (call.current.quiet < QUIET_LIMIT) return listen()
+        clearTimeout(tapTimer.current)
+        setTaps(true) // stop listening; the visitor answers by tapping (or ends the call)
       },
     })
   }
@@ -69,14 +80,16 @@ export function VoiceDemo() {
   /** Say the lines one after another, then listen again (or hang up after goodbye). */
   function play(ids, end = false) {
     stopListening.current?.()
+    clearTimeout(tapTimer.current)
     audio.current?.pause()
     setSaid(`${voice.name}: ${ids.map((id) => voiceText(id, voice.name)).join(' ')}`)
     setState('speaking')
     const next = (i) => {
       if (!call.current.on) return
       if (i >= ids.length) return end ? endCall() : listen()
-      const a = new Audio(clip(voice.key, ids[i]))
+      const a = audio.current ?? new Audio()
       audio.current = a
+      a.src = clip(voice.key, ids[i])
       a.onended = () => next(i + 1)
       a.onerror = () => next(i + 1)
       try {
@@ -91,6 +104,7 @@ export function VoiceDemo() {
   function answer(text) {
     const r = reply(memory.current, text)
     memory.current = r.ctx
+    setDraft(r.draft)
     if (r.card) setCard(r.card)
     setChips(r.chips.length ? r.chips : CHIPS.start)
     play(r.ids, r.end)
@@ -101,8 +115,11 @@ export function VoiceDemo() {
     call.current = { on: true, quiet: 0 }
     memory.current = newConversation()
     setCard(null)
+    setDraft(null)
     setChips(CHIPS.start)
+    setTaps(false)
     setInCall(true)
+    audio.current = new Audio() // made inside the tap, so iPhone lets it play every clip of the call
     play(['greeting'])
   }
 
@@ -172,8 +189,8 @@ export function VoiceDemo() {
       {note && <p role="status" className="mt-1 text-[13px] text-due-ink">{note}</p>}
       <p className="sr-only" aria-live="polite">{said}</p>
 
-      {/* Browsers that can't listen: answer by tapping instead. */}
-      {!listenable && inCall && (
+      {/* Browsers that can't listen, or didn't hear anything: answer by tapping instead. */}
+      {inCall && (!listenable || taps) && (
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           {chips.map((c) => (
             <button key={c} type="button" onClick={() => answer(c)} className="min-h-11 rounded-pill border-[0.5px] border-line-3 bg-page px-3.5 text-[13px] text-text hover:bg-soft-2 focus-visible:outline-2 focus-visible:outline-blue">
@@ -182,7 +199,7 @@ export function VoiceDemo() {
           ))}
         </div>
       )}
-      {card && <BookingCard booking={card} className="mx-auto mt-5" />}
+      {card ? <BookingCard booking={card} className="mx-auto mt-5" /> : draft && <BookingCard booking={draft} draft className="mx-auto mt-5" />}
       <p className="mt-4 text-xs text-text-2">{FREE_DEMOS.speechNote}</p>
     </div>
   )

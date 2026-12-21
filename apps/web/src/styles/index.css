@@ -184,11 +184,7 @@
 
 /* Pricing page (pages/Pricing.jsx): pale page with faint rules, and a pastel wash with a faint
    pattern at the top of each card that fades into white. */
-.price-page {
-  background:
-    linear-gradient(90deg, rgb(16 17 18 / 0.035) 1px, transparent 1px) 0 0 / 120px 100%,
-    linear-gradient(to bottom, #f6f7fb, #fbfbfd 60%, var(--color-page));
-}
+.price-page { background: linear-gradient(180deg, #6fb6f4 0, #a7d1f6 380px, #e2ecf6 640px, #f5f7fa 900px, var(--color-page)); } /* the demos page's sky */
 .price-wash {
   background: var(--wash);
   -webkit-mask: linear-gradient(to bottom, #000 30%, transparent);
@@ -229,24 +225,31 @@
 /* Trust page (features/landing/TrustSection.jsx): the hero's sky blue with soft light drifting
    behind the words, fading into the footer's navy, where two slow glows move. Transform and opacity
    only; still with Reduce Motion. */
-.trust-sky { background: linear-gradient(180deg, #6fb6f4 0, #8ec4f6 35%, #c9e0f7 62%, #5f86c9 84%, #071b33 100%); }
-.trust-blob { position: absolute; border-radius: 9999px; filter: blur(60px); will-change: transform; }
-.trust-blob-a { width: 42rem; height: 42rem; left: -10rem; top: -8rem; background: rgb(255 255 255 / 0.55); animation: trust-drift-a 22s ease-in-out infinite alternate; }
-.trust-blob-b { width: 34rem; height: 34rem; right: -8rem; top: 4rem; background: rgb(253 214 190 / 0.7); animation: trust-drift-b 26s ease-in-out infinite alternate; }
-.trust-blob-c { width: 30rem; height: 30rem; left: 35%; top: 18rem; background: rgb(55 101 235 / 0.35); animation: trust-drift-a 30s ease-in-out infinite alternate-reverse; }
+.trust-sky { background: linear-gradient(180deg, #6fb6f4 0, #a7d1f6 380px, #e2ecf6 72%, #8fb0dd 88%, #071b33 100%); }
 @keyframes trust-drift-a { to { transform: translate3d(9rem, 5rem, 0) scale(1.12); } }
 @keyframes trust-drift-b { to { transform: translate3d(-8rem, 7rem, 0) scale(0.9); } }
 .trust-night { background: #071b33; }
 .trust-glow { position: absolute; border-radius: 9999px; filter: blur(90px); opacity: 0.5; will-change: transform; }
 .trust-glow-a { width: 40rem; height: 40rem; left: -14rem; top: 10%; background: #266df0; animation: trust-drift-a 28s ease-in-out infinite alternate; }
-.trust-glow-b { width: 36rem; height: 36rem; right: -12rem; top: 48%; background: #6b46d9; animation: trust-drift-b 32s ease-in-out infinite alternate; }
+.trust-glow-b { width: 36rem; height: 36rem; right: -12rem; top: 48%; background: #6fb6f4; animation: trust-drift-b 32s ease-in-out infinite alternate; }
 .trust-tile { background: linear-gradient(160deg, rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.03)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); backdrop-filter: blur(6px); }
 .trust-num { color: #fff; }
 .trust-num-blue { background: linear-gradient(160deg, #3765eb, #1d3f9e); }
-.trust-num-violet { background: linear-gradient(160deg, #8b5cf6, #4c2fa3); }
+.trust-num-deep { background: linear-gradient(160deg, #266df0, #141342); }
 .trust-num-peach { background: linear-gradient(160deg, #f6b48f, #d0683f); }
 .trust-num-sky { background: linear-gradient(160deg, #6fb6f4, #2f6fbf); }
-@media (prefers-reduced-motion: reduce) { .trust-blob, .trust-glow { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .trust-glow { animation: none; } }
+.bill-stage { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem; }
+.bill-card { height: 20rem; }
+@media (max-width: 767px) {
+  .bill-stage { position: relative; display: block; height: 21rem; perspective: 1400px; }
+  .bill-card { position: absolute; top: 0.5rem; left: 50%; width: 14.5rem; height: 20rem; margin-left: -7.25rem; transition: transform 0.5s cubic-bezier(.2,.8,.2,1), opacity 0.5s; box-shadow: 0 30px 50px -30px rgb(0 0 0 / 0.6); }
+  .bill-on { transform: translateX(0) rotateY(0) scale(1); opacity: 1; z-index: 3; }
+  .bill-left { transform: translateX(-30%) rotateY(38deg) scale(0.78); opacity: 0.85; z-index: 2; cursor: pointer; }
+  .bill-right { transform: translateX(30%) rotateY(-38deg) scale(0.78); opacity: 0.85; z-index: 2; cursor: pointer; }
+  .bill-away { transform: scale(0.6); opacity: 0; z-index: 1; pointer-events: none; }
+}
+@media (prefers-reduced-motion: reduce) { .bill-card { transition: none; } }
 @media (max-width: 639px) { .trust-tile { backdrop-filter: none; } }
 /* Free demos page (features/demos/free): the hero's sky into the light page, and the voice carousel,
    after Bland's: the current card flat in front, its neighbours turned away in 3D, each with a slowly
@@ -757,7 +760,7 @@
 }
 .agents-tab { background: rgb(255 255 255 / 0.72); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.9); transition: background-color 300ms ease, color 300ms ease, box-shadow 300ms ease; }
 .agents-tab:hover { background: #fff; }
-.agents-tab-on, .agents-tab-on:hover { background: var(--color-navy); color: #fff; box-shadow: 0 10px 24px -12px rgb(20 19 66 / 0.6); }
+.agents-tab-on, .agents-tab-on:hover { background: var(--color-navy); color: #fff; box-shadow: none; }
 .agents-badge { background: #e3f6ec; color: #1f7a4d; }
 .agents-badge-soon { background: #fff1e0; color: #a35a0c; }
 .agents-tab-on .agents-badge { background: rgb(255 255 255 / 0.16); color: #fff; }
