@@ -173,3 +173,34 @@ export function checkWhen(text, { now = new Date(), timeZone = 'America/Toronto'
 
   return { ok: true, label: `${longEn(year, month, day)}${time ? `, ${time.words}` : ''}`, labelFr: `${longFr(year, month, day)}${time ? `, ${time.words}` : ''}` }
 }
+
+const DAY_WORDS = new RegExp(`\\b(day after tomorrow|tomorrow|today|this|next|coming|on|at|in the)\\b|${WEEKDAYS.map((re) => re.source).join('|')}`, 'gi')
+
+/**
+ * checkWhen for a phone call: "Thursday at 1 pm" and "tomorrow" get their date, so the caller can
+ * hear the day and the date together. Also returns weekday ('thu', or null when no day was named)
+ * and minutes (since midnight, only when am or pm was said).
+ */
+export function checkSpokenWhen(text, { now = new Date(), timeZone = 'America/Toronto' } = {}) {
+  let words = String(text ?? '').trim()
+  if (/\byesterday\b/i.test(words)) return fail('That day has already passed.', 'Ce jour est déjà passé.')
+  let rest = ''
+  if (!dateIn(words)) {
+    const t = partsIn(timeZone, now)
+    const named = WEEKDAYS.findIndex((re) => re.test(words))
+    const ahead = /\bday after tomorrow\b/i.test(words) ? 2 : /\btomorrow\b/i.test(words) ? 1 : TODAY.test(words) ? 0 : named === -1 ? null : (named - weekday(t.year, t.month, t.day) + 7) % 7 || 7
+    if (ahead === null) return { ...checkWhen(words, { now, timeZone }), weekday: null, minutes: null }
+    const d = new Date(Date.UTC(t.year, t.month - 1, t.day + ahead))
+    rest = words.replace(DAY_WORDS, ' ').replace(/[\s,]+/g, ' ').trim()
+    words = `${d.getUTCDate()} ${MONTH_EN[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${rest}`
+  }
+  const out = checkWhen(words, { now, timeZone })
+  if (!out.ok) return out
+  const time = timeIn(words)
+  return {
+    ...out,
+    label: time || !rest ? out.label : `${out.label}, ${rest}`, // "Thursday 24 December 2026, morning"
+    weekday: out.label.slice(0, 3).toLowerCase(),
+    minutes: time && /m/i.test(time.words) ? time.hour * 60 + time.minute : null,
+  }
+}

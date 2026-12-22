@@ -104,13 +104,16 @@ describe('landing content', () => {
     await user.click(within(demos).getByRole('button', { name: 'Start a call with Rebecca' }))
     expect(within(demos).getByRole('button', { name: 'End call' })).toBeInTheDocument()
     await user.click(within(demos).getAllByRole('button', { name: 'How much is it?' })[0]) // the call's, first on the page
-    expect(within(demos).getByText(/Plans are monthly, in Canadian dollars before tax\./)).toHaveClass('sr-only') // no caption on screen
+    expect(within(demos).getByText(/Plans start at 39 Canadian dollars a month, before tax\./)).toHaveClass('sr-only') // no caption on screen
     // Both chats answer as Deskavo and remember the business.
     const site = within(demos).getByRole('region', { name: 'Website Lead Desk demo' })
     await user.type(within(site).getByLabelText('Message Deskavo'), 'i have a dental clinic, how can this help me{Enter}')
-    expect(await within(site).findByText(/^For your dental clinic, I answer patients’ calls/)).toBeInTheDocument()
-    await user.click(within(site).getByRole('button', { name: 'Phone' }))
-    expect(await within(site).findByText(/Then the AI Receptionist is the best fit/)).toBeInTheDocument()
+    expect(await within(site).findByText(/^For your dental clinic, I answer patients’ general questions/)).toBeInTheDocument()
+    // It asks about the problem and how they manage today before it suggests a plan.
+    await user.click(within(site).getByRole('button', { name: 'Appointment requests' }))
+    await user.click(await within(site).findByRole('button', { name: 'Someone answers' }))
+    await user.click(await within(site).findByRole('button', { name: 'Phone' }))
+    expect(await within(site).findByText(/The AI Receptionist fits you best/)).toBeInTheDocument()
     const wa = within(demos).getByRole('region', { name: 'WhatsApp Lead Desk demo' })
     await user.type(within(wa).getByLabelText('Message Deskavo on WhatsApp'), 'tell me a joke{Enter}')
     expect(await within(wa).findByText(/I can only help with questions about Deskavo/)).toBeInTheDocument()

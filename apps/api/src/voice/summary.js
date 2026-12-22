@@ -33,30 +33,30 @@ async function find({ call }, { db }) {
   return { leads: rows.map((r) => ({ id: r.id, request: r.request, kind: r.idempotency_key === keyUuid(`${call.callSid}:demo_request`) ? 'demo_request' : 'callback' })) }
 }
 
+/** Without the model there is no summary: callers are told no transcript is kept, so their words are not stored. */
 function plainSummary(transcript) {
-  const said = transcript.filter((t) => t.role === 'caller').map((t) => t.text).join(' ').replace(/\s+/g, ' ').trim()
-  return { summary: said ? `Caller said: "${said.slice(0, 300)}"` : 'The caller did not say anything.', nextStep: 'Call back' }
+  return { summary: transcript.some((t) => t.role === 'caller') ? 'Not available for this call.' : 'The caller did not say anything.', nextStep: 'Call back' }
 }
 
-async function summarize({ transcript }, { model, log }) {
+async function summarize({ transcript, leads }, { model, log }) {
   const callerSpoke = transcript.some((t) => t.role === 'caller')
   if (!model || !callerSpoke) return { summary: plainSummary(transcript) }
   try {
     const out = await model.generate({
-      system: 'You summarize a phone call between a caller and the AI receptionist of Deskavo (an AI front desk product). Write a factual summary in at most two short sentences: who called, what they wanted, what was agreed. No invented details. nextStep: the team\'s next action in a few words.',
-      input: { transcript: transcript.slice(-40) },
+      system: 'You summarize a phone call between a caller and the AI receptionist of Deskavo (an AI front desk product). Write a factual summary in at most two short sentences: who called, what they wanted, what happens next. A demo is only ever requested: never write that it was agreed, booked or scheduled. When a saved request is given, use its names, day and date, not the ones in the transcript. No invented details, and no phone numbers or email addresses. nextStep: the team\'s next action in a few words.',
+      input: { savedRequest: leads.map((l) => l.request).join('\n') || null, transcript: transcript.slice(-40) },
       schema: summarySchema,
       maxOutputTokens: 300,
     })
     return { summary: out }
   } catch (err) {
-    log(`voice: call summary fell back to plain text (${err?.status ?? err?.message ?? 'error'})`)
+    log(`voice: call summary was not written (${err?.status ?? err?.message ?? 'error'})`)
     return { summary: plainSummary(transcript) }
   }
 }
 
 // The bridge's reasons for a call that broke (agent_hung_up is a normal goodbye, not one of them).
-const FAILED = /^(agent_error|agent_unreachable|agent_closed|stream_error)/
+const FAILED = /^(agent_error|agent_unreachable|agent_closed|stream_error|connection_lost)/
 
 /** How the call ended, for the calls list. */
 function outcomeOf({ call, reason, leads, spoke }) {

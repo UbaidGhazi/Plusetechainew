@@ -4,7 +4,7 @@ import { WebSocket } from 'ws'
 import { createDb, migrate, seed, IDS, DEV_AUTH } from '@pulse/db'
 import { buildApp } from '../src/app.js'
 import { totp } from '../src/auth/totp.js'
-import { DEFAULT_HOURS, knowledgeForCall, openState, plansForCall, receptionistSettings, RECEPTIONIST_FUNCTIONS } from '../src/voice/receptionist.js'
+import { DEFAULT_HOURS, knowledgeForCall, openState, plansForCall, receptionistPrompt, receptionistSettings, RECEPTIONIST_FUNCTIONS } from '../src/voice/receptionist.js'
 import { createActionGraph, keyUuid, runAction } from '../src/voice/actions.js'
 import { createSummaryGraph } from '../src/voice/summary.js'
 import { signCallToken, twilioSignature, twiml, verifyCallToken } from '../src/voice/twilio.js'
@@ -31,7 +31,7 @@ beforeAll(async () => {
 afterAll(() => db?.close())
 
 let calls = 0
-const callOf = (over = {}) => ({ callSid: `CA-test-${++calls}`, businessId: PULSE, from: '+15550100123', test: false, timeZone: TZ, hours: DEFAULT_HOURS, canTransfer: true, memory: {}, ...over })
+const callOf = (over = {}) => ({ callSid: `CA-test-${++calls}`, businessId: PULSE, from: '+15550100123', test: false, timeZone: TZ, hours: DEFAULT_HOURS, canTransfer: true, memory: { businessChecked: true }, ...over })
 const leadsOf = async (callSid) => (await db.query('select * from leads where idempotency_key = any($1::uuid[])', [['demo_request', 'callback', 'no_details', 'missed'].map((k) => keyUuid(`${callSid}:${k}`))])).rows
 
 describe('what the receptionist knows', () => {
@@ -59,11 +59,27 @@ describe('what the receptionist knows', () => {
     expect(text).not.toMatch(/C\$50|Heures/)
   })
 
+  it('never outgrows what Deepgram reads: website text makes room for the rules and the call so far', () => {
+    const knowledge = Array.from({ length: 40 }, (_, i) => `## Fact ${i}\n${'x'.repeat(600)}`).join('\n\n')
+    const soFar = Array.from({ length: 40 }, (_, i) => ({ role: 'caller', text: `line ${i} ${'y'.repeat(300)}` }))
+    const prompt = receptionistPrompt({ knowledge, hours: null, timeZone: TZ, soFar })
+    expect(prompt.length).toBeLessThan(25_000)
+    expect(prompt).toContain('line 39')
+    expect(prompt).toContain('Construction and trades')
+    expect(prompt).toContain('## Fact 0\n')
+    expect(prompt).not.toContain('## Fact 39')
+    expect(prompt.endsWith('x'.repeat(600))).toBe(true) // whole passages
+  })
+
   it("speaks Twilio's audio both ways and lists every action", () => {
-    const s = receptionistSettings({ prompt: 'p', greeting: 'g', geminiKey: 'k' })
+    const s = receptionistSettings({ prompt: 'p', greeting: 'g' })
     expect(s.audio).toEqual({ input: { encoding: 'mulaw', sample_rate: 8000 }, output: { encoding: 'mulaw', sample_rate: 8000, container: 'none' } })
-    expect(s.agent.think.functions.map((f) => f.name)).toEqual(RECEPTIONIST_FUNCTIONS.map((f) => f.name))
-    expect(s.agent.think.endpoint.headers['x-goog-api-key']).toBe('k')
+    // The backup model has the same instructions and actions as the first.
+    expect(s.agent.think.map((m) => m.provider.model)).toEqual(['gemini-3.5-flash-lite', 'claude-haiku-4-5'])
+    for (const think of s.agent.think) {
+      expect(think.endpoint).toBeUndefined() // Deepgram runs the models: no key of ours is sent
+      expect(think.functions.map((f) => f.name)).toEqual(RECEPTIONIST_FUNCTIONS.map((f) => f.name))
+    }
   })
 })
 
@@ -72,14 +88,14 @@ describe('the action graph', () => {
 
   it('saves one demo request per call, and a new time updates it', async () => {
     const call = callOf()
-    const first = await runAction(graph(), { name: 'book_demo', args: { name: 'Sam Lee', business_name: 'Lee Plumbing', phone: '(555) 010-0199', preferred_time: 'Tuesday 3 pm' }, call })
+    const first = await runAction(graph(), { name: 'book_demo', args: { caller_agreed: true, name: 'Sam Lee', business_name: 'Lee Plumbing', phone: '(555) 010-0199', preferred_time: 'Tuesday 3 pm' }, call })
     expect(first.content).toMatch(/^Saved\. .*will confirm the time/)
     let [lead] = await leadsOf(call.callSid)
     expect(lead).toMatchObject({ business_id: PULSE, channel: 'phone', contact_name: 'Sam Lee', contact_phone: '5550100199', status: 'new', next_action: 'Book the demo' })
     expect(lead.request).toMatch(/Preferred time: .*not confirmed/)
     expect(lead.request).toContain('Business: Lee Plumbing')
 
-    const again = await runAction(graph(), { name: 'book_demo', args: { name: 'Sam Lee', phone: '5550100199', preferred_time: 'Wednesday 10 am' }, call })
+    const again = await runAction(graph(), { name: 'book_demo', args: { caller_agreed: true, name: 'Sam Lee', phone: '5550100199', preferred_time: 'Wednesday 10 am' }, call })
     expect(again.content).toMatch(/^Updated\./)
     const rows = await leadsOf(call.callSid)
     expect(rows).toHaveLength(1)
@@ -91,17 +107,65 @@ describe('the action graph', () => {
   it('asks again for a date that does not exist, or missing details, and saves nothing', async () => {
     const call = callOf()
     expect((await runAction(graph(), { name: 'book_demo', args: { name: 'Sam', phone: '5550100199', preferred_time: 'February 30 at 3 pm' }, call })).content).toMatch(/Ask the caller for another day and time/)
-    expect((await runAction(graph(), { name: 'book_demo', args: { name: 'Sam', preferred_time: 'Tuesday' }, call })).content).toMatch(/phone number or an email/)
+    expect((await runAction(graph(), { name: 'book_demo', args: { name: 'Sam', preferred_time: 'Tuesday' }, call })).content).toMatch(/number they are calling from/)
     expect((await runAction(graph(), { name: 'take_message', args: { name: 'Sam', phone: '12', reason: 'x' }, call })).content).toMatch(/does not look complete/)
     expect(await leadsOf(call.callSid)).toHaveLength(0)
+  })
+
+  it("asks for the caller's own name when it was given the business name, but only once", async () => {
+    const call = callOf({ callSid: 'CA-own-name' })
+    const args = { caller_agreed: true, name: 'Gus Gardens', business_name: 'gus gardens', phone: '5550100172', preferred_time: 'Friday 11 am' }
+    expect((await runAction(graph(), { name: 'book_demo', args, call })).content).toMatch(/Nothing is saved yet.*who you are speaking with/)
+    expect((await runAction(graph(), { name: 'book_demo', args, call })).content).toMatch(/^Saved/) // the owner's name is the business name
+  })
+
+  it('takes the number the caller is calling from, and does not get stuck on an email address', async () => {
+    const call = callOf({ callSid: 'CA-reach' })
+    const demo = { name: 'Sande', business_name: 'Norvan Construction', preferred_time: 'Thursday at 1 pm' }
+    const run = async (args, c = call) => (await runAction(graph(), { name: 'book_demo', args: { ...demo, ...args }, call: c })).content
+    expect(await run({ email: 'norvan constructions gmail' })).toMatch(/Do not ask for it again: ask if the team can reach them on the number they are calling from/)
+    expect(await run({ email: 'norvan constructions gmail' }, callOf({ from: null }))).toMatch(/ask for a phone number instead/)
+    expect(await run({ use_calling_number: true })).toMatch(/Norvan Construction .*letters.*the number they are calling from, Thursday \d+ \w+ \d{4}, 1 pm/)
+    expect(await run({ use_calling_number: true, email: 'half an address', caller_agreed: true })).toMatch(/^Saved.*Thursday \d+ \w+ \d{4}, 1 pm/)
+    const [lead] = await leadsOf('CA-reach')
+    expect(lead).toMatchObject({ contact_name: 'Sande', contact_phone: '15550100123', contact_email: null })
+  })
+
+  it('reminds the AI once when it leaves out the business name', async () => {
+    const call = callOf({ callSid: 'CA-business', memory: {} })
+    const args = { caller_agreed: true, name: 'Sam', phone: '5550100199', preferred_time: 'Tuesday 3 pm' }
+    expect((await runAction(graph(), { name: 'book_demo', args, call })).content).toMatch(/^Nothing is saved yet: business_name is missing/)
+    expect((await runAction(graph(), { name: 'book_demo', args, call })).content).toMatch(/^Saved/)
+  })
+
+  it('does not take a demo when the team is closed', async () => {
+    const at = async (preferred_time) => (await runAction(graph(), { name: 'book_demo', args: { name: 'Sam', phone: '5550100199', preferred_time }, call: callOf() })).content
+    expect(await at('Saturday 1 pm')).toMatch(/closed then.*another day and time/)
+    expect(await at('Tuesday 7 pm')).toMatch(/closed then/)
+    expect(await at('yesterday at 5 pm')).toMatch(/already passed/)
+    expect(await at('Tuesday morning')).toMatch(/Tuesday \d+ \w+ \d{4}, morning/)
+  })
+
+  it('saves nothing until the caller has heard the details and agreed', async () => {
+    const call = callOf({ callSid: 'CA-consent' })
+    const count = async () => (await db.query('select count(*)::int as n from leads')).rows[0].n
+    const before = await count()
+    const demo = { name: 'Gus', phone: '5550100172', preferred_time: 'Friday 11 am' }
+    for (const args of [demo, { ...demo, caller_agreed: false }, { ...demo, caller_agreed: 'yes' }]) {
+      expect((await runAction(graph(), { name: 'book_demo', args, call })).content).toMatch(/^Nothing is saved yet\. .*Gus.*Friday/)
+    }
+    expect((await runAction(graph(), { name: 'take_message', args: { name: 'Gus', phone: '5550100172', reason: 'Pricing' }, call })).content).toMatch(/^Nothing is saved yet/)
+    expect(await count()).toBe(before)
+    expect((await runAction(graph(), { name: 'book_demo', args: { ...demo, caller_agreed: true }, call })).content).toMatch(/^Saved/)
+    expect(await count()).toBe(before + 1)
   })
 
   it('takes a message and puts the recommended plan on the demo request', async () => {
     const call = callOf()
     const advice = await runAction(graph(), { name: 'suggest_plan', args: { channels: ['phone', 'website'], monthly_call_minutes: 200 }, call })
     expect(advice.content).toMatch(/offer to book a free demo/)
-    await runAction(graph(), { name: 'take_message', args: { name: 'Ana', phone: '555 010 0142', reason: 'Wants pricing for two locations' }, call })
-    await runAction(graph(), { name: 'book_demo', args: { name: 'Ana', email: 'ana@example.test', preferred_time: 'Thursday 11 am' }, call })
+    await runAction(graph(), { name: 'take_message', args: { caller_agreed: true, name: 'Ana', phone: '555 010 0142', reason: 'Wants pricing for two locations' }, call })
+    await runAction(graph(), { name: 'book_demo', args: { caller_agreed: true, name: 'Ana', email: 'ana@example.test', preferred_time: 'Thursday 11 am' }, call })
     const rows = await leadsOf(call.callSid)
     expect(rows.map((r) => r.next_action).sort()).toEqual(['Book the demo', 'Call back'])
     expect(rows.find((r) => r.next_action === 'Book the demo').request).toMatch(/Recommended: /)
@@ -123,7 +187,7 @@ describe('after the call', () => {
 
   it('adds the summary to the lead the call made', async () => {
     const call = callOf()
-    await runAction(createActionGraph({ db, now: () => MONDAY_3PM }), { name: 'take_message', args: { name: 'Ana', phone: '5550100142', reason: 'Pricing' }, call })
+    await runAction(createActionGraph({ db, now: () => MONDAY_3PM }), { name: 'take_message', args: { caller_agreed: true, name: 'Ana', phone: '5550100142', reason: 'Pricing' }, call })
     const model = { generate: async () => ({ summary: 'Ana asked about pricing and wants a call back.', nextStep: 'Call back' }) }
     await summaries(model).invoke({ call, transcript: [{ role: 'caller', text: 'Hi, pricing please' }] })
     const [lead] = await leadsOf(call.callSid)
@@ -135,7 +199,8 @@ describe('after the call', () => {
     await summaries().invoke({ call: spoke, transcript: [{ role: 'caller', text: 'What do you do?' }, { role: 'agent', text: 'Deskavo answers…' }] })
     const [lead] = await leadsOf(spoke.callSid)
     expect(lead).toMatchObject({ contact_name: 'Caller', contact_phone: '+15550100123', next_action: 'Call back' })
-    expect(lead.request).toMatch(/Caller said: "What do you do\?"/)
+    expect(lead.request).toMatch(/Call summary: Not available/)
+    expect(lead.request).not.toContain('What do you do') // callers are told no transcript is kept
 
     const silent = callOf()
     await summaries().invoke({ call: silent, transcript: [] })
@@ -156,7 +221,7 @@ describe('after the call', () => {
   it('records every call: length, outcome and summary, without the transcript', async () => {
     const call = callOf({ startedAt: MONDAY_3PM })
     const leadMailer = mailer()
-    await runAction(createActionGraph({ db, leadMailer, now: () => MONDAY_3PM }), { name: 'book_demo', args: { name: 'Sam', phone: '5550100199', preferred_time: 'Tuesday 3 pm' }, call })
+    await runAction(createActionGraph({ db, leadMailer, now: () => MONDAY_3PM }), { name: 'book_demo', args: { caller_agreed: true, name: 'Sam', phone: '5550100199', preferred_time: 'Tuesday 3 pm' }, call })
     const model = { generate: async () => ({ summary: 'Sam booked a demo for Tuesday.', nextStep: 'Confirm' }) }
     await createSummaryGraph({ db, model, leadMailer }).invoke({ call, transcript: [{ role: 'caller', text: 'secret words' }], reason: 'agent_hung_up', endedAt: MONDAY_3PM + 154_000 })
     const row = await callRow(call.callSid)
@@ -176,7 +241,7 @@ describe('after the call', () => {
     expect((await callRow(call.callSid)).outcome).toBe('no_details')
 
     const test = callOf({ test: true })
-    await runAction(createActionGraph({ db, leadMailer, now: () => MONDAY_3PM }), { name: 'take_message', args: { name: 'Ana', phone: '5550100142', reason: 'x' }, call: test })
+    await runAction(createActionGraph({ db, leadMailer, now: () => MONDAY_3PM }), { name: 'take_message', args: { caller_agreed: true, name: 'Ana', phone: '5550100142', reason: 'x' }, call: test })
     expect(leadMailer.queued.filter((j) => j.kind === 'phone_message')).toHaveLength(0)
   })
 
@@ -196,7 +261,7 @@ describe('after the call', () => {
     expect((await callRow(call.callSid)).outcome).toBe('transferred')
     // Nobody answered: the caller is back with the agent and leaves a message.
     const back = { ...call, startedAt: MONDAY_3PM + 90_000, memory: {} }
-    await runAction(createActionGraph({ db, now: () => MONDAY_3PM }), { name: 'take_message', args: { name: 'Lee', phone: '5550100177', reason: 'Pricing' }, call: back })
+    await runAction(createActionGraph({ db, now: () => MONDAY_3PM }), { name: 'take_message', args: { caller_agreed: true, name: 'Lee', phone: '5550100177', reason: 'Pricing' }, call: back })
     await createSummaryGraph({ db }).invoke({ call: back, transcript: [{ role: 'caller', text: 'Ok' }], reason: 'agent_hung_up', endedAt: MONDAY_3PM + 180_000 })
     const { rows } = await db.query('select * from receptionist_calls where call_sid = $1', [call.callSid])
     expect(rows).toHaveLength(1)
@@ -284,7 +349,8 @@ describe('routes', () => {
     })
 
   it('answers a signed call with a stream to the agent, and refuses an unsigned one', async () => {
-    const params = { CallSid: 'CA-route-1', From: '+15550100123', To: '+15550100999' }
+    // Its own number: the calls saved above, at the real time, must not count towards this one's hourly limit.
+    const params = { CallSid: 'CA-route-1', From: '+15550100124', To: '+15550100999' }
     expect((await fromTwilio('/api/voice/twilio/incoming', params, false)).statusCode).toBe(403)
     const forged = await app.inject({ method: 'POST', url: '/api/voice/twilio/incoming', payload: form(params), headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-twilio-signature': twilioSignature('wrong', `${PUBLIC}/api/voice/twilio/incoming`, params) } })
     expect(forged.statusCode).toBe(403)
@@ -293,7 +359,7 @@ describe('routes', () => {
     expect(res.headers['content-type']).toMatch(/text\/xml/)
     expect(res.body).toContain('<Stream url="wss://voice.example.test/api/voice/stream">')
     const token = res.body.match(/name="token" value="([^"]+)"/)[1]
-    expect(verifyCallToken(SECRET, token, { now: MONDAY_3PM })).toMatchObject({ c: 'CA-route-1', f: '+15550100123' })
+    expect(verifyCallToken(SECRET, token, { now: MONDAY_3PM })).toMatchObject({ c: 'CA-route-1', f: '+15550100124' })
   })
 
   it('an unanswered transfer goes back to the agent, which offers a callback', async () => {
@@ -358,7 +424,7 @@ describe('routes', () => {
     const settings = agent.sent[0]
     expect(settings.type).toBe('Settings')
     expect(settings.agent.greeting).toMatch(/Deskavo/)
-    expect(settings.agent.think.prompt).toMatch(/TEAM HOURS/)
+    expect(settings.agent.think[0].prompt).toMatch(/TEAM HOURS/)
 
     agent.json({ type: 'SettingsApplied' })
     agent.emit('message', Buffer.from([1, 2, 3]), true)
@@ -377,16 +443,16 @@ describe('routes', () => {
     const body = res.json()
     const spam = body.calls.find((c) => c.callSid === 'CA-spam-0')
     expect(spam).toMatchObject({ callerPhone: '•••• 0555', durationSeconds: 30, outcome: 'no_details' })
-    expect(spam.estimatedCostUsd).toBeCloseTo(0.0735)
+    expect(spam.estimatedCostUsd).toBeCloseTo(0.0835)
     expect(JSON.stringify(body)).not.toContain('5550100555')
-    expect(body.rates).toEqual({ deepgram: 0.065, twilio: 0.0085 })
+    expect(body.rates).toEqual({ deepgram: 0.075, twilio: 0.0085 })
     // The month total adds Twilio only for phone calls: test calls cost Deepgram minutes alone.
     const { rows: [m] } = await db.query(
       `select coalesce(sum(ceil(duration_seconds / 60.0)) filter (where test), 0)::int as t, coalesce(sum(ceil(duration_seconds / 60.0)) filter (where not test), 0)::int as p
          from receptionist_calls where business_id = $1 and started_at >= date_trunc('month', now())`,
       [PULSE],
     )
-    expect(body.month.estimatedCostUsd).toBeCloseTo((m.t + m.p) * 0.065 + m.p * 0.0085, 3)
+    expect(body.month.estimatedCostUsd).toBeCloseTo((m.t + m.p) * 0.075 + m.p * 0.0085, 2) // the API rounds to a tenth of a cent
   })
 
   it('the Agents page lists the three agents with this month’s use, for admins only', async () => {
@@ -434,11 +500,14 @@ describe('routes', () => {
     const { rows: log } = await db.query(`select details from activity_log where action = 'receptionist.voice_changed' order by id desc limit 1`)
     expect(log[0].details).toMatchObject({ mode: 'turns', rotation: ['helena', 'athena'] })
 
+    const NAMES = { helena: 'Trisha', andromeda: 'Sasha', athena: 'Rebecca' } // the website's names for the voices
     // Each new call takes the next voice; a caller back from an unanswered transfer keeps theirs.
     const r = createReceptionist({ db, knowledge: { published: async () => null }, businessId: PULSE, config: { secret: SECRET, geminiKey: 'g' }, now: () => MONDAY_3PM })
     const start = async (extra = {}) => {
       const token = signCallToken(SECRET, { c: `CA-voice-${Math.random()}`, t: 1, ...extra }, { now: MONDAY_3PM })
       const s = await r.hooks.start({ callSid: null, parameters: { token } })
+      expect(s.settings.agent.greeting).toContain(`I'm ${NAMES[s.context.voice]}, the AI receptionist`)
+      expect(s.settings.agent.think[0].prompt).toContain(`You are ${NAMES[s.context.voice]}, the AI receptionist`)
       return [s.context.voice, s.settings.agent.speak.provider.model]
     }
     expect(await start()).toEqual(['helena', 'aura-2-helena-en'])

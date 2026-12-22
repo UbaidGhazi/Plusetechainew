@@ -1,30 +1,44 @@
 import { randomUUID } from 'node:crypto'
+import { callbackNumber } from '@pulse/shared'
 import { openDeepgramAgent } from '@pulse/voice'
 import { createActionGraph, runAction } from './actions.js'
-import { VOICE_CHOICES, greetingFor, knowledgeForCall, receptionistPrompt, receptionistSettings, voiceModel } from './receptionist.js'
+import { DEFAULT_VOICE, VOICE_CHOICES, agentName, greetingFor, knowledgeForCall, receptionistPrompt, receptionistSettings, voiceModel } from './receptionist.js'
 import { createSummaryGraph } from './summary.js'
-import { SORRY, createTwilioClient, signCallToken, twiml, verifyCallToken } from './twilio.js'
+import { createTelnyxPhone } from './telnyx.js'
+import { SORRY, createTwilioPhone, signCallToken, verifyCallToken } from './twilio.js'
 
 // The receptionist's side of each call (docs/ai-receptionist-plan.md): the hooks the voice bridge
-// calls, and the TwiML the Twilio routes answer with.
+// calls, and the TwiML the phone routes answer with. The phone is Telnyx or Twilio.
 //
-// config: { deepgramKey, geminiKey, model?, voice?, secret, publicUrl?, twilio?: { accountSid, authToken, phone },
+// config: { deepgramKey, model?, voice?, secret, publicUrl?, telnyx?: { apiKey, publicKey, phone },
+//           twilio?: { accountSid, authToken, phone },
 //           staffNumber?, summaryModel? }
 // Phone numbers and transcripts never go to the logs.
 
 export const STREAM_PATH = '/api/voice/stream'
 const KNOWLEDGE_TTL_MS = 5 * 60_000
 const TRANSFER_TOKEN_TTL_MS = 3 * 3600_000
+const LIVE_TTL_MS = 2 * 60_000
 export const CALLS_PER_HOUR = 5
 
 export function createReceptionist({ db, knowledge, businessId, notifier = null, leadMailer = null, config, now = () => Date.now(), log = () => {}, openAgent = null }) {
-  const twilio = config.twilio ? createTwilioClient(config.twilio) : null
+  const phone = config.telnyx ? createTelnyxPhone(config.telnyx) : config.twilio ? createTwilioPhone(config.twilio) : null
   const actions = createActionGraph({ db, notifier, leadMailer, now })
   const summaries = createSummaryGraph({ db, model: config.summaryModel ?? null, notifier, leadMailer, log })
   const base = (config.publicUrl ?? '').replace(/\/$/, '')
   const streamUrl = base ? `${base.replace(/^http/, 'ws')}${STREAM_PATH}` : null
   let cached = { at: 0, text: '' }
   const samples = new Map() // voice key -> MP3 of the greeting
+  const live = new Map() // call sid -> { transcript, voice }, so a dropped call can carry on (memory only)
+  const used = new Map() // Telnyx stream token -> when it can be forgotten
+
+  /** Telnyx's stream does not name the call as its webhooks do, so its token works only once instead. */
+  function firstUse(streamToken, expiresAt) {
+    for (const [t, at] of used) if (at < now()) used.delete(t)
+    if (used.has(streamToken)) return false
+    used.set(streamToken, expiresAt)
+    return true
+  }
 
   async function knowledgeText() {
     if (now() - cached.at < KNOWLEDGE_TTL_MS) return cached.text
@@ -60,26 +74,40 @@ export function createReceptionist({ db, knowledge, businessId, notifier = null,
     return one?.voice ?? null
   }
 
+  const streamTwiml = ({ callSid, accountSid, from, resume, voice }) => {
+    const about = { c: callSid, f: from ?? null, ...(voice ? { v: voice } : {}) }
+    const dropped = resume === 'dropped' ? null : `${base}/api/voice/${phone.name}/dropped?token=${encodeURIComponent(token(about, TRANSFER_TOKEN_TTL_MS))}`
+    return phone.xml.stream(streamUrl, token({ ...about, ...(phone.name === 'telnyx' ? { a: accountSid } : {}), ...(resume ? { r: resume } : {}) }), dropped)
+  }
+
   const hooks = {
-    async start({ callSid, parameters }) {
+    async start({ callSid, parameters, transcript = [] }) {
       const payload = verifyCallToken(config.secret, parameters?.token, { now: now() })
       if (!payload) return null
-      if (!payload.t && payload.c !== callSid) return null // a token for another call
+      if (payload.a ? !firstUse(parameters.token, payload.e) : !payload.t && payload.c !== callSid) return null // a token for another call
       const { rows: [b] } = await db.query('select hours, time_zone as "timeZone" from businesses where id = $1', [businessId])
       if (!b) return null
-      const prompt = receptionistPrompt({ knowledge: await knowledgeText(), hours: b.hours, timeZone: b.timeZone, now: new Date(now()) })
-      const voice = await pickVoice(payload.v)
+      const dropped = payload.r === 'dropped' ? live.get(payload.c) : null
+      const soFar = (dropped?.transcript ?? []).slice(-40)
+      const voice = await pickVoice(payload.v ?? dropped?.voice)
+      const model = voiceModel(voice) ?? config.voice ?? DEFAULT_VOICE
+      const name = agentName(model)
+      live.set(payload.c, { transcript, voice })
+      transcript.push(...soFar)
+      const prompt = receptionistPrompt({ name, seesNumber: Boolean(callbackNumber(payload.f)), knowledge: await knowledgeText(), hours: b.hours, timeZone: b.timeZone, now: new Date(now()), soFar })
       return {
-        settings: receptionistSettings({ prompt, greeting: greetingFor(payload.r), geminiKey: config.geminiKey, model: config.model, voice: voiceModel(voice) ?? config.voice }),
+        settings: receptionistSettings({ prompt, greeting: greetingFor(payload.r, name), model: config.model, voice: model }),
         context: {
           callSid: payload.c,
+          accountSid: payload.a ?? null,
           voice,
           businessId,
           from: payload.f ?? null,
           test: Boolean(payload.t),
+          secondTry: payload.r === 'dropped',
           timeZone: b.timeZone,
           hours: b.hours,
-          canTransfer: Boolean(twilio && config.staffNumber && base),
+          canTransfer: Boolean(phone && config.staffNumber && base),
           startedAt: now(),
           memory: {},
         },
@@ -87,18 +115,22 @@ export function createReceptionist({ db, knowledge, businessId, notifier = null,
     },
     functionCall: ({ name, args, context }) => runAction(actions, { name, args, call: context }),
     async hangup(context) {
-      if (!context.test) await twilio?.updateCall(context.callSid, twiml.hangUp())
+      if (!context.test) await phone?.updateCall(context, phone.xml.hangUp())
     },
     async transfer(context) {
-      const action = `${base}/api/voice/twilio/transfer-result?token=${encodeURIComponent(token({ c: context.callSid, f: context.from, v: context.voice ?? undefined }, TRANSFER_TOKEN_TTL_MS))}`
+      const action = `${base}/api/voice/${phone.name}/transfer-result?token=${encodeURIComponent(token({ c: context.callSid, f: context.from, v: context.voice ?? undefined }, TRANSFER_TOKEN_TTL_MS))}`
       // The staff member hears why the caller wants a person before being connected.
-      const briefing = `${base}/api/voice/twilio/briefing?token=${encodeURIComponent(token({ c: context.callSid, w: context.memory.transferReason ?? null }, TRANSFER_TOKEN_TTL_MS))}`
-      await twilio.updateCall(context.callSid, twiml.dial(config.staffNumber, action, config.twilio.phone, briefing))
+      const briefing = `${base}/api/voice/${phone.name}/briefing?token=${encodeURIComponent(token({ c: context.callSid, w: context.memory.transferReason ?? null }, TRANSFER_TOKEN_TTL_MS))}`
+      await phone.updateCall(context, phone.xml.dial(config.staffNumber, action, phone.number, briefing))
     },
     async failed(context) {
-      if (!context.test) await twilio?.updateCall(context.callSid, twiml.sayAndHangUp(SORRY)).catch(() => {})
+      if (context.test) return
+      // Once per call the caller is put back through to a fresh agent; after that, the apology.
+      const next = context.secondTry ? phone?.xml.sayAndHangUp(SORRY) : streamTwiml({ ...context, resume: 'dropped' })
+      await phone?.updateCall(context, next).catch((err) => log(`voice: could not reach the caller after a failure (${err?.status ?? err?.name})`))
     },
     async ended({ context, transcript, reason }) {
+      setTimeout(() => live.get(context.callSid)?.transcript.length === transcript.length && live.delete(context.callSid), LIVE_TTL_MS).unref()
       await summaries.invoke({ call: context, transcript, reason, endedAt: now() })
     },
   }
@@ -106,12 +138,12 @@ export function createReceptionist({ db, knowledge, businessId, notifier = null,
   return {
     hooks,
     openAgent: openAgent ?? config.openAgent ?? (() => openDeepgramAgent(config.deepgramKey)),
-    canTakeCalls: Boolean(twilio && streamUrl),
-    authToken: config.twilio?.authToken ?? null,
+    canTakeCalls: Boolean(phone && streamUrl),
+    phone,
+    validRequest: (request) => phone.validRequest({ ...request, now: now() }),
     publicUrl: base,
     /** TwiML for a new call (or a caller coming back after an unanswered transfer). */
-    streamTwiml: ({ callSid, from, resume, voice }) =>
-      twiml.stream(streamUrl, token({ c: callSid, f: from ?? null, ...(resume ? { r: resume } : {}), ...(voice ? { v: voice } : {}) })),
+    streamTwiml,
     verifyToken: (t) => verifyCallToken(config.secret, t, { now: now() }),
     /**
      * Whether a call from this number is taken: not on VOICE_BLOCKED_NUMBERS, and at most
@@ -130,7 +162,7 @@ export function createReceptionist({ db, knowledge, businessId, notifier = null,
       const res = await (config.fetch ?? fetch)(`https://api.deepgram.com/v1/speak?model=${encodeURIComponent(voiceModel(key))}&encoding=mp3`, {
         method: 'POST',
         headers: { Authorization: `Token ${config.deepgramKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: greetingFor() }),
+        body: JSON.stringify({ text: greetingFor(null, agentName(voiceModel(key))) }),
         signal: AbortSignal.timeout(15_000),
       })
       if (!res.ok) throw Object.assign(new Error(`deepgram ${res.status}`), { status: res.status })

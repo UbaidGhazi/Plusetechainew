@@ -178,6 +178,8 @@ repeat updates the same lead. A changed demo time updates the lead's preferred t
 
 ### 2.6 Security
 
+- The phone number is on Telnyx (`apps/api/src/voice/telnyx.js`); Twilio still works. Telnyx requests are
+  checked against its Ed25519 signature with `TELNYX_PUBLIC_KEY`. Setup: `.env.example`.
 - Every Twilio request is checked against Twilio's signature (`X-Twilio-Signature`) with the Auth Token.
 - The bridge and the API sign their messages to each other with `VOICE_WEBHOOK_SECRET` (existing signing).
 - The media stream URL carries a one-time token from the incoming-call route; streams without it are closed.

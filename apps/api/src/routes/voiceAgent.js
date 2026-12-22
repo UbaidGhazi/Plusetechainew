@@ -1,67 +1,85 @@
 import { sendError } from '../errors.js'
-import { BUSY, validTwilioSignature, twiml } from '../voice/twilio.js'
+import { BUSY, twiml } from '../voice/twilio.js'
 import { STREAM_PATH } from '../voice/call.js'
 import { VOICE_CHOICES } from '../voice/receptionist.js'
 
 // AI receptionist routes (docs/ai-receptionist-plan.md, step 5).
 //
-//   POST /api/voice/twilio/incoming          Twilio: a call came in -> connect it to the voice bridge
-//   POST /api/voice/twilio/transfer-result   Twilio: the team's phone answered or not -> hang up, or back to the agent
-//   POST /api/voice/twilio/briefing          Twilio: what the staff member hears before a transfer connects
+//   POST /api/voice/<telnyx|twilio>/incoming         a call came in -> connect it to the voice bridge
+//   POST /api/voice/<telnyx|twilio>/transfer-result  the team's phone answered or not -> hang up, or back to the agent
+//   POST /api/voice/<telnyx|twilio>/briefing         what the staff member hears before a transfer connects
+//   POST /api/voice/<telnyx|twilio>/dropped          the audio broke off mid-call -> back to the agent, once
 //   POST /api/admin/voice/test-call          admins: a one-off token for the browser test phone
 //   GET  /api/admin/voice/calls              admins: the latest calls and this month's minutes and cost
 //
-// Every Twilio request must carry a valid X-Twilio-Signature for the public URL it was sent to.
-// receptionist is null when the voice agent is not configured: Twilio routes answer 503.
+// Every request from the phone company must carry its valid signature (voice/telnyx.js, voice/twilio.js).
+// receptionist is null when the voice agent is not configured: the phone routes answer 503.
 
 const TWIML = 'text/xml; charset=utf-8'
 const ENDED = new Set(['completed', 'answered'])
 
 export default async function voiceAgentRoutes(app, { receptionist, businessId = null, rateLimit = { max: 120, timeWindow: '1 minute' } }) {
-  // Twilio posts form fields; keep the parsed fields for the signature check (this plugin's routes only).
+  // Phone companies post form fields. Twilio signs the fields, Telnyx the exact body: keep both (this
+  // plugin's routes only).
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: 16_384 }, (request, body, done) => {
+    request.rawBody = body
     done(null, Object.fromEntries(new URLSearchParams(body)))
   })
 
-  function fromTwilio(request, reply) {
-    if (!receptionist?.canTakeCalls) {
-      sendError(reply, 503)
-      return false
+  const phoneRoute = { config: { access: 'visitor', rateLimit } }
+
+  // The same routes for each phone company; only the one that is set up answers.
+  for (const provider of ['telnyx', 'twilio']) {
+    const fromPhone = (request, reply) => {
+      if (!receptionist?.canTakeCalls || receptionist.phone.name !== provider) {
+        sendError(reply, 503)
+        return false
+      }
+      const { headers, rawBody, body } = request
+      if (!receptionist.validRequest({ url: `${receptionist.publicUrl}${request.url}`, headers, rawBody, body: body ?? {} })) {
+        request.log.warn(`voice: ${provider} request refused (signature)`)
+        sendError(reply, 403)
+        return false
+      }
+      return true
     }
-    const url = `${receptionist.publicUrl}${request.url}`
-    if (!validTwilioSignature(receptionist.authToken, url, request.body ?? {}, request.headers['x-twilio-signature'])) {
-      sendError(reply, 403)
-      return false
-    }
-    return true
+
+    app.post(`/api/voice/${provider}/incoming`, phoneRoute, async (request, reply) => {
+      if (!fromPhone(request, reply)) return reply
+      const { CallSid: callSid, AccountSid: accountSid, From: from } = request.body ?? {}
+      if (!callSid || (provider === 'telnyx' && !accountSid)) return sendError(reply, 400)
+      if (!(await receptionist.callAllowed(from))) return reply.type(TWIML).send(twiml.sayAndHangUp(BUSY))
+      return reply.type(TWIML).send(receptionist.streamTwiml({ callSid, accountSid, from }))
+    })
+
+    // Played to the staff member who answers a transfer, before the caller is connected.
+    app.post(`/api/voice/${provider}/briefing`, phoneRoute, async (request, reply) => {
+      if (!fromPhone(request, reply)) return reply
+      const payload = receptionist.verifyToken(request.query?.token)
+      if (!payload) return sendError(reply, 403)
+      return reply.type(TWIML).send(receptionist.phone.xml.briefing(payload.w))
+    })
+
+    // The call goes on after its audio stream ended without a hang-up: the connection broke.
+    app.post(`/api/voice/${provider}/dropped`, phoneRoute, async (request, reply) => {
+      if (!fromPhone(request, reply)) return reply
+      const { CallSid: callSid, AccountSid: accountSid } = request.body ?? {}
+      const payload = receptionist.verifyToken(request.query?.token)
+      if (!payload || payload.c !== callSid) return sendError(reply, 403)
+      request.log.warn('voice: the audio connection dropped, reconnecting the caller')
+      return reply.type(TWIML).send(receptionist.streamTwiml({ callSid, accountSid, from: payload.f, resume: 'dropped', voice: payload.v }))
+    })
+
+    app.post(`/api/voice/${provider}/transfer-result`, phoneRoute, async (request, reply) => {
+      if (!fromPhone(request, reply)) return reply
+      const { CallSid: callSid, AccountSid: accountSid, DialCallStatus: result } = request.body ?? {}
+      const payload = receptionist.verifyToken(request.query?.token)
+      if (!payload || payload.c !== callSid) return sendError(reply, 403)
+      if (ENDED.has(result)) return reply.type(TWIML).send(twiml.hangUp())
+      // No answer, busy or failed: the caller goes back to the agent, which offers a callback.
+      return reply.type(TWIML).send(receptionist.streamTwiml({ callSid, accountSid, from: payload.f, resume: 'no_answer', voice: payload.v }))
+    })
   }
-
-  const twilioRoute = { config: { access: 'visitor', rateLimit } }
-
-  app.post('/api/voice/twilio/incoming', twilioRoute, async (request, reply) => {
-    if (!fromTwilio(request, reply)) return reply
-    const { CallSid: callSid, From: from } = request.body
-    if (!callSid) return sendError(reply, 400)
-    if (!(await receptionist.callAllowed(from))) return reply.type(TWIML).send(twiml.sayAndHangUp(BUSY))
-    return reply.type(TWIML).send(receptionist.streamTwiml({ callSid, from }))
-  })
-
-  // Played to the staff member who answers a transfer, before the caller is connected.
-  app.post('/api/voice/twilio/briefing', twilioRoute, async (request, reply) => {
-    if (!fromTwilio(request, reply)) return reply
-    const payload = receptionist.verifyToken(request.query?.token)
-    if (!payload) return sendError(reply, 403)
-    return reply.type(TWIML).send(twiml.briefing(payload.w))
-  })
-
-  app.post('/api/voice/twilio/transfer-result', twilioRoute, async (request, reply) => {
-    if (!fromTwilio(request, reply)) return reply
-    const payload = receptionist.verifyToken(request.query?.token)
-    if (!payload || payload.c !== request.body.CallSid) return sendError(reply, 403)
-    if (ENDED.has(request.body.DialCallStatus)) return reply.type(TWIML).send(twiml.hangUp())
-    // No answer, busy or failed: the caller goes back to the agent, which offers a callback.
-    return reply.type(TWIML).send(receptionist.streamTwiml({ callSid: payload.c, from: payload.f, resume: 'no_answer', voice: payload.v }))
-  })
 
   app.post('/api/admin/voice/test-call', { config: { access: ['admin'] } }, async (request, reply) => {
     if (!receptionist) return sendError(reply, 503, { message: 'The voice agent is off. Set DEEPGRAM_API_KEY and VOICE_WEBHOOK_SECRET, then restart the API.' })
@@ -141,9 +159,9 @@ export default async function voiceAgentRoutes(app, { receptionist, businessId =
   })
 }
 
-// Estimates only, in USD per started minute (Dec 2026 list prices): Deepgram Voice Agent with our own
-// Gemini key, and Twilio receiving a call on a Canadian local number. Test calls use no Twilio.
-export const COST_PER_MINUTE_USD = Object.freeze({ deepgram: 0.065, twilio: 0.0085 })
+// Estimates only, in USD per started minute (Dec 2026 list prices): Deepgram Voice Agent with
+// its own AI models, and Twilio receiving a call on a Canadian local number. Test calls use no Twilio.
+export const COST_PER_MINUTE_USD = Object.freeze({ deepgram: 0.075, twilio: 0.0085 })
 const costOf = (seconds, test) => {
   const minutes = Math.ceil((seconds ?? 0) / 60)
   return Math.round(minutes * (COST_PER_MINUTE_USD.deepgram + (test ? 0 : COST_PER_MINUTE_USD.twilio)) * 1000) / 1000

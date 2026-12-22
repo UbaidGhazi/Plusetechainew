@@ -20,15 +20,18 @@ export function twilioSignature(authToken, url, params = {}) {
 
 export const validTwilioSignature = (authToken, url, params, signature) => Boolean(signature) && safeEqual(twilioSignature(authToken, url, params), signature)
 
-const xml = (s) => String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c])
+export const xml = (s) => String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c])
 
 export const BUSY = 'Thanks for calling Deskavo. We cannot take more calls from this number right now. Please try again later, or visit deskavo dot C A.'
 export const SORRY = 'Sorry, our assistant is having trouble right now. Please call again later, or visit deskavo dot C A.'
 
+/** What follows a stream that ends unexpectedly: back to the agent (droppedUrl), or the apology. */
+export const afterStream = (droppedUrl) => (droppedUrl ? `<Redirect method="POST">${xml(droppedUrl)}</Redirect>` : `<Say>${xml(SORRY)}</Say>`)
+
 export const twiml = {
-  /** Connect the call to the voice bridge. If the stream ends unexpectedly, the apology plays. */
-  stream: (wssUrl, token) =>
-    `<?xml version="1.0" encoding="UTF-8"?><Response><Connect><Stream url="${xml(wssUrl)}"><Parameter name="token" value="${xml(token)}"/></Stream></Connect><Say>${xml(SORRY)}</Say></Response>`,
+  /** Connect the call to the voice bridge. If the stream ends unexpectedly, afterStream runs. */
+  stream: (wssUrl, token, droppedUrl) =>
+    `<?xml version="1.0" encoding="UTF-8"?><Response><Connect><Stream url="${xml(wssUrl)}"><Parameter name="token" value="${xml(token)}"/></Stream></Connect>${afterStream(droppedUrl)}</Response>`,
   /**
    * Ring the team for up to 20 seconds; Twilio then posts the result to actionUrl. briefingUrl is
    * played to the staff member when they answer, before the caller is connected.
@@ -58,8 +61,20 @@ export function createTwilioClient({ accountSid, authToken, fetchImpl = fetch })
   }
 }
 
+/** Twilio as the receptionist's phone. Telnyx has the same shape (voice/telnyx.js). */
+export function createTwilioPhone(config) {
+  const client = createTwilioClient(config)
+  return {
+    name: 'twilio',
+    number: config.phone ?? null,
+    xml: twiml,
+    validRequest: ({ url, body, headers }) => validTwilioSignature(config.authToken, url, body, headers['x-twilio-signature']),
+    updateCall: ({ callSid }, twimlText) => client.updateCall(callSid, twimlText),
+  }
+}
+
 /**
- * A signed token for one call: { c: callSid, f: caller number, r: resume, t: test call }.
+ * A signed token for one call: { c: callSid, f: caller number, r: resume, t: test call, a: Telnyx account }.
  * Twilio carries it into the media stream as a <Parameter>, so only streams the API started get in.
  */
 export function signCallToken(secret, payload, { now = Date.now(), ttlMs = 2 * 60_000 } = {}) {

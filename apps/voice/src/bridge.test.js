@@ -32,7 +32,7 @@ function setup(overrides = {}) {
     ended: vi.fn(async () => {}),
     ...overrides,
   }
-  runCall({ twilio, openAgent: () => agent, hooks, keepAliveMs: 60_000, hangupTimeoutMs: 50 })
+  runCall({ twilio, openAgent: () => agent, hooks, keepAliveMs: 60_000, hangupTimeoutMs: 50, fillerAfterMs: 20 })
   return { twilio, agent, hooks }
 }
 
@@ -46,7 +46,7 @@ async function started(overrides) {
 describe('voice bridge', () => {
   it('sends the settings after Deepgram says Welcome, and caller audio once they are applied', async () => {
     const { twilio, agent, hooks } = await started()
-    expect(hooks.start).toHaveBeenCalledWith({ callSid: 'CA1', streamSid: 'MZ1', parameters: { token: 't' } })
+    expect(hooks.start).toHaveBeenCalledWith({ callSid: 'CA1', streamSid: 'MZ1', parameters: { token: 't' }, transcript: [] })
     twilio.json({ event: 'media', media: { payload: Buffer.from([1, 2]).toString('base64') } })
     expect(agent.sent).toEqual([]) // nothing before Welcome
     agent.json({ type: 'Welcome' })
@@ -181,6 +181,42 @@ describe('voice bridge', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('says something short when the answer is slow, and nothing when it is quick', async () => {
+    const wait = () => new Promise((r) => setTimeout(r, 40))
+    const { agent } = await started()
+    agent.json({ type: 'ConversationText', role: 'user', content: 'What do you do?' })
+    await wait()
+    expect(agent.sent).toEqual([{ type: 'InjectAgentMessage', message: expect.any(String), behavior: 'queue' }])
+
+    agent.json({ type: 'ConversationText', role: 'user', content: 'And the price?' })
+    agent.emit('message', Buffer.from([1]), true) // the answer's audio
+    await wait()
+    agent.json({ type: 'ConversationText', role: 'user', content: 'Well' })
+    agent.json({ type: 'UserStartedSpeaking' }) // the caller goes on
+    await wait()
+    expect(agent.sent).toHaveLength(1)
+  })
+
+  it('does not hang up on the end of a filler, only after the goodbye', async () => {
+    const { twilio, agent } = await started({ functionCall: vi.fn(async () => ({ content: 'ok', after: 'hangup' })) })
+    agent.json({ type: 'ConversationText', role: 'user', content: 'Bye' })
+    await new Promise((r) => setTimeout(r, 40))
+    agent.json({ type: 'FunctionCallRequest', functions: [{ id: 'f1', name: 'end_call', arguments: '{}', client_side: true }] })
+    await flush()
+    agent.json({ type: 'AgentAudioDone' })
+    expect(twilio.sent).toEqual([])
+    agent.json({ type: 'AgentAudioDone' })
+    expect(twilio.sent.at(-1).event).toBe('mark')
+  })
+
+  it('tells a broken connection from a hang-up, and keeps pronunciation marks out of the transcript', async () => {
+    const { twilio, agent, hooks } = await started()
+    agent.json({ type: 'ConversationText', role: 'assistant', content: 'Thanks for calling \\{"word": "Deskavo", "pronounce": "dˈɛsk"\\}, hello' })
+    twilio.close()
+    await flush()
+    expect(hooks.ended.mock.calls[0][0]).toMatchObject({ reason: 'connection_lost', transcript: [{ role: 'agent', text: 'Thanks for calling Deskavo, hello' }] })
   })
 
   it('keypad 0 tells the agent the caller wants a person', async () => {

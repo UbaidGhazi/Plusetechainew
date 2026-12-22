@@ -9,16 +9,21 @@ import { WebSocket, WebSocketServer } from 'ws'
 //   Deepgram UserStartedSpeaking  ──►  Twilio {event:'clear'}   (the caller talks over the agent)
 //   Deepgram FunctionCallRequest  ──►  hooks.functionCall  ──►  FunctionCallResponse
 //
+// Telnyx sends the same messages, except that its start has no streamSid, and what identifies the call
+// may come in the stream's URL (urlParameters) instead of customParameters.
+//
 // The bridge knows nothing about businesses or leads: the hooks (the API) decide everything.
 // No audio is stored; the transcript is kept in memory for hooks.ended and then dropped.
 //
 // hooks:
-//   start({ callSid, streamSid, parameters })  -> { settings, context } or null to refuse the stream
+//   start({ callSid, streamSid, parameters, transcript })  -> { settings, context } or null to refuse the stream
 //   functionCall({ name, args, context })      -> { content, after?: 'hangup' | 'transfer' }
 //   hangup(context)                            -> ends the phone call (after the goodbye has played)
 //   transfer(context)                          -> hands the call to a person (after "connecting you" has played)
 //   failed(context, reason)                    -> what the caller hears when the agent cannot go on
 //   ended({ context, transcript, reason })     -> after the call, once
+//
+// If the agent is slow to answer, it says it is checking (FILLERS), so the caller never hears a long silence.
 //
 // A call lasts at most maxCallMs: a minute before, the agent says time is nearly up; at the limit it
 // says goodbye and the call ends. Keypad 0 tells the agent the caller wants a person.
@@ -28,6 +33,10 @@ const MAX_QUEUED_FRAMES = 100 // about 2 seconds of caller audio while Deepgram 
 const AFTER_MARK = 'deskavo-after'
 export const DEFAULT_MAX_CALL_MS = 10 * 60_000
 const WARN_BEFORE_MS = 60_000
+const FILLER_AFTER_MS = 2_500
+const FILLERS = ['One moment, please.', 'Just a second, let me check.']
+// Deepgram's inline pronunciation, \{"word": "X", "pronounce": "…"\}: the transcript keeps the word.
+const PRONOUNCED = /\\?\{\s*"word":\s*"([^"]*)",\s*"pronounce":\s*"[^"]*"\s*\\?\}/g
 const TIME_NEARLY_UP = 'Just so you know, we are nearly out of time on this call. Is there anything else I can quickly help you with?'
 const TIME_UP = 'We have reached the time limit for this call. Thank you for calling Deskavo, and goodbye.'
 const PRESSED_ZERO = '(The caller pressed 0 on the keypad: they want to talk to a person.)'
@@ -42,9 +51,9 @@ const send = (socket, message) => {
 }
 
 /** Runs one call between a Twilio Media Stream socket and the agent. */
-export function runCall({ twilio, openAgent, hooks, keepAliveMs = 8_000, hangupTimeoutMs = 10_000, maxCallMs = DEFAULT_MAX_CALL_MS, log = () => {} }) {
+export function runCall({ twilio, openAgent, hooks, urlParameters = {}, keepAliveMs = 8_000, hangupTimeoutMs = 10_000, fillerAfterMs = FILLER_AFTER_MS, maxCallMs = DEFAULT_MAX_CALL_MS, log = () => {} }) {
   let agent = null
-  let streamSid = null
+  let streamSid // left out of messages when the phone company does not use one (Telnyx)
   let context = null
   let settings = null // holds the AI key: kept apart from context, which the hooks see
   let ready = false
@@ -52,6 +61,9 @@ export function runCall({ twilio, openAgent, hooks, keepAliveMs = 8_000, hangupT
   let after = null // 'hangup' | 'transfer', run once the agent's last words have played
   let keepAlive = null
   let hangupTimer = null
+  let fillerTimer = null
+  let fillersSaid = 0
+  let fillerPlaying = false
   let endReason = null // set when the bridge itself ends the call (time limit)
   const limitTimers = []
   const queued = []
@@ -63,6 +75,7 @@ export function runCall({ twilio, openAgent, hooks, keepAliveMs = 8_000, hangupT
     done = true
     clearInterval(keepAlive)
     clearTimeout(hangupTimer)
+    clearTimeout(fillerTimer)
     limitTimers.forEach(clearTimeout)
     try {
       agent?.close()
@@ -77,6 +90,16 @@ export function runCall({ twilio, openAgent, hooks, keepAliveMs = 8_000, hangupT
     log(`voice: agent stopped (${reason})`)
     if (context) await Promise.resolve(hooks.failed?.(context, reason)).catch(() => {})
     finish(reason)
+  }
+
+  /** The caller has finished a turn: if no answer starts soon, say something short. */
+  function expectAnswer() {
+    clearTimeout(fillerTimer)
+    fillerTimer = setTimeout(() => {
+      if (done || after) return
+      fillerPlaying = true
+      send(agent, { type: 'InjectAgentMessage', message: FILLERS[fillersSaid++ % FILLERS.length], behavior: 'queue' })
+    }, fillerAfterMs)
   }
 
   async function runAfter() {
@@ -129,6 +152,7 @@ export function runCall({ twilio, openAgent, hooks, keepAliveMs = 8_000, hangupT
   function onAgentMessage(data, isBinary) {
     if (done) return
     if (isBinary) {
+      clearTimeout(fillerTimer)
       send(twilio, { event: 'media', streamSid, media: { payload: Buffer.from(data).toString('base64') } })
       return
     }
@@ -147,10 +171,12 @@ export function runCall({ twilio, openAgent, hooks, keepAliveMs = 8_000, hangupT
         for (const frame of queued.splice(0)) send(agent, frame)
         break
       case 'UserStartedSpeaking':
+        clearTimeout(fillerTimer)
         send(twilio, { event: 'clear', streamSid })
         break
       case 'ConversationText':
-        if (msg.content) transcript.push({ role: msg.role === 'user' ? 'caller' : 'agent', text: String(msg.content).slice(0, 1000) })
+        if (msg.content) transcript.push({ role: msg.role === 'user' ? 'caller' : 'agent', text: String(msg.content).replace(PRONOUNCED, '$1').slice(0, 1000) })
+        if (msg.role === 'user') expectAnswer()
         break
       case 'FunctionCallRequest':
         onFunctionCalls(msg.functions)
@@ -159,13 +185,21 @@ export function runCall({ twilio, openAgent, hooks, keepAliveMs = 8_000, hangupT
         for (const f of msg.functions ?? []) cancelled.add(f.id)
         break
       case 'AgentAudioDone':
+        if (fillerPlaying) {
+          fillerPlaying = false // the filler has been said, not the goodbye
+          break
+        }
         // Twilio sends the mark back once the agent's last words have played to the caller.
         if (after) send(twilio, { event: 'mark', streamSid, mark: { name: AFTER_MARK } })
         break
+      case 'InjectionRefused':
+        fillerPlaying = false
+        break
       case 'Warning':
-        log(`voice: agent warning ${msg.code ?? ''}`)
+        log(`voice: agent warning ${msg.code ?? ''} ${String(msg.description ?? '').slice(0, 160)}`)
         break
       case 'Error':
+        log(`voice: agent error ${msg.code ?? ''} ${String(msg.description ?? '').slice(0, 160)}`)
         fail(`agent_error:${msg.code ?? 'unknown'}`)
         break
       default:
@@ -174,8 +208,8 @@ export function runCall({ twilio, openAgent, hooks, keepAliveMs = 8_000, hangupT
   }
 
   async function onStart(start) {
-    streamSid = start?.streamSid ?? null
-    const setup = await Promise.resolve(hooks.start({ callSid: start?.callSid ?? null, streamSid, parameters: start?.customParameters ?? {} })).catch(() => null)
+    streamSid = start?.streamSid
+    const setup = await Promise.resolve(hooks.start({ callSid: start?.callSid ?? null, streamSid, parameters: { ...urlParameters, ...(start?.customParameters ?? start?.custom_parameters) }, transcript })).catch(() => null)
     if (!setup || done) {
       try {
         twilio.close()
@@ -214,7 +248,11 @@ export function runCall({ twilio, openAgent, hooks, keepAliveMs = 8_000, hangupT
     } else if (msg.event === 'mark' && msg.mark?.name === AFTER_MARK) runAfter()
     else if (msg.event === 'stop') finish('caller_hung_up')
   })
-  twilio.on('close', () => finish('caller_hung_up'))
+  // A hang-up comes with a stop message first; without one the connection itself broke.
+  twilio.on('close', (code) => {
+    if (!done && context) log(`voice: the call's audio connection closed without a stop (${code ?? 'no code'})`)
+    finish('connection_lost')
+  })
   twilio.on('error', () => finish('stream_error'))
 
   return { get transcript() { return [...transcript] }, finish }
@@ -227,9 +265,10 @@ export function runCall({ twilio, openAgent, hooks, keepAliveMs = 8_000, hangupT
 export function attachVoiceStream(server, { path, openAgent, hooks, maxCallMs, log = () => {} }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
   const onUpgrade = (request, socket, head) => {
-    const url = (request.url ?? '').split('?')[0]
+    const [url, query] = (request.url ?? '').split('?')
     if (url !== path) return
-    wss.handleUpgrade(request, socket, head, (ws) => runCall({ twilio: ws, openAgent, hooks, maxCallMs, log }))
+    const urlParameters = Object.fromEntries(new URLSearchParams(query))
+    wss.handleUpgrade(request, socket, head, (ws) => runCall({ twilio: ws, openAgent, hooks, urlParameters, maxCallMs, log }))
   }
   server.on('upgrade', onUpgrade)
   return () => {

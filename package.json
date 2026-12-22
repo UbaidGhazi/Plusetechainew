@@ -10,6 +10,8 @@
     "node": ">=20.19"
   },
   "scripts": {
+    "voice:tunnel": "node scripts/voice-tunnel.js",
+    "voice:eval": "node --env-file=.env scripts/voice-eval.js",
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present && vitest run --dir scripts",

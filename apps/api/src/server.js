@@ -8,6 +8,7 @@ import { demoProviderFromEnv } from './demo/providers.js'
 import { assistantProviderFromEnv } from './assistant/providers.js'
 import { agentModelsFromEnv, createGeminiChatModel } from './agent/models.js'
 import { transcriberFromEnv } from './whatsapp/transcribe.js'
+import { telnyxPublicKey } from './voice/telnyx.js'
 import { ensureLocalSiteKnowledge } from './agent/knowledge.js'
 import { createLeadMailer, leadMailSenderFromEnv } from './leadEmails.js'
 import { LINK_HOURS, createPasswordLinks } from './auth/passwords.js'
@@ -132,7 +133,7 @@ if (!env.DATABASE_URL) {
 app.log.info(`Lead emails: ${!leadMailer ? 'off (set LEAD_ALERT_EMAIL)' : leadMailSender.name === 'smtp' ? 'sent by SMTP' : 'saved as files in .data/mail-preview (set SMTP_USER and SMTP_PASS to send)'}`)
 if (env.LEAD_ALERT_EMAIL && !leadMailer) app.log.warn('LEAD_ALERT_EMAIL is set but SMTP_USER and SMTP_PASS are not: no lead emails in production.')
 app.log.info(`Demo answers: ${demoProvider.name}`)
-app.log.info(`AI receptionist: ${!voiceAgent ? 'off (set DEEPGRAM_API_KEY)' : voiceAgent.twilio && voiceAgent.publicUrl ? `on, Twilio calls to ${voiceAgent.publicUrl}` : 'on, browser test phone only (set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and VOICE_PUBLIC_URL for phone calls)'}`)
+app.log.info(`AI receptionist: ${!voiceAgent ? 'off (set DEEPGRAM_API_KEY)' : (voiceAgent.telnyx || voiceAgent.twilio) && voiceAgent.publicUrl ? `on, ${voiceAgent.telnyx ? 'Telnyx' : 'Twilio'} calls to ${voiceAgent.publicUrl}` : 'on, browser test phone only (set the TELNYX_ keys and VOICE_PUBLIC_URL for phone calls)'}`)
 app.log.info(`Deskavo assistant: ${assistantProvider.name}`)
 if (authProvider.name === 'dev') app.log.warn('Using the dev sign-in (password "demo"). Never use this outside local development and tests.')
 if (accountMailer.mode !== 'smtp') app.log.warn('Invitation and reset emails are NOT emailed: set SMTP_USER and SMTP_PASS (a Gmail app password). Until then they are saved in .data/mail-preview.')
@@ -180,6 +181,20 @@ async function localOwnBusiness(db) {
   return rows[0]?.id ?? null
 }
 
+/** Telnyx keys, when both are set and the public key reads as one. */
+function telnyxFromEnv(env) {
+  const { TELNYX_API_KEY: apiKey, TELNYX_PUBLIC_KEY: publicKey } = env
+  if (!apiKey && !publicKey) return null
+  try {
+    if (!apiKey) throw new Error('TELNYX_API_KEY is not set.')
+    telnyxPublicKey(publicKey)
+  } catch (err) {
+    console.error(`${err.message} Telnyx calls stay off.`)
+    return null
+  }
+  return { apiKey, publicKey, phone: env.TELNYX_PHONE_NUMBER || null }
+}
+
 function voiceAgentFromEnv(env) {
   if (!env.DEEPGRAM_API_KEY) return null
   const missing = ['GEMINI_API_KEY', 'VOICE_WEBHOOK_SECRET'].filter((k) => !env[k])
@@ -190,11 +205,11 @@ function voiceAgentFromEnv(env) {
   const model = env.VOICE_AGENT_MODEL || undefined
   return {
     deepgramKey: env.DEEPGRAM_API_KEY,
-    geminiKey: env.GEMINI_API_KEY,
     model,
     voice: env.VOICE_AGENT_VOICE || undefined,
     secret: env.VOICE_WEBHOOK_SECRET,
     publicUrl: env.VOICE_PUBLIC_URL || null,
+    telnyx: telnyxFromEnv(env),
     twilio: env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN ? { accountSid: env.TWILIO_ACCOUNT_SID, authToken: env.TWILIO_AUTH_TOKEN, phone: env.TWILIO_PHONE_NUMBER || null } : null,
     staffNumber: env.STAFF_TRANSFER_NUMBER || null,
     maxCallMs: Math.max(2, Number(env.VOICE_MAX_CALL_MINUTES) || 10) * 60_000,

@@ -32,7 +32,7 @@ const AGENTS = [
   },
 ]
 // Same estimate as the calls list (routes/voiceAgent.js): Deepgram per minute, plus Twilio on phone calls.
-const VOICE_USD_PER_MIN = { deepgram: 0.065, twilio: 0.0085 }
+const VOICE_USD_PER_MIN = { deepgram: 0.075, twilio: 0.0085 }
 
 const plansWith = (agents) => PLANS.filter((p) => p.agents.some((a) => agents.includes(a))).map((p) => p.code)
 

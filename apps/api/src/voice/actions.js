@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph'
-import { PLANS, callbackNumber, checkWhen, nextBusinessDay, todayIn } from '@pulse/shared'
+import { PLANS, callbackNumber, checkSpokenWhen, hoursInWords, nextBusinessDay, todayIn } from '@pulse/shared'
 import { recommend } from '../agent/advisor.js'
 import { enqueueNotifications, staffOf } from '../notifications.js'
-import { openState } from './receptionist.js'
+import { DEFAULT_HOURS, openState } from './receptionist.js'
 
 // The receptionist's action graph (docs/ai-receptionist-plan.md, step 4).
 //
@@ -19,6 +19,17 @@ import { openState } from './receptionist.js'
 
 const KIND = { book_demo: 'demo_request', take_message: 'callback' }
 const NEXT_ACTION = { demo_request: 'Book the demo', callback: 'Call back' }
+/** Nothing about a caller is saved until they have heard it back and agreed (the AI reports their yes). */
+const askFirst = (details) => `Nothing is saved yet. Read this back in one sentence: ${details.filter(Boolean).join(', ')}. Ask if it is right and if you may pass it to the team. Wait for the caller's answer; only after a yes, call this again with caller_agreed true.`
+/** The business name is the detail phone lines garble most, so its letters are read back. */
+const spelled = (business) => (business ? `${business} (say its unusual word, then its letters one by one)` : null)
+const minutesOf = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
+/** Why the team cannot do a demo then, or null. */
+function closedThen({ weekday, minutes }, hours) {
+  const h = hours && Object.keys(hours).length ? hours : DEFAULT_HOURS
+  if (!weekday || (h[weekday] && (minutes === null || (minutes >= minutesOf(h[weekday].open) && minutes < minutesOf(h[weekday].close))))) return null
+  return `The team is closed then. It is open ${hoursInWords(h)}.`
+}
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 /** A stable UUID for a text key (name-based, like UUID v5): the lead's idempotency key column is a uuid. */
 export function keyUuid(key) {
@@ -50,20 +61,39 @@ function validate({ name, args = {}, call }, now) {
   if (name === 'book_demo' || name === 'take_message') {
     const person = text(args.name, 80)
     if (person.length < 2) return say("Ask for the caller's name.")
-    const phone = args.phone ? callbackNumber(args.phone) : null
+    // Asked once only: some businesses do carry their owner's name.
+    if (person.toLowerCase() === text(args.business_name, 80).toLowerCase() && !call.memory.nameChecked) {
+      call.memory.nameChecked = true
+      return say(`Nothing is saved yet. "${person}" is the business name. Ask who you are speaking with.`)
+    }
+    const calling = callbackNumber(call.from)
+    const own = calling && args.use_calling_number === true
+    const phone = own ? calling : args.phone ? callbackNumber(args.phone) : null
     if (args.phone && !phone) return say('That phone number does not look complete. Ask for it again, with the area code.')
-    const email = text(args.email, 200).toLowerCase()
-    if (email && !EMAIL.test(email)) return say('That email address does not look right. Ask the caller to spell it again.')
+    const said = text(args.email, 200).toLowerCase()
+    const email = EMAIL.test(said) ? said : ''
+    // Spelling an address over the phone goes wrong easily: a number is enough, so it is not asked twice.
+    if (said && !email && !phone) return say(`That email address did not come through right. Do not ask for it again: ${calling ? 'ask if the team can reach them on the number they are calling from' : 'ask for a phone number instead'}.`)
+    const reach = own ? 'the number they are calling from' : phone
     if (name === 'take_message') {
       if (!phone) return say('Ask for the best number to call them back, with the area code.')
       const reason = text(args.reason, 300)
       if (!reason) return say('Ask what the call is about, in a few words.')
+      if (args.caller_agreed !== true) return say(askFirst([person, reach, reason]))
       return { data: { kind: KIND[name], name: person, phone, reason } }
     }
-    if (!phone && !email) return say('Ask for a phone number or an email address so the team can confirm the demo.')
-    const checked = checkWhen(text(args.preferred_time, 120), { now, timeZone: call.timeZone })
+    if (!phone && !email) return say(calling ? 'Ask if the number they are calling from is the best one to reach them on.' : 'Ask for a phone number so the team can confirm the demo.')
+    const checked = checkSpokenWhen(text(args.preferred_time, 120), { now, timeZone: call.timeZone })
     if (!checked.ok) return say(`${checked.en} Ask the caller for another day and time.`)
-    return { data: { kind: KIND[name], name: person, phone, email: email || null, businessName: text(args.business_name, 120) || null, preferredTime: checked.label } }
+    const closed = closedThen(checked, call.hours)
+    if (closed) return say(`${closed} Ask the caller for another day and time.`)
+    // The AI often knows the business name and leaves it out; reminded once, as some callers have none.
+    if (!text(args.business_name, 120) && !call.memory.businessChecked) {
+      call.memory.businessChecked = true
+      return say('Nothing is saved yet: business_name is missing. If the caller told you their business name, call this again now with it. If not, ask for it.')
+    }
+    if (args.caller_agreed !== true) return say(askFirst([person, spelled(text(args.business_name, 120)), reach, email, checked.label]))
+    return { data: { kind: KIND[name], name: person, phone, email: email || null, businessName: text(args.business_name, 120) || null, needs: text(args.needs, 300) || null, preferredTime: checked.label } }
   }
   return {}
 }
@@ -97,6 +127,7 @@ function requestText(data, call) {
   const lines = [data.kind === 'demo_request' ? 'Requested a demo on a phone call with the AI receptionist.' : 'Left a message with the AI receptionist on a phone call.']
   if (data.preferredTime) lines.push(`Preferred time: ${data.preferredTime} (not confirmed yet)`)
   if (data.businessName) lines.push(`Business: ${data.businessName}`)
+  if (data.needs) lines.push(`Needs: ${data.needs}`)
   if (data.reason) lines.push(`Reason: ${data.reason}`)
   const r = call.memory.recommendation
   if (r?.planCodes?.length) lines.push(`Recommended: ${r.planCodes.map(planName).join(' + ')} (uses ${r.channels.join(', ')})`)

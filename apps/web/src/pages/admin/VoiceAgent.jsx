@@ -69,7 +69,7 @@ function Calls() {
           <>
             <p className="text-sm text-text-2">
               This month: {d.month.calls} {d.month.calls === 1 ? 'call' : 'calls'}, {d.month.minutes} min, about {usd(d.month.estimatedCostUsd)}. Estimate: Deepgram{' '}
-              {rate(d.rates.deepgram)}/min plus Twilio {rate(d.rates.twilio)}/min on phone calls.
+              {rate(d.rates.deepgram)}/min plus the phone line {rate(d.rates.twilio)}/min on phone calls.
             </p>
             <DataTable
               caption="Recent calls"
