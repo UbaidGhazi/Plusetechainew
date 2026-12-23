@@ -28,5 +28,20 @@ export async function migrate(db, { dir = MIGRATIONS_DIR } = {}) {
     })
     applied.push(file)
   }
+  await closeToOthers(db)
   return applied
+}
+
+/**
+ * Row level security, with no policies, on every table. Only our API reads the database, as the
+ * tables' owner, which this does not limit. It shuts out Supabase's public Data API, should
+ * someone turn it on.
+ */
+async function closeToOthers(db) {
+  const { rows } = await db.query(
+    `select c.oid::regclass::text as name from pg_class c
+      where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and not c.relrowsecurity
+        and pg_get_userbyid(c.relowner) = current_user`,
+  )
+  for (const { name } of rows) await db.exec(`alter table ${name} enable row level security`)
 }

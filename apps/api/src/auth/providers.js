@@ -110,7 +110,8 @@ export function createSupabaseAuthProvider({ url, anonKey, resetRedirectTo, fetc
  * Our own passwords (auth/passwords.js): each person sets theirs from an invitation or reset link,
  * and has their own authenticator secret. devFallback (local development only, never in
  * production): someone with no password of their own yet signs in with the demo password and the
- * demo code, so the seeded accounts keep working.
+ * demo code, so the seeded accounts keep working. skipMfa: no code step for someone at this
+ * computer (routes/auth.js, atThisComputer), also with a hosted database; never in production.
  */
 export function createLocalAuthProvider({ db, sendReset = async () => {}, devFallback = false, skipMfa = false, log = () => {} }) {
   const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
@@ -118,7 +119,7 @@ export function createLocalAuthProvider({ db, sendReset = async () => {}, devFal
     (await db.query(`select password_hash, mfa_secret from users where email = $1 and status = 'active'`, [String(email).trim().toLowerCase()])).rows[0] ?? null
   return {
     name: devFallback ? 'local+dev' : 'local',
-    skipMfa: devFallback && skipMfa,
+    skipMfa,
     mfaStateInApi: true,
     async verifyPassword(email, password) {
       const p = await person(email)
@@ -170,5 +171,5 @@ export function authProviderFromEnv(env, log, { db, sendReset } = {}) {
     return createDevAuthProvider({ log, skipMfa: env.DEV_SKIP_MFA === 'true' })
   }
   // Our own passwords; the demo-password fallback only in local development.
-  return createLocalAuthProvider({ db, sendReset, devFallback: !production, skipMfa: env.DEV_SKIP_MFA === 'true', log })
+  return createLocalAuthProvider({ db, sendReset, devFallback: !production, skipMfa: env.DEV_SKIP_MFA === 'true' && env.NODE_ENV !== 'production', log })
 }

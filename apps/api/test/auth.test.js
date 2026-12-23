@@ -355,6 +355,28 @@ describe('auth provider choice', () => {
     expect(authProviderFromEnv({ SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'k' }).name).toBe('supabase')
   })
 
+  it('with a hosted database, skips the code at this computer only', async () => {
+    const env = { DATABASE_URL: 'postgresql://u:p@db.example.test/x', DEV_SKIP_MFA: 'true' }
+    expect(authProviderFromEnv({ ...env, DEV_SKIP_MFA: 'false' }, () => {}, { db }).skipMfa).toBe(false)
+    expect(authProviderFromEnv({ ...env, NODE_ENV: 'production' }, () => {}, { db }).skipMfa).toBe(false)
+    const provider = authProviderFromEnv(env, () => {}, { db })
+    expect(provider.name).toBe('local') // no demo password
+    const local = buildApp({ db, authProvider: { ...provider, verifyPassword: async (email) => ({ authUserId: null, mfa: { state: { email } } }) }, authRateLimit: { max: 1000, timeWindow: '1 minute' } })
+    await local.ready()
+    try {
+      const login = async (headers) => (await local.inject({ method: 'POST', url: '/api/auth/login', headers: { 'content-type': 'application/json', ...headers }, payload: { email: 'admin@pulse.test', password: 'x' } })).json()
+      expect((await login({ host: 'localhost:5173' })).user.role).toBe('admin')
+      expect((await login({ host: '127.0.0.1:3001' })).user.role).toBe('admin')
+      for (const headers of [{ host: 'some-tunnel.example.test' }, { host: 'localhost.example.test' }, { host: 'localhost:3001', 'cf-connecting-ip': '203.0.113.9' }, { host: 'localhost:3001', 'x-forwarded-for': '203.0.113.9' }]) {
+        const body = await login(headers)
+        expect(body.user).toBeUndefined()
+        expect(body.mfaRequired || body.mfaSetup).toBeTruthy()
+      }
+    } finally {
+      await local.close()
+    }
+  })
+
   it('skips the code step only for the dev sign-in with DEV_SKIP_MFA=true', async () => {
     expect(authProviderFromEnv({}).skipMfa).toBe(false)
     expect(authProviderFromEnv({ DEV_SKIP_MFA: 'true' }).skipMfa).toBe(true)

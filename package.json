@@ -20,6 +20,7 @@
     "check:built": "node scripts/check-built.js",
     "build": "npm run build --workspaces --if-present",
     "e2e": "npm run e2e -w apps/web",
+    "db:setup": "node --env-file=.env scripts/db-setup.js",
     "db:migrate": "npm run migrate -w packages/db",
     "db:seed": "npm run seed -w packages/db",
     "db:reset": "npm run reset -w packages/db"

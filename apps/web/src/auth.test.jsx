@@ -267,6 +267,26 @@ describe('dashboard shell', () => {
   })
 })
 
+describe('the page an invitation links to', () => {
+  it('saves the password of someone who is not signed in', async () => {
+    const user = userEvent.setup()
+    const saved = []
+    server.use(
+      http.get('*/api/auth/password', () => HttpResponse.json({ purpose: 'invite', email: 'new@example.test', name: 'New Person' })),
+      http.post('*/api/auth/password', async ({ request }) => {
+        saved.push(await request.json())
+        return HttpResponse.json({ ok: true })
+      }),
+    )
+    renderApp('/set-password?token=abc')
+    await user.type(await screen.findByLabelText('Password'), 'a long passphrase')
+    await user.type(screen.getByLabelText('Type it again'), 'a long passphrase')
+    await user.click(screen.getByRole('button', { name: 'Save password' }))
+    expect(await screen.findByRole('heading', { name: 'Password saved' })).toBeInTheDocument()
+    expect(saved).toEqual([{ token: 'abc', password: 'a long passphrase' }])
+  })
+})
+
 describe('api client CSRF', () => {
   it('sends the token on writes and fetches a fresh one once if the server refuses it', async () => {
     let issued = 0

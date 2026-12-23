@@ -18,6 +18,12 @@ const WRONG_PORTAL = {
 const LINK_GONE = 'This link has expired or was already used. Ask for a new one: use "Forgot your password?" on the sign-in page.'
 const signedIn = USER_ROLES
 
+/** The request was made to localhost, and no proxy or tunnel passed it on. */
+function atThisComputer(request) {
+  const { host = '', ...headers } = request.headers
+  return /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) && !['x-forwarded-for', 'x-forwarded-host', 'forwarded', 'cf-connecting-ip', 'cf-ray'].some((h) => headers[h])
+}
+
 /**
  * Sign-in endpoints (spec 11, docs/api.md). One form for every role: the provider checks passwords
  * and codes; this file decides who may sign in and issues the session, and /api/me then says which
@@ -115,8 +121,9 @@ export default async function authRoutes(app, { provider, rateLimit }) {
     }
     if (!(await canSignIn(user))) return suspended(reply)
     if (verified.authUserId) await db.query('update users set auth_user_id = $2 where id = $1 and auth_user_id is null', [user.id, verified.authUserId])
-    // Local dev only: the dev provider (refused in production) can skip the code step (DEV_SKIP_MFA=true).
-    if (provider.skipMfa) return startSession(request, reply, user)
+    // DEV_SKIP_MFA=true (refused in production): no code step at this computer. Through the phone
+    // agent's tunnel, or any other address, the code is still asked for.
+    if (provider.skipMfa && atThisComputer(request)) return startSession(request, reply, user)
     // Dev sign-in: users.mfa_enabled decides. Supabase: a verified factor decides, mirrored here.
     const mfaOn = provider.mfaStateInApi ? user.mfa_enabled : Boolean(verified.mfa)
     if (!provider.mfaStateInApi && mfaOn !== user.mfa_enabled) await db.query('update users set mfa_enabled = $2 where id = $1', [user.id, mfaOn])
