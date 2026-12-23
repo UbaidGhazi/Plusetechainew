@@ -9,12 +9,13 @@ import { cx } from '../lib/cx.js'
 import { buttonClasses } from '../components/ui/buttonStyles.js'
 import { PageLoading } from '../components/ui/PageLoading.jsx'
 import { BrandLogo, BRAND_NAME } from '../components/BrandLogo.jsx'
+import { SectionIcon } from './sectionIcon.js'
 
 // Signed-in shell shared by the three dashboards (spec 8): top bar (business name, search, account
 // menu), sidebar that becomes a drawer below 768 px, and an app footer. The sidebar comes from the
 // role, and in /app from the screens the plan opens (me.screens). The API checks all of it again.
 
-// Each section has its own pastel (index.css accent-*), matching its page header.
+// Each section has its own color (index.css sec-*), shared by its menu icon and its page header.
 const ICONS = {
   overview: 'M3.5 3.5h5.5v5.5H3.5zM11 3.5h5.5v5.5H11zM3.5 11h5.5v5.5H3.5zM11 11h5.5v5.5H11z',
   leads: 'M3 5.5h14M3 10h14M3 14.5h9',
@@ -35,24 +36,23 @@ const ICONS = {
   voice: 'M6 3.5l2.5 3-1.5 2a8 8 0 0 0 4.5 4.5l2-1.5 3 2.5-1.5 2.5C9 16 4 11 3.5 5z',
   whatsapp: 'M10 3a7 7 0 0 0-6 10.6L3 17l3.5-1A7 7 0 1 0 10 3zM7.5 7.5c0 3 2 5 5 5',
 }
-const ACCENTS = ['accent-blue', 'accent-cyan', 'accent-lilac', 'accent-peach']
-const link = (to, label, icon, i, extra = {}) => ({ to, label, icon: ICONS[icon], accent: ACCENTS[i % ACCENTS.length], ...extra })
+const link = (to, label, section, extra = {}) => ({ to, label, icon: ICONS[section], color: `section-color sec-${section}`, ...extra })
 
 const ADMIN_LINKS = [
-  link('/admin', 'Overview', 'overview', 0, { end: true }),
-  link('/admin/tenants', 'Businesses', 'tenants', 1),
-  link('/admin/approvals', 'Approvals', 'approvals', 2),
-  link('/admin/plans', 'Plans', 'plans', 3),
-  link('/admin/usage', 'Usage', 'usage', 0),
-  link('/admin/users', 'Users', 'users', 1),
-  link('/admin/leads', 'Leads', 'leads', 2),
-  link('/admin/activity', 'Activity', 'activity', 3),
-  link('/admin/agents', 'Agents', 'agents', 3),
-  link('/admin/agent', 'Website agent', 'agent', 0),
-  link('/admin/whatsapp', 'WhatsApp', 'whatsapp', 1),
-  link('/admin/voice', 'Voice agent', 'voice', 2),
+  link('/admin', 'Overview', 'overview', { end: true }),
+  link('/admin/tenants', 'Businesses', 'tenants'),
+  link('/admin/approvals', 'Approvals', 'approvals'),
+  link('/admin/plans', 'Plans', 'plans'),
+  link('/admin/usage', 'Usage', 'usage'),
+  link('/admin/users', 'Users', 'users'),
+  link('/admin/leads', 'Leads', 'leads'),
+  link('/admin/activity', 'Activity', 'activity'),
+  link('/admin/agents', 'Agents', 'agents'),
+  link('/admin/agent', 'Website agent', 'agent'),
+  link('/admin/whatsapp', 'WhatsApp', 'whatsapp'),
+  link('/admin/voice', 'Voice agent', 'voice'),
 ]
-const LEAD_LINKS = [link('/leads', 'Leads', 'leads', 0)]
+const LEAD_LINKS = [link('/leads', 'Leads', 'leads')]
 
 /** The sidebar for one person: a title and the links their role (and in /app, their plan) opens. */
 function navFor(me) {
@@ -60,11 +60,11 @@ function navFor(me) {
   if (role === 'admin') return { title: 'Admin panel', links: ADMIN_LINKS, leads: '/admin/leads' }
   if (role === 'lead_staff') return { title: 'Lead panel', links: LEAD_LINKS, leads: '/leads' }
   // An account still setting up has no screens yet: only its setup page (step 6).
-  if (me?.tenant?.status === 'onboarding' && role === 'owner') return { title: 'Dashboard', links: [link('/app/setup', 'Set up', 'settings', 0)], leads: null }
+  if (me?.tenant?.status === 'onboarding' && role === 'owner') return { title: 'Dashboard', links: [link('/app/setup', 'Set up', 'settings')], leads: null }
   const screens = me?.screens ?? []
   return {
     title: 'Dashboard',
-    links: screens.map((s, i) => link(APP_SCREEN_PATHS[s], APP_SCREEN_LABELS[s], s, i, { end: s === 'overview' })),
+    links: screens.map((s) => link(APP_SCREEN_PATHS[s], APP_SCREEN_LABELS[s], s, { end: s === 'overview' })),
     leads: screens.includes('leads') ? APP_SCREEN_PATHS.leads : null,
   }
 }
@@ -89,21 +89,23 @@ const initials = (name = '') =>
     .map((p) => p[0].toUpperCase())
     .join('')
 
+const activeLink = (links, pathname) => links.findIndex((l) => pathname === l.to || (!l.end && pathname.startsWith(`${l.to}/`)))
+
 function NavLinks({ links, onNavigate }) {
   const { pathname } = useLocation()
-  const active = links.findIndex((l) => pathname === l.to || (!l.end && pathname.startsWith(`${l.to}/`)))
+  const active = activeLink(links, pathname)
   return (
     <div className="relative">
       {active >= 0 && (
         <span
           aria-hidden="true"
-          className={cx('nav-active absolute inset-x-0 top-0 rounded-[10px] transition-[translate,background-color] duration-300 ease-[var(--ease-standard)]', links[active].accent)}
+          className={cx('nav-active absolute inset-x-0 top-0 rounded-[10px] transition-[translate,background-color] duration-300 ease-[var(--ease-standard)]', links[active].color)}
           style={{ height: ITEM_H, translate: `0 ${active * ITEM_H}px` }}
         />
       )}
       <ul className="relative">
         {links.map((l) => (
-          <li key={l.to} className={cx('relative', l.accent)}>
+          <li key={l.to} className={cx('relative', l.color)}>
             <NavLink
               to={l.to}
               end={l.end}
@@ -256,6 +258,8 @@ export function DashboardLayout() {
   const { me } = useAuth()
   const home = homeFor(me)
   const nav = navFor(me)
+  const { pathname } = useLocation()
+  const section = nav.links[activeLink(nav.links, pathname)]
 
   return (
     <div className="dash-shell flex min-h-dvh flex-col">
@@ -290,9 +294,11 @@ export function DashboardLayout() {
             <BackToSite />
           </div>
         </div>
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-7xl min-w-0 flex-1 p-4 outline-none md:p-8">
+        <main id="main" tabIndex={-1} className={cx('mx-auto w-full max-w-7xl min-w-0 flex-1 p-4 outline-none md:p-8', section?.color)}>
           <Suspense fallback={<PageLoading />}>
-            <Outlet />
+            <SectionIcon value={section?.icon}>
+              <Outlet />
+            </SectionIcon>
           </Suspense>
         </main>
       </div>

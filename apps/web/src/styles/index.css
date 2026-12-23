@@ -423,13 +423,28 @@
 }
 .dash-tile { position: relative; overflow: hidden; background: var(--wash), var(--color-page); border: 0.5px solid var(--color-line-2); }
 .dash-tile-mint { --wash: radial-gradient(120% 90% at 100% 0%, rgb(190 240 215 / 0.8), rgb(225 248 236 / 0.4) 55%, transparent); }
-/* Per-section accent: dot and active link tint in the sidebar. */
-.accent-blue  { --accent: rgb(90 120 245);  --accent-bg: rgb(225 232 255); }
-.accent-cyan  { --accent: rgb(20 150 180);  --accent-bg: rgb(218 245 251); }
-.accent-peach { --accent: rgb(225 110 80);  --accent-bg: rgb(255 230 220); }
-.accent-lilac { --accent: rgb(124 77 230);  --accent-bg: rgb(236 228 255); }
-.nav-dot { background: var(--accent); }
+/* One color per dashboard section (keys in layouts/DashboardLayout.jsx): its menu icon, its page
+   header and the cards that lead to it. Red is left for errors and overdue work. */
+.sec-overview { --accent: #3b3f9e; }
+.sec-leads { --accent: #1f6fe5; }
+.sec-calls, .sec-voice { --accent: #1f8a4c; }
+.sec-whatsapp { --accent: #0d8f80; }
+.sec-agent, .sec-chat_widget { --accent: #7c3fe0; }
+.sec-agents { --accent: #b032b0; }
+.sec-tenants, .sec-businesses { --accent: #d2600f; }
+.sec-plans, .sec-billing { --accent: #a87800; }
+.sec-approvals { --accent: #c7276f; }
+.sec-usage { --accent: #0a86b0; }
+.sec-users, .sec-team { --accent: #8a5638; }
+.sec-activity, .sec-settings { --accent: #5a6678; }
+.section-color {
+  --accent-bg: color-mix(in srgb, var(--accent) 14%, #fff);
+  --section-wash: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--accent) 11%, transparent) 60%, color-mix(in srgb, var(--accent) 5%, transparent));
+}
 .nav-active { background: var(--accent-bg); }
+.section-color .dash-hero { --wash: var(--section-wash); border-top: 4px solid var(--accent); }
+.section-icon { background: var(--accent); color: #fff; }
+.dash-tile.section-color { --wash: var(--section-wash); border-left: 4px solid var(--accent); }
 
 /* Landing navbar: background, blur, border, shadow and height ease together on scroll. */
 .nav-float {

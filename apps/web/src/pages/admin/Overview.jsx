@@ -22,16 +22,16 @@ export default function AdminOverview() {
       <QueryState query={overview} label="the overview">
         {(data) => {
           const tiles = [
-            { label: 'Active businesses', value: data.activeBusinesses, to: '/admin/tenants', tint: 'price-blue' },
-            { label: 'Usage at 80% or more', value: data.usageWarnings.length, to: '/admin/usage', tint: 'price-peach', alert: data.usageWarnings.length > 0 },
-            { label: 'Failed deliveries', value: data.failedDeliveries, to: '/admin/activity?level=error', tint: 'price-lilac', alert: data.failedDeliveries > 0 },
-            { label: 'Pending approvals', value: data.pendingApprovals, to: '/admin/approvals', tint: 'price-cyan', alert: data.pendingApprovals > 0 },
+            { label: 'Active businesses', value: data.activeBusinesses, to: '/admin/tenants', color: 'sec-tenants' },
+            { label: 'Usage at 80% or more', value: data.usageWarnings.length, to: '/admin/usage', color: 'sec-usage', alert: data.usageWarnings.length > 0 },
+            { label: 'Failed deliveries', value: data.failedDeliveries, to: '/admin/activity?level=error', color: 'sec-activity', alert: data.failedDeliveries > 0 },
+            { label: 'Pending approvals', value: data.pendingApprovals, to: '/admin/approvals', color: 'sec-approvals', alert: data.pendingApprovals > 0 },
           ]
           return (
             <>
               <ul aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {tiles.map((t) => (
-                  <li key={t.label} className={cx('dash-tile rounded-[14px]', t.tint)}>
+                  <li key={t.label} className={cx('dash-tile section-color rounded-[14px]', t.color)}>
                     <Link to={t.to} className="block min-h-11 rounded-[14px] p-4 focus-visible:outline-2 focus-visible:outline-blue">
                       <span className="block text-sm font-medium text-text-2">{t.label}</span>{' '}
                       <span className="mt-1 block font-display text-3xl font-semibold text-text-strong">{t.value}</span>
