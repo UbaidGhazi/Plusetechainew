@@ -1,0 +1,26 @@
+[Unit]
+Description=Deskavo API and phone agent
+After=network-online.target
+Wants=network-online.target
+# Keep trying: the database or the network may be away for a while.
+StartLimitIntervalSec=0
+
+[Service]
+User=deskavo
+Group=deskavo
+WorkingDirectory=/opt/deskavo/current
+# Node reads the settings file itself, so quoting works the same as in the local .env.
+ExecStart=/usr/bin/node --env-file=/etc/deskavo/api.env apps/api/src/server.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+
+# The service can read its own files and nothing more.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target
