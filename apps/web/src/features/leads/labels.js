@@ -28,6 +28,8 @@ export function describeActivity(entry) {
   switch (entry.action) {
     case 'lead.created':
       return `Lead created from ${LEAD_CHANNEL_LABELS[d.channel]?.toLowerCase() ?? 'an unknown channel'}`
+    case 'lead.called_again':
+      return 'The customer called again'
     case 'lead.assigned':
       return d.ownerName ? `Assigned to ${d.ownerName}` : 'Owner removed'
     case 'lead.status_changed':

@@ -1,8 +1,6 @@
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph'
 import { z } from 'zod'
-import { nextBusinessDay, todayIn } from '@pulse/shared'
-import { enqueueNotifications, staffOf } from '../notifications.js'
-import { keyUuid } from './actions.js'
+import { addNote, leadsOfCall, saveCallLead } from './callLeads.js'
 
 // After the call (docs/ai-receptionist-plan.md, step 4): every real call ends in the dashboard.
 //
@@ -11,6 +9,7 @@ import { keyUuid } from './actions.js'
 // - The call made a demo request or a message: a short summary goes on that lead.
 // - The caller talked but left no details: a "Call back" lead on the caller's number.
 // - The caller hung up before saying anything: a "Missed call" lead on the caller's number.
+// A caller who already has an open lead gets no second one: the call goes on that lead (callLeads.js).
 // Browser test calls with no lead leave no lead. Every call gets one row in receptionist_calls (when, how
 // long, how it ended, the summary) for the admin's calls list. The transcript is used here and then
 // dropped. Leads are emailed to LEAD_ALERT_EMAIL now, so the email has the summary.
@@ -28,9 +27,10 @@ const State = Annotation.Root({
 })
 
 async function find({ call }, { db }) {
-  const kinds = ['demo_request', 'callback']
-  const { rows } = await db.query('select id, request, idempotency_key from leads where idempotency_key = any($1::uuid[])', [kinds.map((k) => keyUuid(`${call.callSid}:${k}`))])
-  return { leads: rows.map((r) => ({ id: r.id, request: r.request, kind: r.idempotency_key === keyUuid(`${call.callSid}:demo_request`) ? 'demo_request' : 'callback' })) }
+  // One entry per lead: a message and a demo request in one call are on the same lead.
+  const leads = new Map()
+  for (const lead of await leadsOfCall(db, call)) if (!leads.has(lead.id) || lead.kind === 'demo_request') leads.set(lead.id, lead)
+  return { leads: [...leads.values()] }
 }
 
 /** Without the model there is no summary: callers are told no transcript is kept, so their words are not stored. */
@@ -68,40 +68,19 @@ function outcomeOf({ call, reason, leads, spoke }) {
   return spoke ? 'no_details' : 'missed'
 }
 
-async function newCallbackLead({ call, kind, request }, { db, leadMailer }) {
-  return db.transaction(async (tx) => {
-    const key = keyUuid(`${call.callSid}:${kind}`)
-    const { rows: [exists] } = await tx.query('select id from leads where idempotency_key = $1', [key])
-    if (exists) return exists.id
-    const { rows: [b] } = await tx.query('select tenant_id, time_zone from businesses where id = $1', [call.businessId])
-    const { rows: [lead] } = await tx.query(
-      `insert into leads (business_id, channel, contact_name, contact_phone, request, status, next_action, due_date, idempotency_key)
-       values ($1, 'phone', $2, $3, $4, 'new', 'Call back', $5, $6) returning id`,
-      [call.businessId, 'Caller', call.from, request, nextBusinessDay(todayIn(b.time_zone)), key],
-    )
-    await tx.query(
-      `insert into activity_log (tenant_id, business_id, action, entity_type, entity_id, details) values ($1, $2, 'lead.created', 'lead', $3, $4)`,
-      [b.tenant_id, call.businessId, lead.id, JSON.stringify({ channel: 'phone', source: 'voice_agent', kind })],
-    )
-    await enqueueNotifications(tx, { userIds: await staffOf(tx, call.businessId), kind: 'lead.new', leadId: lead.id, businessId: call.businessId })
-    await leadMailer?.enqueue(tx, { leadId: lead.id, businessId: call.businessId, kind: 'phone_callback' })
-    return lead.id
-  })
-}
-
 async function save({ call, transcript, leads, summary, reason, endedAt }, { db, notifier, leadMailer }) {
   const line = `\nCall summary: ${summary.summary}`
   const spoke = transcript.some((t) => t.role === 'caller')
   for (const lead of leads) {
-    const request = `${lead.request}${line}`.slice(0, MAX_REQUEST)
-    await db.query('update leads set request = $2 where id = $1', [lead.id, request])
+    if (lead.inNote) await addNote(db, lead.id, line.trim())
+    else await db.query('update leads set request = $2 where id = $1', [lead.id, `${lead.request}${line}`.slice(0, MAX_REQUEST)])
   }
   let leadId = (leads.find((l) => l.kind === 'demo_request') ?? leads[0])?.id ?? null
   // A real caller who left no details still gets a call back, unless a person already took the call.
   if (!leads.length && !call.test && call.from && reason !== 'transferred') {
     const kind = spoke ? 'no_details' : 'missed'
     const request = (spoke ? `Called the AI receptionist and did not leave details.${line}` : 'Missed call: hung up before speaking to the AI receptionist.').slice(0, MAX_REQUEST)
-    leadId = await newCallbackLead({ call, kind, request }, { db, leadMailer })
+    leadId = (await db.transaction((tx) => saveCallLead(tx, { call, kind, contact: { phone: call.from }, request }, { leadMailer }))).id
   }
 
   // One row per call. After an unanswered transfer the caller is back on the same call: update it.

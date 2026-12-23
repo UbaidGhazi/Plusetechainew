@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest'
 import { WebSocket } from 'ws'
 import { createDb, migrate, seed, IDS, DEV_AUTH } from '@pulse/db'
 import { buildApp } from '../src/app.js'
@@ -7,6 +7,7 @@ import { totp } from '../src/auth/totp.js'
 import { DEFAULT_HOURS, knowledgeForCall, openState, plansForCall, receptionistPrompt, receptionistSettings, RECEPTIONIST_FUNCTIONS } from '../src/voice/receptionist.js'
 import { createActionGraph, keyUuid, runAction } from '../src/voice/actions.js'
 import { createSummaryGraph } from '../src/voice/summary.js'
+import { createLeadMailer } from '../src/leadEmails.js'
 import { signCallToken, twilioSignature, twiml, verifyCallToken } from '../src/voice/twilio.js'
 import { createReceptionist } from '../src/voice/call.js'
 
@@ -29,6 +30,8 @@ beforeAll(async () => {
   await seed(db)
 }, 60_000)
 afterAll(() => db?.close())
+// These tests share a few made-up numbers: a closed lead is not continued, so each test starts clean.
+beforeEach(() => db.query(`update leads set status = 'closed' where business_id = $1 and channel = 'phone'`, [PULSE]))
 
 let calls = 0
 const callOf = (over = {}) => ({ callSid: `CA-test-${++calls}`, businessId: PULSE, from: '+15550100123', test: false, timeZone: TZ, hours: DEFAULT_HOURS, canTransfer: true, memory: { businessChecked: true }, ...over })
@@ -82,6 +85,8 @@ describe('what the receptionist knows', () => {
     }
   })
 })
+
+const notesOf = async (leadId) => (await db.query('select body from notes where lead_id = $1 order by created_at', [leadId])).rows.map((r) => r.body)
 
 describe('the action graph', () => {
   const graph = () => createActionGraph({ db, now: () => MONDAY_3PM })
@@ -166,9 +171,11 @@ describe('the action graph', () => {
     expect(advice.content).toMatch(/offer to book a free demo/)
     await runAction(graph(), { name: 'take_message', args: { caller_agreed: true, name: 'Ana', phone: '555 010 0142', reason: 'Wants pricing for two locations' }, call })
     await runAction(graph(), { name: 'book_demo', args: { caller_agreed: true, name: 'Ana', email: 'ana@example.test', preferred_time: 'Thursday 11 am' }, call })
+    // One caller, one lead: the demo takes over the message, which moves to a note.
     const rows = await leadsOf(call.callSid)
-    expect(rows.map((r) => r.next_action).sort()).toEqual(['Book the demo', 'Call back'])
-    expect(rows.find((r) => r.next_action === 'Book the demo').request).toMatch(/Recommended: /)
+    expect(rows.map((r) => r.next_action)).toEqual(['Book the demo'])
+    expect(rows[0].request).toMatch(/Recommended: /)
+    expect((await notesOf(rows[0].id))[0]).toMatch(/Wants pricing for two locations/)
   })
 
   it('transfers only when the team is open and it is a real call', async () => {
@@ -202,7 +209,7 @@ describe('after the call', () => {
     expect(lead.request).toMatch(/Call summary: Not available/)
     expect(lead.request).not.toContain('What do you do') // callers are told no transcript is kept
 
-    const silent = callOf()
+    const silent = callOf({ from: '+15550100124' })
     await summaries().invoke({ call: silent, transcript: [] })
     expect((await leadsOf(silent.callSid))[0].request).toMatch(/^Missed call/)
 
@@ -266,6 +273,138 @@ describe('after the call', () => {
     const { rows } = await db.query('select * from receptionist_calls where call_sid = $1', [call.callSid])
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ outcome: 'callback', duration_seconds: 180 })
+  })
+})
+
+describe('the same customer on another call', () => {
+  // Each test is another customer, with their own number.
+  let last = 49
+  let ten
+  beforeEach(() => { ten = `55501001${++last}`.slice(0, 10) })
+  const model = (summary) => ({ generate: async () => ({ summary, nextStep: 'x' }) })
+  const open = async () => (await db.query(`select * from leads where business_id = $1 and status not in ('booked', 'closed') and right(regexp_replace(contact_phone, '\\D', '', 'g'), 10) = $2`, [PULSE, ten])).rows
+  const demo = (call, args = {}, deps = {}) => runAction(createActionGraph({ db, now: () => MONDAY_3PM, ...deps }), { name: 'book_demo', args: { caller_agreed: true, name: 'Rosa Diaz', business_name: 'Diaz Tiles', use_calling_number: true, preferred_time: 'Tuesday 3 pm', ...args }, call })
+  const message = (call, args = {}) => runAction(createActionGraph({ db, now: () => MONDAY_3PM }), { name: 'take_message', args: { caller_agreed: true, name: 'Rosa Diaz', use_calling_number: true, reason: 'Asks about French', ...args }, call })
+  const end = (call, summary, deps = {}) => createSummaryGraph({ db, model: model(summary), ...deps }).invoke({ call, transcript: [{ role: 'caller', text: 'Hi' }], reason: 'agent_hung_up' })
+  const callOn = (over) => callOf({ from: `+1${ten}`, ...over })
+
+  it('updates the open lead, keeps its owner, status and name, and moves the earlier request to a note', async () => {
+    const first = callOn()
+    await demo(first)
+    await end(first, 'Rosa asked for a demo on Tuesday.')
+    const [before] = await open()
+    await db.query(`update leads set status = 'in_progress' where id = $1`, [before.id])
+
+    const second = callOn()
+    const said = await demo(second, { name: 'Rosa', preferred_time: 'Wednesday 11 am', phone: ten })
+    expect(said.content).toMatch(/^Saved\./) // the same words as for a new caller: we never say we know them
+    await end(second, 'Rosa moved the demo to Wednesday.')
+
+    const rows = await open()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ id: before.id, ref: before.ref, status: 'in_progress', contact_name: 'Rosa Diaz' })
+    expect(rows[0].version).toBeGreaterThan(before.version)
+    expect(rows[0].request).toMatch(/Wednesday[^]*Rosa moved the demo/)
+    expect(rows[0].request).not.toMatch(/Tuesday/)
+    const notes = await notesOf(before.id)
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).toMatch(/called again[^]*Tuesday[^]*Rosa asked for a demo on Tuesday/)
+    expect(notes[0]).toMatch(/Name given this time: Rosa$/)
+    // Both calls are in the call list, on the one lead.
+    const { rows: calls } = await db.query('select lead_id from receptionist_calls where call_sid = any($1)', [[first.callSid, second.callSid]])
+    expect(calls.map((c) => c.lead_id)).toEqual([before.id, before.id])
+  })
+
+  it('a changed time later in the second call updates the lead without another note', async () => {
+    await demo(callOn())
+    const second = callOn()
+    await demo(second, { preferred_time: 'Wednesday 11 am' })
+    expect((await demo(second, { preferred_time: 'Thursday 11 am' })).content).toMatch(/^Updated/)
+    const rows = await open()
+    expect(rows).toHaveLength(1)
+    expect(rows[0].request).toMatch(/Thursday/)
+    expect(await notesOf(rows[0].id)).toHaveLength(1)
+  })
+
+  it('a message, or a call without details, is a note on the demo request, which stands', async () => {
+    await demo(callOn())
+    const second = callOn()
+    await message(second)
+    await end(second, 'Rosa asked if we speak French.')
+    await end(callOn(), 'Rosa asked about hours.')
+    const rows = await open()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ next_action: 'Book the demo' })
+    expect(rows[0].request).not.toMatch(/French|hours/)
+    const notes = (await notesOf(rows[0].id)).join('\n')
+    expect(notes).toMatch(/Asks about French[^]*Rosa asked if we speak French[^]*Rosa asked about hours/)
+  })
+
+  it('a missed call turns into the real request when they call back', async () => {
+    await createSummaryGraph({ db }).invoke({ call: callOn(), transcript: [], reason: 'caller_hung_up' })
+    expect((await open())[0]).toMatchObject({ contact_name: 'Caller', next_action: 'Call back' })
+    await demo(callOn())
+    const rows = await open()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ contact_name: 'Rosa Diaz', next_action: 'Book the demo' })
+    expect((await notesOf(rows[0].id))[0]).toMatch(/Missed call/)
+  })
+
+  it('knows a customer who gave another number, by the number they call from', async () => {
+    const first = callOn()
+    await demo(first, { use_calling_number: false, phone: '555 010 0177' })
+    await end(first, 'x')
+    await message(callOn())
+    const { rows } = await db.query(`select contact_phone from leads where business_id = $1 and channel = 'phone' and status <> 'closed'`, [PULSE])
+    expect(rows).toEqual([{ contact_phone: '5550100177' }])
+  })
+
+  it('goes on the lead the website already made', async () => {
+    const { rows: [web] } = await db.query(
+      `insert into leads (business_id, channel, contact_name, contact_email, request, next_action, due_date) values ($1, 'chat', 'Rosa Diaz', 'Rosa@Example.test', 'Asked on the website', 'Call back', '2026-12-30') returning id`, [PULSE])
+    await demo(callOn(), { use_calling_number: false, email: 'rosa@example.test' })
+    const { rows: [lead] } = await db.query('select * from leads where id = $1', [web.id])
+    expect(lead).toMatchObject({ channel: 'chat', next_action: 'Book the demo' })
+    expect((await notesOf(web.id))[0]).toMatch(/Asked on the website/)
+    await db.query(`update leads set status = 'closed' where id = $1`, [web.id])
+  })
+
+  it('starts a new lead after a booked or closed one, and points to it', async () => {
+    await demo(callOn())
+    const [old] = await open()
+    await db.query(`update leads set status = 'booked' where id = $1`, [old.id])
+    await demo(callOn())
+    const rows = await open()
+    expect(rows).toHaveLength(1)
+    expect(rows[0].id).not.toBe(old.id)
+    expect(await notesOf(rows[0].id)).toEqual([`This customer has an earlier lead: ${old.ref}.`])
+  })
+
+  it('two calls at the same moment make one lead', async () => {
+    await Promise.all([demo(callOn()), demo(callOn(), { preferred_time: 'Wednesday 11 am' })])
+    expect(await open()).toHaveLength(1)
+  })
+
+  it('keeps other customers, other businesses and test calls apart', async () => {
+    await demo(callOn())
+    await demo(callOf({ from: '+15550100189' }))
+    await demo(callOn({ test: true, from: null }), { use_calling_number: false, phone: ten })
+    await demo(callOn({ businessId: IDS.businesses.maple ?? Object.values(IDS.businesses).find((b) => b !== PULSE) }))
+    const rows = await open()
+    expect(rows).toHaveLength(2) // the real one and the browser test's
+    for (const row of rows) expect(await notesOf(row.id)).toEqual([])
+  })
+
+  it('emails the team again when a customer comes back', async () => {
+    const sent = []
+    const leadMailer = createLeadMailer({ db, to: 'team@example.test', sender: { name: 'test', send: async (mail) => sent.push(mail.subject) } })
+    await demo(callOn(), {}, { leadMailer })
+    await leadMailer.deliverPending()
+    const before = sent.length
+    await demo(callOn(), { preferred_time: 'Wednesday 11 am' }, { leadMailer })
+    await leadMailer.deliverPending()
+    expect(sent.length).toBe(before + 1)
+    expect(sent.at(-1)).toMatch(/Rosa Diaz/)
   })
 })
 

@@ -99,8 +99,10 @@ export function createLeadMailer({ db, sender, to, dashboardUrl, now = () => Dat
   if (!to || !sender) return null
   let running = null
 
-  async function enqueue(tx, { leadId, businessId, kind }) {
-    await tx.query(`insert into lead_emails (lead_id, business_id, kind) values ($1, $2, $3) on conflict (lead_id) do nothing`, [leadId, businessId, kind])
+  /** again: the customer came back on this lead, so the team is emailed about it once more. */
+  async function enqueue(tx, { leadId, businessId, kind, again = false }) {
+    const twice = again ? `do update set kind = excluded.kind, status = 'pending', attempts = 0, last_error = null, next_attempt_at = now()` : 'do nothing'
+    await tx.query(`insert into lead_emails (lead_id, business_id, kind) values ($1, $2, $3) on conflict (lead_id) ${twice}`, [leadId, businessId, kind])
   }
 
   async function deliverOne(job) {

@@ -1,8 +1,7 @@
-import { createHash } from 'node:crypto'
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph'
-import { PLANS, callbackNumber, checkSpokenWhen, hoursInWords, nextBusinessDay, todayIn } from '@pulse/shared'
+import { PLANS, callbackNumber, checkSpokenWhen, hoursInWords } from '@pulse/shared'
 import { recommend } from '../agent/advisor.js'
-import { enqueueNotifications, staffOf } from '../notifications.js'
+import { keyUuid, saveCallLead } from './callLeads.js'
 import { DEFAULT_HOURS, openState } from './receptionist.js'
 
 // The receptionist's action graph (docs/ai-receptionist-plan.md, step 4).
@@ -13,12 +12,10 @@ import { DEFAULT_HOURS, openState } from './receptionist.js'
 //      │          │
 //      └──────────┴─► a plain sentence for the agent to say (missing detail, bad date, team closed)
 //
-// One call never makes two leads of the same kind: the lead's idempotency key is
-// voice:<callSid>:<kind>, and asking again (a new demo time) updates that lead. A changed time is
-// checked again like the first one. Nothing about the caller goes to the logs.
+// One customer has one open lead, across calls (callLeads.js); asking again (a new demo time) updates
+// it. A changed time is checked again like the first one. Nothing about the caller goes to the logs.
 
 const KIND = { book_demo: 'demo_request', take_message: 'callback' }
-const NEXT_ACTION = { demo_request: 'Book the demo', callback: 'Call back' }
 /** Nothing about a caller is saved until they have heard it back and agreed (the AI reports their yes). */
 const askFirst = (details) => `Nothing is saved yet. Read this back in one sentence: ${details.filter(Boolean).join(', ')}. Ask if it is right and if you may pass it to the team. Wait for the caller's answer; only after a yes, call this again with caller_agreed true.`
 /** The business name is the detail phone lines garble most, so its letters are read back. */
@@ -31,12 +28,7 @@ function closedThen({ weekday, minutes }, hours) {
   return `The team is closed then. It is open ${hoursInWords(h)}.`
 }
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
-/** A stable UUID for a text key (name-based, like UUID v5): the lead's idempotency key column is a uuid. */
-export function keyUuid(key) {
-  const h = createHash('sha1').update(`deskavo-voice:${key}`).digest('hex')
-  const variant = ((parseInt(h[16], 16) & 0x3) | 0x8).toString(16)
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`
-}
+export { keyUuid }
 
 const planName = (code) => PLANS.find((p) => p.code === code)?.name ?? code
 const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
@@ -136,40 +128,17 @@ function requestText(data, call) {
 }
 
 async function save({ data, call }, { db, leadMailer }) {
-  const key = keyUuid(`${call.callSid}:${data.kind}`)
-  const request = requestText(data, call)
-  return db.transaction(async (tx) => {
-    const { rows: [existing] } = await tx.query('select id from leads where idempotency_key = $1', [key])
-    if (existing) {
-      await tx.query(
-        `update leads set contact_name = $2, contact_phone = coalesce($3, contact_phone), contact_email = coalesce($4, contact_email), request = $5 where id = $1`,
-        [existing.id, data.name, data.phone ?? null, data.email ?? null, request],
-      )
-      return { lead: { id: existing.id, created: false } }
-    }
-    const { rows: [b] } = await tx.query('select tenant_id, time_zone from businesses where id = $1', [call.businessId])
-    const { rows: [lead] } = await tx.query(
-      `insert into leads (business_id, channel, contact_name, contact_email, contact_phone, request, status, next_action, due_date, idempotency_key)
-       values ($1, 'phone', $2, $3, $4, $5, 'new', $6, $7, $8) returning id`,
-      [call.businessId, data.name, data.email ?? null, data.phone ?? null, request, NEXT_ACTION[data.kind], nextBusinessDay(todayIn(b.time_zone)), key],
-    )
-    await tx.query(
-      `insert into activity_log (tenant_id, business_id, action, entity_type, entity_id, details) values ($1, $2, 'lead.created', 'lead', $3, $4)`,
-      [b.tenant_id, call.businessId, lead.id, JSON.stringify({ channel: 'phone', source: 'voice_agent', kind: data.kind, test: Boolean(call.test) })],
-    )
-    await enqueueNotifications(tx, { userIds: await staffOf(tx, call.businessId), kind: 'lead.new', leadId: lead.id, businessId: call.businessId })
-    // Emailed to LEAD_ALERT_EMAIL once the call ends, so the email has the call summary too.
-    if (!call.test) await leadMailer?.enqueue(tx, { leadId: lead.id, businessId: call.businessId, kind: data.kind === 'demo_request' ? 'phone_demo' : 'phone_message' })
-    return { lead: { id: lead.id, created: true } }
-  })
+  const contact = { name: data.name, phone: data.phone ?? null, email: data.email ?? null }
+  return { lead: await db.transaction((tx) => saveCallLead(tx, { call, kind: data.kind, contact, request: requestText(data, call) }, { leadMailer })) }
 }
 
 function notify({ data, lead }, { notifier }) {
-  if (lead?.created) notifier?.kick()
+  if (lead?.created || lead?.again) notifier?.kick()
   const said = data.kind === 'demo_request'
     ? `Saved. Tell the caller their demo request for ${data.preferredTime} is with the team, who will confirm the time with them. Do not say it is booked.`
     : 'Saved. Tell the caller the team will call them back.'
-  return { result: { content: lead?.created ? said : `Updated. ${said}` } }
+  // A customer we already know hears the same words as a new one.
+  return { result: { content: lead?.created || lead?.again ? said : `Updated. ${said}` } }
 }
 
 /** The compiled graph: invoke with { name, args, call } and read .result. */
