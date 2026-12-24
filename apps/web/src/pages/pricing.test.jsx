@@ -24,6 +24,17 @@ describe('pricing page', () => {
     })
   })
 
+  it('keeps Business GrowthOS apart from the plans, with its two offers', () => {
+    render(<Pricing />)
+    const growth = within(screen.getByRole('region', { name: 'Business GrowthOS' }))
+    expect(growth.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['30-day Launch Pilot', 'Managed Growth'])
+    expect(growth.getAllByText('Coming soon')).toHaveLength(2)
+    expect(growth.getByText('C$2,495')).toBeInTheDocument()
+    expect(growth.getByText('C$1,495')).toBeInTheDocument()
+    expect(growth.getByRole('link', { name: 'Request a demo: 30-day Launch Pilot' })).toHaveAttribute('href', '/demo?package=growth_pilot')
+    expect(growth.getByRole('link', { name: 'Request a demo: Managed Growth' })).toHaveAttribute('href', '/demo?package=growth_managed')
+  })
+
   it('lists each plan’s monthly allowances in plain words', () => {
     render(<Pricing />)
     expect(screen.getByText('100 reply drafts')).toBeInTheDocument()

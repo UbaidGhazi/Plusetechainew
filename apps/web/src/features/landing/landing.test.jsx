@@ -189,11 +189,8 @@ describe('landing content', () => {
     await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Products' }))
     const menu = await screen.findByRole('menu')
     expect(within(menu).getAllByRole('menuitem').map((a) => a.getAttribute('href'))).toEqual([
-      '/solutions/ai-receptionist',
-      '/solutions/website-lead-desk',
-      '/solutions/whatsapp-lead-desk',
-      '/subscriptions#agents',
-      '/solutions',
+      '/assistants',
+      '/growthos',
     ])
     const main = screen.getByRole('navigation', { name: 'Main' })
     expect(within(main).getByRole('link', { name: 'Demos' })).toHaveAttribute('href', '/demos')
@@ -313,7 +310,7 @@ describe('landing content', () => {
     await user.click(button)
     expect(button).toHaveAttribute('aria-expanded', 'true')
     expect(document.getElementById('mobile-menu')).toBeInTheDocument()
-    expect(within(document.getElementById('mobile-menu')).getByRole('link', { name: 'AI Receptionist' })).toHaveAttribute('href', '/solutions/ai-receptionist')
+    expect(within(document.getElementById('mobile-menu')).getByRole('link', { name: 'All assistants' })).toHaveAttribute('href', '/assistants')
     await user.keyboard('{Escape}')
     expect(document.getElementById('mobile-menu')).toBeNull()
     expect(screen.getByRole('button', { name: 'Open menu' })).toHaveFocus()

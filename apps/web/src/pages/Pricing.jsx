@@ -3,11 +3,13 @@ import { PLANS, formatCad, setupText } from '@pulse/shared'
 import { buttonClasses } from '../components/ui/buttonStyles.js'
 import { cx } from '../lib/cx.js'
 import { Navbar } from '../features/landing/Navbar.jsx'
+import { GrowthCards } from '../features/growth/GrowthCards.jsx'
 import { Footer } from '../features/landing/Footer.jsx'
 import { SiteAssistant } from '../features/assistant/SiteAssistant.jsx'
 import { Reveal } from '../features/landing/Reveal.jsx'
 import { PlanStatus } from '../features/landing/PlanStatus.jsx'
 import { usePageMeta } from '../lib/seo.js'
+import { GROWTH } from '@pulse/shared/siteCopy/growth.js'
 import { ALLOWANCE_LABELS, PRICING, PRICING_CTA, PRICING_GROUPS, PRICING_INTRO } from '../features/landing/content.js'
 
 // /pricing: the four plans available now first, then the four coming soon in their own group
@@ -61,6 +63,18 @@ export default function Pricing() {
             <PlanGroup id="available" title={PRICING_GROUPS.live.title} text={PRICING_GROUPS.live.text} plans={LIVE} className="mt-14 md:mt-20" />
             <PlanGroup id="coming-soon" title={PRICING_GROUPS.soon.title} text={PRICING_GROUPS.soon.text} plans={SOON} className="mt-16 md:mt-20" />
 
+          </div>
+        </section>
+
+        {/* Business GrowthOS: a separate service, so it never sits among the monthly plans. */}
+        <section id="growthos" aria-labelledby="pricing-growth-title" className="scroll-mt-24 px-4 pb-20 md:px-8 md:pb-24">
+          <div className="mx-auto max-w-5xl">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+              <h2 id="pricing-growth-title" className="text-2xl font-semibold tracking-[-0.02em] md:text-3xl">{GROWTH.name}</h2>
+              <a href="/growthos" className="inline-flex min-h-11 items-center text-sm font-medium text-blue-ink underline-offset-4 hover:underline">How it works</a>
+            </div>
+            <p className="mt-1 text-text-2">{GROWTH.banner.text}</p>
+            <GrowthCards className="mt-6" />
           </div>
         </section>
 

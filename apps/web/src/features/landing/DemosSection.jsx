@@ -26,7 +26,7 @@ export function DemosSection({ level = 2 }) {
           </Reveal>
         </div>
 
-        <div className="mt-12 rounded-[32px] bg-page p-5 shadow-[0_40px_80px_-40px_rgb(20_19_66/0.35)] sm:p-8 md:mt-14 lg:p-12">
+        <div id="voice-demo" className="mt-12 scroll-mt-24 rounded-[32px] bg-page p-5 shadow-[0_40px_80px_-40px_rgb(20_19_66/0.35)] sm:p-8 md:mt-14 lg:p-12">
           <VoiceDemo />
         </div>
 

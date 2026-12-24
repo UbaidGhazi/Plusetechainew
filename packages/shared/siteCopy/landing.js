@@ -19,69 +19,6 @@ export const HERO = {
   sampleCallHref: '/demos',
 }
 
-/**
- * The three products (Solutions). Wording only: prices and limits are read from
- * packages/shared/plans.js. `text` may use {allowance} placeholders filled from the plan.
- */
-export const SOLUTION_COPY = {
-  ai_receptionist: {
-    menu: 'Answers calls and takes callback requests',
-    text: 'One business, one number, {voiceMinutes} inbound AI minutes a month, approved FAQs and callback summaries.',
-    note: 'No automatic booking or live transfers in this plan.',
-  },
-  website_lead_desk: {
-    menu: 'FAQ chat and lead capture for your website',
-    text: 'One website, {chatSessions} chat sessions a month, approved answers and lead capture, with a contact form as fallback.',
-    note: 'Answers only from your approved FAQs.',
-  },
-  whatsapp_lead_desk_care: {
-    menu: 'Saved replies and lead tracking for your staff',
-    text: 'Greeting, away message, saved replies, lead tracking and a QR link. Staff reply and follow up.',
-    note: 'This is not a WhatsApp chatbot.',
-  },
-}
-
-export const OFFERS_INTRO = {
-  tag: 'Solutions',
-  title: 'Three ways to start.',
-  sub: 'Pick the channel that loses you the most leads today.',
-  learn: 'Learn more',
-  demo: 'Try the demo',
-  examplesTitle: 'What a lead looks like',
-}
-
-/** Two worked examples under the offer cards. Synthetic people and numbers only. */
-export const EXAMPLES = [
-  {
-    key: 'realty',
-    channel: 'Website chat',
-    business: 'Sample Realty',
-    when: 'Tuesday, 2:14 p.m.',
-    message: 'Hi, is the 2-bed on Maple Street still available? Could I see it on Saturday?',
-    lead: {
-      contact: 'Sample buyer · buyer@example.test',
-      request: 'Viewing request: 2-bed on Maple Street, Saturday',
-      status: 'New',
-      next: 'Agent confirms a viewing time',
-      due: 'Today, 5:00 p.m.',
-    },
-  },
-  {
-    key: 'auto',
-    channel: 'Phone, after hours',
-    business: 'Sample Auto Shop',
-    when: 'Monday, 9:40 p.m.',
-    message: 'My car makes a grinding noise when I brake. Can someone call me back tomorrow?',
-    lead: {
-      contact: 'Sample caller · +1 555 0100',
-      request: 'Callback request: grinding noise when braking',
-      status: 'New',
-      next: 'Call back when the shop opens',
-      due: 'Tomorrow, 8:30 a.m.',
-    },
-  },
-]
-
 /** The agents section after the hero: one panel per package, in the plans order. */
 export const AGENTS_INTRO = {
   tag: 'Agents',
@@ -104,6 +41,31 @@ export const AGENTS = [
   { code: 'review_reply_desk', short: 'Personalized review replies and a monthly summary of what customers say.', lead: 'Respond professionally. Build customer trust.', text: 'Generate personalized responses to customer reviews and identify recurring feedback trends through monthly summaries. Review and approve responses before publishing.' },
   { code: 'booking_assist', short: 'Customers request a time on your booking page. Your team confirms it.', lead: 'Simplify appointment scheduling. Stay in control.', text: 'Allow customers to select services and request their preferred appointment times through a dedicated booking page. Your team receives organized booking requests and confirms appointments based on availability.' },
 ]
+
+/** /assistants: the eight assistants, live ones first. */
+export const ASSISTANTS_PAGE = {
+  title: 'Eight assistants for your business.',
+  sub: 'Start with one that is live today. Your team stays in control of every answer, price and booking.',
+  live: 'Live',
+  soon: 'Coming soon',
+  demo: 'Check live demo',
+  cta: 'Request a demo',
+}
+
+/**
+ * /assistants, per plan: the description in four short lines (each fits one line on a phone, about 36
+ * characters), the last one saying what stays with the team; and, once live, its section of /demos.
+ */
+export const ASSISTANT_DETAILS = {
+  website_lead_desk: { demo: 'website-demo', lines: ['Answers from your approved FAQs', 'Saves each visitor as a lead', 'Sets a next action and due time', 'Hands price questions to your team'] },
+  ai_receptionist: { demo: 'voice-demo', lines: ['Answers calls, even after hours', 'Says it is an AI on every call', 'Takes callback details', 'Your team confirms every booking'] },
+  phone_web_lead_desk: { demo: 'voice-demo', lines: ['Answers calls and website chat', 'Keeps every lead in one inbox', 'Gives each lead an owner', 'Your team confirms every booking'] },
+  whatsapp_lead_desk_care: { demo: 'whatsapp-demo', lines: ['Greeting and away messages', '8 saved replies for common requests', 'Labels that show each lead’s stage', 'Your staff send every reply'] },
+  reply_studio: { lines: ['Paste a message, get a draft', 'Writes in your brand’s tone', 'Drafts are ready in seconds', 'You approve every reply'] },
+  content_studio: { lines: ['Drafts social media posts', 'Writes 30-second video scripts', 'Fits your brand and audience', 'You edit before you publish'] },
+  review_reply_desk: { lines: ['Drafts replies to customer reviews', 'Sums up feedback every month', 'Shows what customers keep saying', 'You approve before publishing'] },
+  booking_assist: { lines: ['A booking page for your business', 'Customers request a time', 'Requests land in your calendar', 'Your team confirms each one'] },
+}
 
 /**
  * Under each assistant's allowance: whether it is live (from `comingSoon` in plans.js) and where to

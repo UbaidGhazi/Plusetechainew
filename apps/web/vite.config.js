@@ -8,10 +8,8 @@ import Icons from 'unplugin-icons/vite'
 const PUBLIC_PATHS = [
   '/subscriptions',
   '/pricing',
-  '/solutions',
-  '/solutions/ai-receptionist',
-  '/solutions/website-lead-desk',
-  '/solutions/whatsapp-lead-desk',
+  '/assistants',
+  '/growthos',
   '/demos',
   '/complaint',
   '/trust',

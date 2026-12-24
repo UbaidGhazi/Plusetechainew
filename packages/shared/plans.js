@@ -83,11 +83,18 @@ export const PLANS = Object.freeze([
   },
 ].map((p) => Object.freeze({ ...p, version: PLANS_VERSION })))
 
+// Business GrowthOS (/growthos): a managed campaign service, not a plan. It switches nothing on, so it
+// is kept apart from PLANS and is only requested through the form.
+export const GROWTH_OFFERS = Object.freeze([
+  Object.freeze({ code: 'growth_pilot', name: '30-day Launch Pilot', priceCents: 249500 }),
+  Object.freeze({ code: 'growth_managed', name: 'Managed Growth', priceCents: 149500 }),
+])
+
 export const PLAN_CODES = Object.freeze(PLANS.map((p) => p.code))
 
 /**
- * The three products on the Solutions pages (/solutions/<slug>), each tied to one plan above so
- * prices and limits are read from PLANS, never repeated.
+ * The three products that had their own pages (/solutions/<slug>, now sections of /assistants), each
+ * tied to one plan above. The website agent still links by these slugs; the web app sends them on.
  */
 export const SOLUTIONS = Object.freeze(
   [

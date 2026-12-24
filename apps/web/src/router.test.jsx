@@ -32,6 +32,9 @@ function renderAt(path, role = null) {
 
 const heading = (name) => screen.findByRole('heading', { level: 1, name })
 
+// jsdom has no scrollIntoView; pages opened at a #section call it.
+Element.prototype.scrollIntoView ??= () => {}
+
 describe('routes', () => {
   it('redirects / to /subscriptions', async () => {
     const router = renderAt('/')
@@ -45,18 +48,22 @@ describe('routes', () => {
   })
 
   it.each([
-    ['/solutions', 'Three ways to stop losing leads.'],
-    ['/solutions/ai-receptionist', 'AI Receptionist'],
-    ['/solutions/website-lead-desk', 'Website Lead Desk'],
-    ['/solutions/whatsapp-lead-desk', 'WhatsApp Lead Desk'],
+    ['/assistants', 'Eight assistants for your business.'],
+    ['/growthos', 'From first click to booked job.'],
   ])('opens %s for signed-out visitors', async (path, title) => {
     renderAt(path)
     expect(await heading(title)).toBeInTheDocument()
   })
 
-  it('shows Not found for an unknown solution', async () => {
-    renderAt('/solutions/nope')
-    expect(await heading('Page not found')).toBeInTheDocument()
+  it.each([
+    ['/solutions', ''],
+    ['/solutions/ai-receptionist', '#ai-receptionist'],
+    ['/solutions/whatsapp-lead-desk', '#whatsapp-lead-desk'],
+    ['/solutions/nope', ''],
+  ])('sends the old product page %s to the assistants page', async (path, hash) => {
+    const router = renderAt(path)
+    expect(await heading('Eight assistants for your business.')).toBeInTheDocument()
+    expect(router.state.location).toMatchObject({ pathname: '/assistants', hash })
   })
 
   it.each(['/solutions/whatsapp-lead-desk/demo', '/solutions/website-lead-desk/demo', '/solutions/nope/demo'])('sends the old demo page %s to the one demos page', async (path) => {

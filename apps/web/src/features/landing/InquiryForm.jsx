@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { COMPLAINT_TOPICS, PLANS, complaintFormSchema, inquiryFormSchema } from '@pulse/shared'
+import { COMPLAINT_TOPICS, GROWTH_OFFERS, PLANS, complaintFormSchema, inquiryFormSchema } from '@pulse/shared'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { api, ApiError } from '../../lib/apiClient.js'
@@ -72,7 +72,7 @@ export function InquiryForm({ Heading = 'h2', Description = 'p', autoFocus = tru
   // the form opens with focus on the Name field; on the /demo page it does not jump there.
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get('package')
-    if (PLANS.some((p) => p.code === code)) setValue('package', code)
+    if ([...PLANS, ...GROWTH_OFFERS].some((p) => p.code === code)) setValue('package', code)
     if (!autoFocus) return
     const id = setTimeout(() => setFocus('name'))
     return () => clearTimeout(id)
@@ -119,6 +119,7 @@ export function InquiryForm({ Heading = 'h2', Description = 'p', autoFocus = tru
               <Field id="inq-package" label="Package (optional)" as="select" error={errors.package?.message} shakeKey={submitCount} {...register('package')}>
                 <option value="">Not sure yet</option>
                 {PLANS.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
+                {GROWTH_OFFERS.map((o) => <option key={o.code} value={o.code}>GrowthOS: {o.name}</option>)}
               </Field>
             )}
             <Field id="inq-request" label={complaint ? 'What happened?' : 'What do you need?'} as="textarea" required help={`Up to ${complaint ? '800' : '1,000'} characters.`} error={errors.request?.message} shakeKey={submitCount} className="sm:col-span-2" {...register('request')} />

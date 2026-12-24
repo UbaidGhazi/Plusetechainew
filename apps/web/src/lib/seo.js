@@ -15,21 +15,13 @@ export const PAGE_META = {
     title: 'Pricing and plans · Deskavo by Pulse Tech AI',
     description: 'Monthly plans in Canadian dollars, before tax, with clear monthly allowances. Compare all eight Deskavo assistants.',
   },
-  '/solutions': {
-    title: 'Solutions · Deskavo by Pulse Tech AI',
-    description: 'AI Receptionist, Website Lead Desk and WhatsApp Lead Desk: what each one does, what it never does, and how setup works.',
+  '/assistants': {
+    title: 'All assistants · Deskavo by Pulse Tech AI',
+    description: 'All eight Deskavo assistants: the four you can start today for calls, website and WhatsApp, and the four coming soon.',
   },
-  '/solutions/ai-receptionist': {
-    title: 'AI Receptionist · Deskavo by Pulse Tech AI',
-    description: 'An AI that answers calls from your approved FAQs, says it is an AI, and turns anything else into a callback request for your team.',
-  },
-  '/solutions/website-lead-desk': {
-    title: 'Website Lead Desk · Deskavo by Pulse Tech AI',
-    description: 'A website chat that answers from approved FAQs, captures inquiries and hands complex requests to your team.',
-  },
-  '/solutions/whatsapp-lead-desk': {
-    title: 'WhatsApp Lead Desk · Deskavo by Pulse Tech AI',
-    description: 'Greeting, away message and saved replies on your WhatsApp Business app, with every conversation logged as a lead.',
+  '/growthos': {
+    title: 'Business GrowthOS · Deskavo by Pulse Tech AI',
+    description: 'Run one focused campaign with us for 30 days, follow up on inquiries and see which ones turn into quotes and bookings.',
   },
   '/demo': {
     title: 'Request a demo · Deskavo by Pulse Tech AI',

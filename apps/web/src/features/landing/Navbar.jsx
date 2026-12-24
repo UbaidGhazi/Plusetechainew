@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
-import { SOLUTIONS, planByCode } from '@pulse/shared'
 import { cx } from '../../lib/cx.js'
 import { buttonClasses } from '../../components/ui/buttonStyles.js'
 import { BrandLogo, BRAND_FULL } from '../../components/BrandLogo.jsx'
-import { SOLUTION_COPY } from './content.js'
 
 // Full paths, so the bar works on /pricing too; on the landing page they just scroll.
 // Website review: logo, Products, Pricing, Demos, Trust, Sign in (Usage limits and How it works are in the footer).
@@ -13,21 +11,16 @@ const LINKS = [
   { href: '/demos', label: 'Demos' },
   { href: '/trust', label: 'Trust' },
 ]
-// After the three products with their own pages: the full list of eight, and the Solutions overview.
-const MORE_PRODUCT_LINKS = [
-  { href: '/subscriptions#agents', label: 'All eight assistants' },
-  { href: '/solutions', label: 'All solutions' },
+// Products is two pages: every assistant, and Business GrowthOS (24 Dec 2026).
+const PRODUCT_LINKS = [
+  { href: '/assistants', label: 'All assistants', text: 'What is live, and what is coming soon' },
+  { href: '/growthos', label: 'GrowthOS', text: 'Coming soon: a campaign we run with you' },
 ]
 const DEMO = '/demo'
-const SOLUTION_LINKS = SOLUTIONS.map((s) => ({
-  href: `/solutions/${s.slug}`,
-  label: planByCode(s.planCode).name,
-  text: SOLUTION_COPY[s.planCode].menu,
-}))
 const linkClass =
   'a-colors inline-flex min-h-11 items-center rounded-control px-3 text-[15px] whitespace-nowrap text-text hover:text-text-2 focus-visible:outline-2 focus-visible:outline-blue'
 
-/** Desktop "Products" dropdown (Radix menu): the three products with pages, then the full list and /solutions. */
+/** Desktop "Products" dropdown (Radix menu): the two product pages. */
 function SolutionsMenu() {
   return (
     <Menu.Root modal={false}>
@@ -43,19 +36,11 @@ function SolutionsMenu() {
           sideOffset={8}
           className="a-dialog z-40 w-80 rounded-[16px] border-[0.5px] border-line-2 bg-page p-2 shadow-[0_24px_48px_-24px_rgb(16_17_18/0.35)]"
         >
-          {SOLUTION_LINKS.map((l) => (
+          {PRODUCT_LINKS.map((l) => (
             <Menu.Item key={l.href} asChild>
               <a href={l.href} className="flex min-h-11 flex-col justify-center rounded-[10px] px-3 py-2 outline-none data-[highlighted]:bg-soft-2">
                 <span className="text-sm font-semibold text-text-strong">{l.label}</span>
                 <span className="text-xs text-text-2">{l.text}</span>
-              </a>
-            </Menu.Item>
-          ))}
-          <Menu.Separator className="my-1 h-px bg-line-1" />
-          {MORE_PRODUCT_LINKS.map((l) => (
-            <Menu.Item key={l.href} asChild>
-              <a href={l.href} className="flex min-h-11 items-center rounded-[10px] px-3 text-sm font-medium text-blue-ink outline-none data-[highlighted]:bg-soft-2">
-                {l.label} →
               </a>
             </Menu.Item>
           ))}
@@ -197,7 +182,7 @@ export function Navbar() {
                 Products
               </p>
               <ul aria-labelledby="mobile-solutions" className="border-b border-line-1 pb-2">
-                {[...SOLUTION_LINKS, ...MORE_PRODUCT_LINKS].map((l) => (
+                {PRODUCT_LINKS.map((l) => (
                   <li key={l.href}>
                     <a href={l.href} onClick={() => setOpen(false)} className="a-colors flex min-h-11 items-center rounded-control px-3 text-text hover:bg-soft-2 focus-visible:outline-2 focus-visible:outline-blue">
                       {l.label}

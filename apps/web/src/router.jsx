@@ -1,6 +1,6 @@
-import { Navigate } from 'react-router'
+import { Navigate, redirect } from 'react-router'
 import { PublicLayout } from './layouts/PublicLayout.jsx'
-import { SUBSCRIBER_ROLES, USER_ROLES } from '@pulse/shared'
+import { SUBSCRIBER_ROLES, USER_ROLES, solutionBySlug } from '@pulse/shared'
 import { RequireOnboarding, RequireRole, RequireScreen, RedirectIfSignedIn } from './lib/guards.jsx'
 import { APP_SCREEN_PATHS } from './lib/screens.js'
 import Subscriptions from './pages/Subscriptions.jsx'
@@ -38,17 +38,20 @@ export const routes = [
   { path: '/pricing', ...page(() => import('./pages/Pricing.jsx')) },
   // Plan request (step 6): no account is created until Deskavo approves it.
   { path: '/signup', ...page(() => import('./pages/Signup.jsx')) },
-  // Solutions, the demo request page, the demos and Trust and support: the landing navbar and
+  // The assistants, GrowthOS, the demo request page, the demos and Trust and support: the landing navbar and
   // footer around lazy-loaded pages.
   {
     lazy: async () => ({ Component: (await import('./layouts/SiteLayout.jsx')).SiteLayout }),
     hydrateFallbackElement: <PageLoading />,
     children: [
-      { path: '/solutions', ...page(() => import('./pages/Solutions.jsx')) },
-      { path: '/solutions/:slug', ...page(() => import('./pages/Solution.jsx')) },
+      // The product pages became sections of /assistants (24 Dec 2026): old links land there.
+      { path: '/solutions', element: <Navigate to="/assistants" replace /> },
+      { path: '/solutions/:slug', loader: ({ params }) => redirect(solutionBySlug(params.slug) ? `/assistants#${params.slug}` : '/assistants') },
       // The per-product demo pages became the one /demos page (21 Dec 2026): old links land there.
       { path: '/solutions/:slug/demo', element: <Navigate to="/demos" replace /> },
       { path: '/demo', ...page(() => import('./pages/DemoRequest.jsx')) },
+      { path: '/assistants', ...page(() => import('./pages/Assistants.jsx')) },
+      { path: '/growthos', ...page(() => import('./pages/GrowthOS.jsx')) },
       { path: '/complaint', ...page(() => import('./pages/Complaint.jsx')) },
       { path: '/demos', ...page(() => import('./pages/Demos.jsx')) },
       { path: '/trust', ...page(() => import('./pages/Trust.jsx')) },

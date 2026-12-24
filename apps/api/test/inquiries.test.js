@@ -167,3 +167,10 @@ describe('errors', () => {
     expect(errorResponseSchema.parse(res.json()).error.code).toBe('not_found')
   })
 })
+
+it('accepts a Business GrowthOS offer as the package', async () => {
+  const res = await post(inquiry({ package: 'growth_pilot' }))
+  expect(res.statusCode).toBe(201)
+  const { rows } = await db.query('select next_action from leads where id = $1', [res.json().leadId])
+  expect(rows[0].next_action).toBe('Discuss package: growth_pilot')
+})

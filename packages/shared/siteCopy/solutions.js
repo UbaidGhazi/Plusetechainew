@@ -1,34 +1,7 @@
-// Moved here from apps/web/src/features/solutions/content.js so the website and Deskavo's website agent
-// (packages/shared/siteKnowledge.js) read the same wording. The website imports it through that file.
-// Wording for /solutions and the three product pages. Prices, setup and allowances are never
-// written here: they come from packages/shared/plans.js. Placeholders such as {faqs},
-// {voiceMinutes}, {setup} and {atLimit} are filled from the plan by fill() in fill.js.
-
-export const SOLUTIONS_PAGE = {
-  title: 'Solutions',
-  tag: 'Solutions',
-  heading: 'Three ways to stop losing leads.',
-  sub: 'Pick the channel where customers wait the longest. Each one starts small and stays in your control.',
-  rule: 'Every solution answers only from wording you approve, and your team confirms every booking.',
-}
-
-export const PRODUCT_LABELS = {
-  back: 'All solutions',
-  requestDemo: 'Request a demo',
-  tryDemo: 'Try the demo',
-  does: 'What it does',
-  never: 'What it never does',
-  limits: 'Limits',
-  included: 'Included each month',
-  atLimit: 'At the limit',
-  setup: 'Setup',
-  how: 'How it works',
-  services: 'Setup, integration and training',
-  servicesSub: 'We set it up with you. You approve every word before it goes live.',
-  faq: 'Questions',
-  ctaTitle: 'See it with your own questions.',
-  ctaText: 'Try the free demo with sample data, or ask us to set one up for your business.',
-}
+// What Deskavo's website and phone agents know about the three products (packages/shared/siteKnowledge.js).
+// The product pages that showed this wording were removed on 24 Dec 2026: the website now shows
+// ASSISTANT_DETAILS in landing.js on /assistants, so keep the two in step. Prices, setup and allowances are
+// never written here: placeholders such as {faqs}, {setup} and {atLimit} are filled from plans.js.
 
 export const PRODUCTS = {
   'ai-receptionist': {

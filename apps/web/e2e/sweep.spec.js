@@ -108,10 +108,9 @@ test('visitor pages', async ({ page }) => {
   await check(page, 'not found')
 })
 
-test('solutions pages and demos', async ({ page }) => {
-  test.setTimeout(120_000) // seven pages, each walked by keyboard
-  const slugs = ['ai-receptionist', 'website-lead-desk', 'whatsapp-lead-desk']
-  for (const path of ['/solutions', ...slugs.map((s) => `/solutions/${s}`), '/demos']) {
+test('assistants, GrowthOS and demos', async ({ page }) => {
+  test.setTimeout(120_000) // each page is walked by keyboard
+  for (const path of ['/assistants', '/growthos', '/demos']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await check(page, path)

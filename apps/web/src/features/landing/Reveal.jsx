@@ -8,7 +8,8 @@ const canAnimate = () =>
   'IntersectionObserver' in window &&
   !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-export function Reveal({ as: Tag = 'div', index = 0, className, style, children, ...rest }) {
+// margin: an IntersectionObserver rootMargin, for content that should wait until it is higher on screen.
+export function Reveal({ as: Tag = 'div', index = 0, margin, className, style, children, ...rest }) {
   const ref = useRef(null)
   const [state, setState] = useState(() => (canAnimate() ? 'waiting' : 'static'))
 
@@ -21,11 +22,11 @@ export function Reveal({ as: Tag = 'div', index = 0, className, style, children,
           io.disconnect()
         }
       },
-      { threshold: 0.2 },
+      { threshold: 0.2, rootMargin: margin },
     )
     io.observe(ref.current)
     return () => io.disconnect()
-  }, [state])
+  }, [state, margin])
 
   return (
     <Tag

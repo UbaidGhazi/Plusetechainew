@@ -4,7 +4,7 @@ import { Navbar } from '../features/landing/Navbar.jsx'
 import { Footer } from '../features/landing/Footer.jsx'
 import { SiteAssistant } from '../features/assistant/SiteAssistant.jsx'
 
-// Public website pages after the landing page (/solutions and the product pages): the landing
+// Public website pages after the landing page (/assistants, /growthos, /demos, /trust): the landing
 // navbar and footer around the page, like /pricing. Sign-in and Not found keep PublicLayout.
 export function SiteLayout() {
   const { pathname, hash } = useLocation()
@@ -13,7 +13,8 @@ export function SiteLayout() {
 
   // A new page starts at the top, unless the link points at a section on it.
   useEffect(() => {
-    if (!hash) window.scrollTo(0, 0)
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView()
+    else window.scrollTo(0, 0)
   }, [pathname, hash])
 
   return (

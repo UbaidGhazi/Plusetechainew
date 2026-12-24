@@ -4,6 +4,7 @@ import { Hero } from '../features/landing/Hero.jsx'
 import { AgentsSection } from '../features/landing/AgentsSection.jsx'
 import { BusinessesSection } from '../features/landing/BusinessesSection.jsx'
 import { HowItWorks } from '../features/landing/HowItWorks.jsx'
+import { GrowthBanner } from '../features/growth/GrowthBanner.jsx'
 import { FaqSection } from '../features/landing/FaqSection.jsx'
 import { IndustriesSection } from '../features/landing/IndustriesSection.jsx'
 import { Footer } from '../features/landing/Footer.jsx'
@@ -50,6 +51,7 @@ export default function Subscriptions() {
         <GrowthSection />
         <IndustriesSection />
         <WhySection />
+        <GrowthBanner />
         <FaqSection />
         <DemoCta />
       </main>

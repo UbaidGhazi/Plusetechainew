@@ -50,7 +50,7 @@ test('answers from Deskavo’s approved answers, points pricing to /pricing and 
 })
 
 test('shows on the public pages, not on the demo pages or sign-in', async ({ page }) => {
-  for (const path of ['/subscriptions', '/pricing', '/solutions', '/solutions/ai-receptionist']) {
+  for (const path of ['/subscriptions', '/pricing', '/assistants', '/growthos']) {
     await page.goto(path)
     await expect(launcher(page), path).toBeVisible()
   }

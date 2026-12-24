@@ -94,7 +94,7 @@ export function WebsiteChat() {
   const { messages, typing, send, chips } = useChat()
   const list = useScrollToEnd(`${messages.length}${typing}${chips.length}`)
   return (
-    <section aria-label={`${FREE_DEMOS.website} demo`} className="flex flex-col rounded-[28px] bg-page p-6 shadow-[0_30px_60px_-40px_rgb(20_19_66/0.3)]">
+    <section id="website-demo" aria-label={`${FREE_DEMOS.website} demo`} className="scroll-mt-24 flex flex-col rounded-[28px] bg-page p-6 shadow-[0_30px_60px_-40px_rgb(20_19_66/0.3)]">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold text-text-strong">{FREE_DEMOS.website}</h3>
         <span className="rounded-pill bg-mint px-2.5 py-1 text-xs font-semibold text-booked-ink">{FREE_DEMOS.live}</span>
@@ -152,7 +152,7 @@ export function WhatsAppChat() {
   const { messages, typing, send, chips } = useChat()
   const list = useScrollToEnd(`${messages.length}${typing}${chips.length}`)
   return (
-    <section aria-label={`${FREE_DEMOS.whatsapp} demo`} className="flex flex-col items-center rounded-[28px] bg-page p-6 shadow-[0_30px_60px_-40px_rgb(20_19_66/0.3)]">
+    <section id="whatsapp-demo" aria-label={`${FREE_DEMOS.whatsapp} demo`} className="scroll-mt-24 flex flex-col items-center rounded-[28px] bg-page p-6 shadow-[0_30px_60px_-40px_rgb(20_19_66/0.3)]">
       <div className="flex w-full items-center justify-between">
         <h3 className="text-lg font-semibold text-text-strong">{FREE_DEMOS.whatsapp}</h3>
         <span className="rounded-pill bg-mint px-2.5 py-1 text-xs font-semibold text-booked-ink">{FREE_DEMOS.live}</span>

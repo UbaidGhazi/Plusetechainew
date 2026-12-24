@@ -322,8 +322,8 @@ with the last 30 days and links to the full screen and the leads.
 
 The knowledge is built from the same files the website shows, so an answer always matches the page:
 `packages/shared/siteCopy/landing.js` (the landing and pricing pages) and
-`packages/shared/siteCopy/solutions.js` (the three product pages). The website imports them through
-`apps/web/src/features/landing/content.js` and `apps/web/src/features/solutions/content.js`; change the
+`packages/shared/siteCopy/solutions.js` (the three products; no longer shown as pages). The website imports the first through
+`apps/web/src/features/landing/content.js`; change the
 wording in `siteCopy`. Prices and allowances still come from `packages/shared/plans.js`.
 
 `siteKnowledgeItems()` (`packages/shared/siteKnowledge.js`) makes about 80 passages:

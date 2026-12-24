@@ -881,3 +881,32 @@ section:is(#businesses, #industries, #why, #faq, .growth, .cta-sky) { content-vi
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
+
+/* /growthos: the example workflow (features/growth/GrowthPipeline.jsx). */
+.pipe-node { border-color: var(--pipe-edge); }
+.pipe-head { background: var(--pipe-fill); color: var(--pipe-ink); }
+.pipe-tag { border-color: var(--pipe-ink); }
+.pipe-peach { --pipe-edge: #f6d5cf; --pipe-fill: #ffece8; --pipe-ink: #7a2618; }
+.pipe-blue { --pipe-edge: #d3e2fb; --pipe-fill: #e8f1ff; --pipe-ink: #1d3f8f; }
+.pipe-lilac { --pipe-edge: #e0d8f8; --pipe-fill: #f0ebff; --pipe-ink: #432a94; }
+.pipe-green { --pipe-edge: #c9ead7; --pipe-fill: #e3f6ec; --pipe-ink: #17633d; }
+.pipe-if { border-color: #432a94; color: #432a94; }
+.pipe-if-mark { background: #35207a; }
+/* The workflow plays step by step: cards and IFs rise in, lines draw themselves. */
+.pipe-pop { opacity: 0; translate: 0 8px; transition: opacity 400ms ease, translate 400ms var(--ease-out-soft), box-shadow 400ms ease; }
+.pipe-pop.pipe-on { opacity: 1; translate: 0 0; }
+.pipe-down { clip-path: inset(-6px -6px calc(100% + 6px) -6px); transition: clip-path 300ms ease; }
+.pipe-across { clip-path: inset(-6px 50%); transition: clip-path 300ms ease; }
+.pipe-down.pipe-on, .pipe-across.pipe-on { clip-path: inset(-6px); }
+.pipe-late.pipe-on { transition-delay: 250ms; }
+.pipe-now { box-shadow: 0 0 0 3px var(--pipe-edge), 0 14px 28px -14px rgb(20 19 66 / 0.4); }
+@media (prefers-reduced-motion: reduce) { .pipe-pop, .pipe-down, .pipe-across { transition: none; } }
+/* /growthos: white into the Trust page's navy, and the three points: each line draws, then its words
+   come into focus one after another. Runs once, only after Reveal shows it (never with Reduce Motion). */
+.growth-dusk { height: 16rem; margin-bottom: -1px; background: linear-gradient(180deg, var(--color-page) 0, #e2ecf6 28%, #8fb0dd 58%, #071b33 100%); }
+.gw-word { display: inline-block; }
+.gw-line { transform-origin: left; }
+.a-reveal .gw-word { animation: gw-word 600ms var(--ease-out-soft) both; animation-delay: calc(250ms + var(--w) * 80ms); }
+.a-reveal .gw-line { animation: gw-line 800ms var(--ease-out-soft) both; animation-delay: calc(100ms + var(--w) * 80ms); }
+@keyframes gw-word { from { opacity: 0; transform: translateY(0.7em); filter: blur(6px); } }
+@keyframes gw-line { from { transform: scaleX(0); } }

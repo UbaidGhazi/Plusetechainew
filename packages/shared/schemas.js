@@ -17,7 +17,7 @@ import {
   USAGE_KINDS,
   INVOICE_STATUSES,
 } from './constants.js'
-import { PLAN_CODES, PLANS } from './plans.js'
+import { GROWTH_OFFERS, PLAN_CODES, PLANS } from './plans.js'
 import { isValidTimeZone } from './dates.js'
 
 // Shared by the web forms and the API. Messages are written for the people filling in the form.
@@ -62,7 +62,7 @@ const inquiryFields = z.object({
   email: contactEmail,
   phone: contactPhone,
   businessName: blankToUndefined(z.string().trim().max(120, 'Keep it under 120 characters.')),
-  package: blankToUndefined(z.enum(PLAN_CODES, 'Choose a listed package.')),
+  package: blankToUndefined(z.enum([...PLAN_CODES, ...GROWTH_OFFERS.map((o) => o.code)], 'Choose a listed package.')),
   request: z.string().trim().min(1, 'Tell us what you need.').max(1000, 'Keep it under 1,000 characters.'),
   consent: z.literal(true, 'Tick the box so we can contact you.'),
   // Spam trap: hidden field that people never fill in. Checked with isSpamTrapFilled, never shown.
