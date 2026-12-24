@@ -69,9 +69,12 @@ export default async function agentAdminRoutes(app, { knowledge, businessId, out
 
   app.get('/api/admin/agent/insights', { config: adminOnly }, async (request) => {
     const days = INSIGHT_DAYS.includes(Number(request.query.days)) ? Number(request.query.days) : 30
-    const insights = await agentInsights(app.db, { businessId, days, now: now() })
+    const [insights, versions] = await Promise.all([
+      app.db.together((q) => agentInsights(q, { businessId, days, now: now() })),
+      knowledge.versions(businessId),
+    ])
     // Name each passage the agent answered from, using the live version's titles.
-    const live = (await knowledge.versions(businessId)).find((v) => v.status === 'published')
+    const live = versions.find((v) => v.status === 'published')
     const titles = new Map(live ? (await knowledge.passages(businessId, live.version)).map((p) => [p.source, p.title]) : [])
     return { ...insights, businessId, topics: insights.topics.map((t) => ({ ...t, title: titles.get(t.source) ?? t.source })) }
   })

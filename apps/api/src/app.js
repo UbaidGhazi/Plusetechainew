@@ -3,6 +3,7 @@ import rateLimitPlugin from '@fastify/rate-limit'
 import { errorBody, registerErrorHandlers } from './errors.js'
 import inquiryRoutes from './routes/inquiries.js'
 import authRoutes from './routes/auth.js'
+import profileRoutes from './routes/profile.js'
 import scopedRoutes from './routes/scoped.js'
 import leadRoutes from './routes/leads.js'
 import usageRoutes from './routes/usage.js'
@@ -164,6 +165,7 @@ export function buildApp({
     await scope.register(inquiryRoutes, { businessId: inquiryBusinessId, rateLimit: inquiryRateLimit, notifier: app.notifier, leadMailer: app.leadMailer })
     await scope.register(authRoutes, { provider: authProvider, rateLimit: authRateLimit })
     await scope.register(scopedRoutes)
+    await scope.register(profileRoutes)
     await scope.register(leadRoutes, { notifier: app.notifier })
     await scope.register(usageRoutes, { now })
     await scope.register(businessDashboardRoutes, { now, log: (line) => app.log.info(line) })

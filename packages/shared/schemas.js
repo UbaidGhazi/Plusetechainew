@@ -386,6 +386,12 @@ export const teamInviteSchema = z.object({
 
 export const appSettingsSchema = z.object({ notifyEmail: z.boolean() })
 
+/** PATCH /api/profile: what people may change about themselves. */
+export const profileUpdateSchema = z
+  .object({ name: z.string().trim().min(1, 'Enter your name.').max(120, 'Keep your name under 120 characters.'), notifyEmail: z.boolean() })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, { message: 'Change your name or your emails.', path: ['name'] })
+
 // ---------- admin panel (step 4) ----------
 
 /** Dashboard access: move a business to another live plan, or close screens the plan opens. */

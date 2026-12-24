@@ -148,17 +148,16 @@ export default async function leadRoutes(app, { notifier }) {
     const where = whereBuilder()
     filterConditions(where, request, query)
     const from = `from leads l join businesses b on b.id = l.business_id left join users u on u.id = l.owner_id`
-    const total = (await db.query(`select count(*)::int as n ${from} ${where.sql()}`, where.params)).rows[0].n
-    const items = await db.query(
-      `${LEAD_SELECT} ${where.sql()} ${ORDER} limit ${query.pageSize} offset ${(query.page - 1) * query.pageSize}`,
-      where.params,
-    )
-
     // Tile counts cover every lead the user can see (in the chosen business), whatever the filters.
     const scope = whereBuilder()
     scopeConditions(scope, request, query.businessId)
-    const counts = (
-      await db.query(
+    const [{ rows: [{ n: total }] }, items, { rows: [counts] }] = await db.together((q) => Promise.all([
+      q.query(`select count(*)::int as n ${from} ${where.sql()}`, where.params),
+      q.query(
+        `${LEAD_SELECT} ${where.sql()} ${ORDER} limit ${query.pageSize} offset ${(query.page - 1) * query.pageSize}`,
+        where.params,
+      ),
+      q.query(
         `select count(*) filter (where l.status = 'new')::int as new,
                 count(*) filter (where l.status = 'follow_up_due')::int as "followUpDue",
                 count(*) filter (where ${OVERDUE_SQL})::int as overdue,
@@ -168,8 +167,8 @@ export default async function leadRoutes(app, { notifier }) {
                 count(*) filter (where l.status in ('booked', 'closed'))::int as done
            ${from} ${scope.sql()}`,
         scope.params,
-      )
-    ).rows[0]
+      ),
+    ]))
 
     return { items: items.rows.map(leadView), total, page: query.page, pageSize: query.pageSize, counts }
   })

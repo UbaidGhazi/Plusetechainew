@@ -1,5 +1,6 @@
 import { INVOICE_STATUS_LABELS, formatCad } from '@pulse/shared'
 import { Field, useToast } from '../../components/ui/index.js'
+import { IconTile } from '../../features/admin/AgentStat.jsx'
 import { useBilling, useChangeRequest } from '../../features/app/api.js'
 import { Card, FormDialog, QueryState, RequestList } from '../../features/app/parts.jsx'
 import { formatDate } from '../../features/leads/labels.js'
@@ -63,18 +64,18 @@ export default function Billing() {
   useTitle('Plan and billing')
   const billing = useBilling()
   return (
-    <section aria-labelledby="billing-title" className="space-y-6">
-      <PageHeader id="billing-title" title="Plan and billing" eyebrow="Dashboard" tint="price-blue" description="Prices in CAD, before tax. Deskavo invoices you by hand. There are no automatic upgrades or overage charges." />
+    <section aria-labelledby="billing-title" className="glass-stage space-y-6">
+      <PageHeader id="billing-title" title="Plan and billing" description="Prices in CAD, before tax. Deskavo invoices you by hand. There are no automatic upgrades or overage charges." />
       <QueryState query={billing} label="plan and billing">
         {(data) => (
           <>
-            <Card title={data.account.name}>
+            <Card icon={<IconTile icon="billing" tone="pink" />} title={data.account.name}>
               <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <div>
+                <div className="glass-inset px-3.5 py-3">
                   <dt className="font-medium text-text">Setup fee</dt>
                   <dd className="text-text-2">{data.account.setupFeeReceived ? 'Received' : 'Not received yet'}</dd>
                 </div>
-                <div>
+                <div className="glass-inset px-3.5 py-3">
                   <dt className="font-medium text-text">Latest invoice</dt>
                   <dd className="text-text-2">{INVOICE_STATUS_LABELS[data.account.invoiceStatus]}</dd>
                 </div>
@@ -82,25 +83,25 @@ export default function Billing() {
             </Card>
             <div className="grid gap-4 lg:grid-cols-2">
               {data.items.map((item) => (
-                <Card key={item.businessId} title={item.businessName}>
+                <Card key={item.businessId} icon={<IconTile icon="businesses" tone="green" />} title={item.businessName}>
                   <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                    <div>
+                    <div className="glass-inset px-3.5 py-3">
                       <dt className="font-medium text-text">Plan</dt>
                       <dd className="text-text-2">
                         {item.planName} <span className="text-xs">(version {item.planVersion})</span>
                       </dd>
                     </div>
-                    <div>
+                    <div className="glass-inset px-3.5 py-3">
                       <dt className="font-medium text-text">Price</dt>
                       <dd className="text-text-2">
                         {formatCad(item.monthlyCents)}/month, {formatCad(item.setupCents)} setup
                       </dd>
                     </div>
-                    <div>
+                    <div className="glass-inset px-3.5 py-3">
                       <dt className="font-medium text-text">Active since</dt>
                       <dd className="text-text-2">{formatDate(item.activationDate)}</dd>
                     </div>
-                    <div>
+                    <div className="glass-inset px-3.5 py-3">
                       <dt className="font-medium text-text">This cycle</dt>
                       <dd className="text-text-2">
                         {formatDate(item.cycleStart)} – {formatDate(item.cycleEnd)}
@@ -114,7 +115,7 @@ export default function Billing() {
                 </Card>
               ))}
             </div>
-            <Card title="Plan requests">
+            <Card icon={<IconTile icon="approvals" tone="sky" />} title="Plan requests">
               <RequestList requests={data.requests} empty="No plan or cancellation requests." describe={(r) => (r.details?.planCode ? data.plans.find((p) => p.code === r.details.planCode)?.name : null)} />
             </Card>
           </>

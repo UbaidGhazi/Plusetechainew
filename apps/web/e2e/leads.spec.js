@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { DEV_AUTH, IDS } from '@pulse/db/seed-data'
 import { nextBusinessDay, todayIn } from '@pulse/shared'
 import { totp } from '../../api/src/auth/totp.js'
-import { formatDate } from '../src/features/leads/labels.js'
+import { formatDue } from '../src/features/leads/labels.js'
 import { loginUrl } from './loginUrl.js'
 
 // Section 6 "done when": spec acceptance tests 1, 3 and 7, against the production build and the
@@ -79,7 +79,7 @@ test('acceptance 1: a landing-page inquiry becomes one lead that staff follow up
 
   await page.keyboard.press('Escape')
   await expect(drawer).toHaveCount(0)
-  await expect(page.getByText(formatDate(nextBusinessDay(todayIn('America/Toronto')))).locator('visible=true').first()).toBeVisible()
+  await expect(page.getByText(formatDue({ status: 'assigned', dueDate: nextBusinessDay(todayIn('America/Toronto')) })).locator('visible=true').first()).toBeVisible()
 })
 
 test('acceptance 3: leads past their due date are labelled Overdue and listed first', async ({ page }) => {

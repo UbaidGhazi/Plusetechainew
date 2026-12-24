@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -51,16 +51,42 @@ const table = () => screen.findByRole('table', { name: 'Leads' })
 const bodyRows = async () => within(await table()).getAllByRole('row').slice(1)
 
 describe('/app/leads', () => {
-  it('shows the summary tiles and 25 leads, overdue first and labelled', async () => {
+  it('shows the counts and 25 leads, overdue first and labelled', async () => {
     renderApp('/app/leads?tab=all')
     const rows = await bodyRows()
     expect(rows).toHaveLength(25)
-    const tiles = screen.getByRole('list', { name: 'Lead summary' })
-    const overdueCount = Number(within(tiles).getByText('Overdue').nextSibling.textContent)
-    expect(overdueCount).toBeGreaterThan(0)
+    const { counts } = store.listLeads(store.userByEmail('a@harbour.test'), { tab: 'all', page: 1, pageSize: 25 })
+    expect(counts.overdue).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: `Overdue${counts.overdue}` })).toBeInTheDocument()
     const overdueFlags = rows.map((r) => within(r).queryByText('Overdue') !== null)
     expect(overdueFlags[0]).toBe(true)
     expect(overdueFlags.slice(overdueFlags.indexOf(false))).not.toContain(true)
+  })
+
+  it('shows the leads as a board, one column a status, and moves one by its menu and by dragging', { timeout: 20_000 }, async () => {
+    const user = userEvent.setup()
+    const router = renderApp('/app/leads')
+    await table()
+    await user.click(screen.getByRole('button', { name: 'Board' }))
+    expect(router.state.location.search).toBe('?view=board')
+    const cards = (name) => screen.getByRole('list', { name: `${name} leads` })
+    const names = (name) => within(cards(name)).queryAllByRole('link').map((l) => l.textContent)
+    await waitFor(() => expect(names('New').length).toBeGreaterThan(1))
+    const [first, second] = names('New')
+
+    await user.selectOptions(within(within(cards('New')).getByRole('link', { name: first }).closest('li')).getByRole('combobox'), 'Assigned')
+    await waitFor(() => expect(names('Assigned')).toContain(first))
+    expect(names('New')).not.toContain(first)
+
+    const dataTransfer = { setData() {} }
+    const card = within(cards('New')).getByRole('link', { name: second }).closest('li')
+    const target = screen.getByRole('region', { name: 'In progress' })
+    fireEvent.dragStart(card, { dataTransfer })
+    fireEvent.dragOver(target, { dataTransfer })
+    fireEvent.drop(target, { dataTransfer })
+    await waitFor(() => expect(store.listLeads(store.userByEmail('a@harbour.test'), { tab: 'all', status: 'in_progress', page: 1, pageSize: 100 }).items.map((l) => l.contact.name)).toContain(second))
+    await waitFor(() => expect(names('In progress')).toContain(second))
+    expect(names('New')).not.toContain(second)
   })
 
   it('switches to the Overdue tab and keeps the view in the URL', async () => {
@@ -186,7 +212,7 @@ describe('/leads (lead panel, step 5)', () => {
     // The default view is Open: every lead not booked or closed.
     const own = store.db.leads.filter((l) => l.businessId === IDS.businesses.pulse && !['booked', 'closed'].includes(l.status))
     expect(rows).toHaveLength(own.length)
-    expect(screen.getAllByText('Lead panel').length).toBeGreaterThan(1) // the menu title and the page eyebrow
+    expect(screen.getByText('Lead panel')).toBeInTheDocument() // the menu title and the page eyebrow
     expect(screen.getByText(/Subscribers’ leads are not here/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Export CSV' })).toHaveAttribute('href', '/api/leads/export')
     const views = within(screen.getByRole('group', { name: 'Lead views' }))

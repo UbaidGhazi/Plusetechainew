@@ -17,6 +17,7 @@ import {
   faqSetSchema,
   fieldErrors,
   businessProfileSchema,
+  profileUpdateSchema,
   appSettingsSchema,
   businessHoursPatchSchema,
   changeRequestCreateSchema,
@@ -374,6 +375,11 @@ export function createHandlers(store, { defaultEmail = null } = {}) {
     })),
     http.get(`${API}/auth/csrf`, route(signedIn, () => HttpResponse.json({ token: 'mock-csrf-token' }))),
     http.get(`${API}/me`, route(signedIn, ({ user }) => HttpResponse.json(store.me(user)))),
+    http.get(`${API}/profile`, route(signedIn, ({ user }) => HttpResponse.json(store.profile(user)))),
+    http.patch(`${API}/profile`, route(signedIn, async ({ request, user }) => {
+      const { data, invalid } = parse(profileUpdateSchema, (await readJson(request)) ?? {})
+      return invalid ?? HttpResponse.json(store.updateProfile(user, data))
+    })),
     http.get(`${API}/members`, route(signedIn, ({ user }) => HttpResponse.json(store.members(user)))),
 
     // ---------- leads ----------

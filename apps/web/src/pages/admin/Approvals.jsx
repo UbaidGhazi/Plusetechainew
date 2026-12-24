@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router'
 import { CHANGE_REQUEST_KIND_LABELS, CHANGE_REQUEST_STATUS_LABELS, PLANS, PLAN_REQUEST_STATUS_LABELS } from '@pulse/shared'
-import { EmptyState, Field, useToast } from '../../components/ui/index.js'
+import { EmptyState, Field, Segmented, useToast } from '../../components/ui/index.js'
+import { IconTile } from '../../features/admin/AgentStat.jsx'
 import { useChangeRequests, useDecidePlanRequest, useDecideRequest, usePlanRequests } from '../../features/admin/api.js'
 import { TIME_ZONES, planName, zoneLabel } from '../../features/admin/labels.js'
 import { Card, FormDialog, QueryState } from '../../features/app/parts.jsx'
@@ -23,6 +24,15 @@ const STATUS_CLASSES = {
   approved: 'bg-mint text-booked-ink',
   rejected: 'bg-danger-bg text-danger',
   withdrawn: 'bg-soft-2 text-text-2',
+}
+
+const KIND_LOOK = {
+  new_business: { icon: 'businesses', tone: 'green' },
+  routing: { icon: 'settings', tone: 'sky' },
+  faqs: { icon: 'agent', tone: 'blue' },
+  plan_change: { icon: 'plans', tone: 'pink' },
+  cancellation: { icon: 'bell', tone: 'red' },
+  activation: { icon: 'approvals', tone: 'violet' },
 }
 
 const APPROVE_EFFECT = {
@@ -54,7 +64,7 @@ function Details({ r }) {
       {rows.length > 0 && (
         <dl className="grid gap-2 sm:grid-cols-2">
           {rows.map(([k, v]) => (
-            <div key={k}>
+            <div key={k} className="glass-inset px-3.5 py-2.5">
               <dt className="text-text-2">{k}</dt>
               <dd className="font-medium break-words text-text-strong">{v ?? '—'}</dd>
             </div>
@@ -62,7 +72,7 @@ function Details({ r }) {
         </dl>
       )}
       {r.kind === 'faqs' && (
-        <details className="rounded-control border border-line-1 p-3">
+        <details className="glass-inset p-3">
           <summary className="min-h-11 cursor-pointer content-center font-medium text-blue-ink">Read the {d.items.length} questions and answers</summary>
           <dl className="mt-2 space-y-2">
             {d.items.map((f, i) => (
@@ -178,6 +188,7 @@ function PlanRequests({ view }) {
         {items.map((r) => (
           <li key={r.id}>
             <Card
+              icon={<IconTile icon="plans" tone="pink" />}
               title={`${planName(r.planCode)} for ${r.businessName}`}
               actions={<span className={cx('rounded-pill px-2.5 py-1 text-xs font-medium', STATUS_CLASSES[r.status])}>{PLAN_REQUEST_STATUS_LABELS[r.status]}</span>}
             >
@@ -191,7 +202,7 @@ function PlanRequests({ view }) {
                   ['Phone', r.phone],
                   ['Time zone', zoneLabel(r.timeZone)],
                 ].map(([k, v]) => (
-                  <div key={k}>
+                  <div key={k} className="glass-inset px-3.5 py-2.5">
                     <dt className="text-text-2">{k}</dt>
                     <dd className="font-medium break-words text-text-strong">{v || '—'}</dd>
                   </div>
@@ -226,24 +237,9 @@ export default function Approvals() {
   const requests = useChangeRequests(view.key)
 
   return (
-    <section aria-labelledby="approvals-title" className="space-y-6">
-      <PageHeader id="approvals-title" title="Approvals" eyebrow="Admin panel" tint="price-cyan" description="Plan requests from the website and requests from subscribers. Nothing changes until you approve it." />
-      <div role="group" aria-label="Show" className="inline-flex gap-1 rounded-control bg-soft-2 p-1">
-        {VIEWS.map((v) => (
-          <button
-            key={v.key}
-            type="button"
-            aria-pressed={v.key === view.key}
-            onClick={() => setParams(v.key === 'pending' ? {} : { view: v.key }, { replace: true })}
-            className={cx(
-              'a-colors min-h-11 rounded-[8px] px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue',
-              v.key === view.key ? 'bg-page text-text-strong shadow-[0_1px_2px_rgb(16_17_18/0.08)]' : 'text-text-2 hover:text-text',
-            )}
-          >
-            {v.label}
-          </button>
-        ))}
-      </div>
+    <section aria-labelledby="approvals-title" className="glass-stage space-y-6">
+      <PageHeader id="approvals-title" title="Approvals" description="Plan requests from the website and requests from subscribers. Nothing changes until you approve it." />
+      <Segmented label="Show" value={view.key} onChange={(v) => setParams(v === 'pending' ? {} : { view: v }, { replace: true })} options={VIEWS.map((v) => [v.key, v.label])} />
       <PlanRequests view={view.key} />
       <QueryState query={requests} label="requests">
         {(data) =>
@@ -252,6 +248,7 @@ export default function Approvals() {
               {data.items.map((r) => (
                 <li key={r.id}>
                   <Card
+                    icon={<IconTile {...KIND_LOOK[r.kind]} />}
                     title={CHANGE_REQUEST_KIND_LABELS[r.kind]}
                     actions={<span className={cx('rounded-pill px-2.5 py-1 text-xs font-medium', STATUS_CLASSES[r.status])}>{CHANGE_REQUEST_STATUS_LABELS[r.status]}</span>}
                   >

@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { UsageMeter } from '../../components/ui/index.js'
 import { useAdminOverview } from '../../features/admin/api.js'
+import { Figures, FollowUps, LeadCircle, NeedsAttention, RevenueByPlan } from '../../features/admin/OverviewCharts.jsx'
 import { Revenue } from '../../features/admin/Revenue.jsx'
 import { LEVEL_CLASSES, LEVEL_LABELS, describeAdminActivity } from '../../features/admin/labels.js'
 import { Card, QueryState } from '../../features/app/parts.jsx'
@@ -9,43 +10,34 @@ import { PageHeader } from '../../layouts/PageHeader.jsx'
 import { cx } from '../../lib/cx.js'
 import { useTitle } from '../../lib/useTitle.js'
 
-// /admin: what needs an admin today. Active businesses, usage at 80% and over, failed deliveries
-// and pending approvals, each linking to the screen where it is handled.
+// /admin: how the month is going (leads, bookings, revenue) and what needs an admin today: due
+// follow-ups, approvals, overdue leads, usage at 80% and over and failed deliveries, each linking
+// to the screen where it is handled.
+
+/** Today in Toronto, the day the figures below are counted in. */
+const today = () => new Date().toLocaleDateString('en-CA', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Toronto' })
 
 export default function AdminOverview() {
   useTitle('Admin overview')
   const overview = useAdminOverview()
 
   return (
-    <section aria-labelledby="admin-overview-title" className="space-y-6">
-      <PageHeader id="admin-overview-title" title="Overview" eyebrow="Admin panel" description="Businesses, usage warnings, failed deliveries and requests waiting for a decision." />
+    <section aria-labelledby="admin-overview-title" className="space-y-5">
+      <PageHeader id="admin-overview-title" title="Overview" description={today()} />
       <QueryState query={overview} label="the overview">
         {(data) => {
-          const tiles = [
-            { label: 'Active businesses', value: data.activeBusinesses, to: '/admin/tenants', color: 'sec-tenants' },
-            { label: 'Usage at 80% or more', value: data.usageWarnings.length, to: '/admin/usage', color: 'sec-usage', alert: data.usageWarnings.length > 0 },
-            { label: 'Failed deliveries', value: data.failedDeliveries, to: '/admin/activity?level=error', color: 'sec-activity', alert: data.failedDeliveries > 0 },
-            { label: 'Pending approvals', value: data.pendingApprovals, to: '/admin/approvals', color: 'sec-approvals', alert: data.pendingApprovals > 0 },
-          ]
           return (
             <>
-              <ul aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                {tiles.map((t) => (
-                  <li key={t.label} className={cx('dash-tile section-color rounded-[14px]', t.color)}>
-                    <Link to={t.to} className="block min-h-11 rounded-[14px] p-4 focus-visible:outline-2 focus-visible:outline-blue">
-                      <span className="block text-sm font-medium text-text-2">{t.label}</span>{' '}
-                      <span className="mt-1 block font-display text-3xl font-semibold text-text-strong">{t.value}</span>
-                      {t.alert && <span className="mt-1 block text-xs font-medium text-danger">Needs attention</span>}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-sm text-text-2">
-                Accounts: {data.accounts.active} active, {data.accounts.onboarding ?? 0} setting up, {data.accounts.suspended} suspended, {data.accounts.cancelled} cancelled.
-              </p>
-
-              <Revenue revenue={data.revenue} />
-
+              <Figures data={data} />
+              <div className="grid gap-4 xl:grid-cols-3">
+                <Revenue revenue={data.revenue} className="xl:col-span-2" />
+                <FollowUps followUps={data.followUps} />
+              </div>
+              <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+                <LeadCircle leads={data.leads} />
+                <NeedsAttention data={data} />
+                <RevenueByPlan byPlan={data.revenue.byPlan} />
+              </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 <Card title="Usage warnings">
                   {data.usageWarnings.length ? (
@@ -85,6 +77,9 @@ export default function AdminOverview() {
                   )}
                 </Card>
               </div>
+              <p className="text-sm text-text-2">
+                Accounts: {data.accounts.active} active, {data.accounts.onboarding ?? 0} setting up, {data.accounts.suspended} suspended, {data.accounts.cancelled} cancelled.
+              </p>
             </>
           )
         }}

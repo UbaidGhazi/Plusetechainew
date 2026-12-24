@@ -63,8 +63,6 @@ export default function Businesses() {
             <PageHeader
               id="businesses-title"
               title="Businesses"
-              eyebrow="Dashboard"
-              tint="price-peach"
               description="Your businesses, their plans and agents. New businesses and locations are set up by Deskavo."
               actions={<AddBusiness plans={data.plans} />}
             />

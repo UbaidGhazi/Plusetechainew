@@ -145,12 +145,12 @@ export function VoiceDemo() {
               <button
                 key={v.key}
                 type="button"
-                aria-label={d === 0 ? (inCall ? `End call with ${v.name}` : FREE_DEMOS.speak(v.name)) : `Choose ${v.name}`}
                 aria-current={d === 0 ? 'true' : undefined}
                 tabIndex={Math.abs(d) <= 1 ? 0 : -1}
                 onClick={() => (d === 0 ? toggle() : choose(k))}
                 className={cx('voice-card', place)}
               >
+                <span className="sr-only">{d === 0 ? (inCall ? `End call with ${v.name}` : FREE_DEMOS.speak(v.name)) : `Choose ${v.name}`}. </span>
                 <span className={cx('voice-swirl', `voice-swirl-${v.key}`, d === 0 && inCall && 'voice-swirl-live')}>
                   <span className="voice-play" aria-hidden="true">
                     {d === 0 && inCall ? (

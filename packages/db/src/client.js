@@ -2,7 +2,9 @@
 //   DATABASE_URL set  -> real Postgres through `pg` (staging, Supabase)
 //   otherwise         -> PGlite: Postgres compiled to WASM, in memory or in a local folder
 // Both expose query(sql, params) -> { rows }, exec(sql) for multi-statement scripts,
-// transaction(fn), and close().
+// transaction(fn), together(fn), and close(). together(fn) is for reads that do not wait for each other:
+// they go out at once on one connection, so a page with ten of them waits for the network once.
+// It is not a transaction.
 import { readFileSync } from 'node:fs'
 
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]']
@@ -24,6 +26,8 @@ export function poolConfig(url, { caFile } = {}, types) {
     // A new TLS connection takes seconds from far away: keep the ones we have for a while.
     idleTimeoutMillis: 5 * 60_000,
     keepAlive: true,
+    // Queries started together on one connection are sent together (see together below).
+    pipeline: true,
     ...(types ? { types: sameTypes(types) } : {}),
   }
 }
@@ -81,6 +85,22 @@ export async function createDb({ url = process.env.DATABASE_URL, caFile = proces
       driver: 'pg',
       query,
       exec: (sql) => query(sql),
+      async together(fn) {
+        const client = await connect()
+        const sent = []
+        const run = (sql, params) => {
+          const result = client.query(sql, params)
+          sent.push(result)
+          return result
+        }
+        try {
+          return await fn({ query: run })
+        } finally {
+          // If one failed, the others may still be on their way: hand the connection back when it is quiet.
+          await Promise.allSettled(sent)
+          client.release()
+        }
+      },
       async transaction(fn) {
         const client = await connect()
         let lost
@@ -110,6 +130,7 @@ export async function createDb({ url = process.env.DATABASE_URL, caFile = proces
     driver: 'pglite',
     query: (sql, params) => db.query(sql, params),
     exec: (sql) => db.exec(sql),
+    together: (fn) => fn({ query: (sql, params) => db.query(sql, params) }),
     transaction: (fn) => db.transaction((tx) => fn({ query: (s, p) => tx.query(s, p), exec: (s) => tx.exec(s) })),
     close: () => db.close(),
   }

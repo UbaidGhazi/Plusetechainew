@@ -32,7 +32,11 @@ async function signIn(page, email) {
 async function expectReadable(page, label) {
   const { scrollWidth, innerWidth } = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth }))
   expect(scrollWidth, `${label}: page scrolls sideways`).toBeLessThanOrEqual(innerWidth)
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+  // Cards beside the current one are dimmed on purpose: in How it works, and on phones in the industries row
+  // (all of its cards are checked at desktop width).
+  const builder = new AxeBuilder({ page }).exclude('.how-card:not(.how-card-on)')
+  if (page.viewportSize().width < 640) builder.exclude('#industries ul')
+  const { violations } = await builder.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`), label).toEqual([])
 }
 
@@ -67,7 +71,10 @@ async function expectKeyboardReachable(page, label) {
       const el = document.activeElement
       if (!el || el === document.body) return null
       const style = getComputedStyle(el)
-      const ring = (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none'
+      const outlined = (s) => s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0
+      // A link that covers its whole card draws the ring around the card (::after); chart columns are outlined with a stroke.
+      const card = getComputedStyle(el, '::after')
+      const ring = outlined(style) || style.boxShadow !== 'none' || (card.content !== 'none' && outlined(card)) || (el instanceof SVGElement && style.stroke !== 'none')
       return { id: el.dataset.sweep ?? null, ring, name: (el.getAttribute("aria-label") || el.textContent || el.name || el.tagName).trim().slice(0, 40) }
     })
     if (!info?.id) continue

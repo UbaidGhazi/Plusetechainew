@@ -44,7 +44,6 @@ export default function Setup() {
       <PageHeader
         id="setup-title"
         title="Set up your account"
-        eyebrow="Dashboard"
         description="Add your hours, answers to common questions and where callbacks go. Deskavo checks it, then switches your agent on."
       />
       <QueryState query={setup} label="your setup">

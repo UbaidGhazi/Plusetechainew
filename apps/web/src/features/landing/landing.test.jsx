@@ -97,9 +97,9 @@ describe('landing content', () => {
     // The voice carousel: four voices, the arrows move to the next.
     const voices = within(demos).getByRole('group', { name: 'Voices' })
     expect(within(voices).getAllByRole('button')).toHaveLength(4)
-    expect(within(voices).getByRole('button', { name: 'Call Trisha' })).toHaveAttribute('aria-current', 'true')
+    expect(within(voices).getByRole('button', { name: /^Call Trisha\./ })).toHaveAttribute('aria-current', 'true')
     await user.click(within(demos).getByRole('button', { name: 'Next voice' }))
-    expect(within(voices).getByRole('button', { name: 'Call Rebecca' })).toHaveAttribute('aria-current', 'true')
+    expect(within(voices).getByRole('button', { name: /^Call Rebecca\./ })).toHaveAttribute('aria-current', 'true')
     // One tap starts the call; without speech recognition here, answer buttons stand in.
     await user.click(within(demos).getByRole('button', { name: 'Start a call with Rebecca' }))
     expect(within(demos).getByRole('button', { name: 'End call' })).toBeInTheDocument()

@@ -42,9 +42,8 @@ export default async function adminAgentsRoutes(app, { now = () => Date.now() })
   app.get('/api/admin/agents', { config: { access: ['admin'] } }, async () => {
     const at = new Date(now())
     const weekAgo = new Date(at.getTime() - 7 * 86_400_000)
-    const out = []
-    for (const a of AGENTS) {
-      const { rows: [s] } = await db.query(
+    const one = async (q, a) => {
+      const counts = q.query(
         `select
            (select count(*) from subscriptions s join tenants t on t.id = s.tenant_id
              where s.plan_code = any($1) and t.status = 'active')::int as businesses,
@@ -62,15 +61,15 @@ export default async function adminAgentsRoutes(app, { now = () => Date.now() })
       )
       const extra = {}
       if (a.key === 'website') {
-        const { rows: [c] } = await db.query(`select count(*)::int as n from agent_chats where created_at >= date_trunc('month', $1::timestamptz)`, [at])
+        const { rows: [c] } = await q.query(`select count(*)::int as n from agent_chats where created_at >= date_trunc('month', $1::timestamptz)`, [at])
         extra.chatsThisMonth = c.n
       }
       if (a.key === 'whatsapp') {
-        const { rows: [c] } = await db.query(`select count(*)::int as n from wa_conversations where started_at >= date_trunc('month', $1::timestamptz)`, [at])
+        const { rows: [c] } = await q.query(`select count(*)::int as n from wa_conversations where started_at >= date_trunc('month', $1::timestamptz)`, [at])
         extra.conversationsThisMonth = c.n
       }
       if (a.key === 'voice') {
-        const { rows: [c] } = await db.query(
+        const { rows: [c] } = await q.query(
           `select count(*)::int as calls,
                   coalesce(sum(ceil(duration_seconds / 60.0)), 0)::int as minutes,
                   coalesce(sum(ceil(duration_seconds / 60.0)) filter (where not test), 0)::int as "phoneMinutes"
@@ -81,9 +80,10 @@ export default async function adminAgentsRoutes(app, { now = () => Date.now() })
         extra.minutesThisMonth = c.minutes
         extra.estimatedCostUsd = Math.round((c.minutes * VOICE_USD_PER_MIN.deepgram + c.phoneMinutes * VOICE_USD_PER_MIN.twilio) * 100) / 100
       }
-      out.push({ key: a.key, name: a.name, detail: a.detail, ...s, ...extra })
+      const { rows: [s] } = await counts
+      return { key: a.key, name: a.name, detail: a.detail, ...s, ...extra }
     }
-    return { agents: out }
+    return { agents: await db.together((q) => Promise.all(AGENTS.map((a) => one(q, a)))) }
   })
 
   // GET /api/admin/tenants/:id/go-live (part 4): the steps to take a new client live, each worked

@@ -166,7 +166,7 @@ function SkyDecor() {
 const TONE = {
   New: 'bg-blue-tint text-blue-ink',
   Assigned: 'bg-soft-2 text-text',
-  'In progress': 'bg-purple/10 text-purple',
+  'In progress': 'bg-purple/10 text-violet',
   'Follow-up due': 'bg-due-bg text-due-ink',
   Overdue: 'bg-danger-bg text-danger',
   Booked: 'bg-mint text-booked-ink',

@@ -95,11 +95,11 @@ test('step 4: the admin panel screens are reachable by keyboard and pass axe', a
   await signIn(page, 'admin@pulse.test')
   await expect(page).toHaveURL(/\/admin$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
-  await expect(page.getByRole('link', { name: /^Pending approvals/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /to approve$/ })).toBeVisible()
   await expectAccessible(page, 'admin overview')
 
-  // Keyboard: the approvals tile opens Approvals.
-  await page.getByRole('link', { name: /^Pending approvals/ }).focus()
+  // Keyboard: the approvals line under Needs attention opens Approvals.
+  await page.getByRole('link', { name: /to approve$/ }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1, name: 'Approvals' })).toBeVisible()
   await expectAccessible(page, 'approvals')
@@ -134,13 +134,15 @@ test('step 4: new lead staff set up two-step sign-in at their first sign-in', as
   const next = await browser.newContext({ baseURL })
   const p = await next.newPage()
   await p.emulateMedia({ reducedMotion: 'reduce' })
-  await p.goto(loginUrl(email))
+  await p.goto('/login?as=lead')
   await p.getByLabel('Email').fill(email)
   await p.getByLabel('Password').fill(DEV_AUTH.password)
   await p.getByRole('button', { name: 'Sign in' }).click()
   await expect(p.getByRole('heading', { level: 1, name: 'Set up two-step sign-in' })).toBeVisible()
   await expectAccessible(p, 'two-step setup')
-  await p.getByLabel('6-digit code').fill(totp(DEV_AUTH.totpSecret))
+  // Every account gets its own setup key, shown on the page.
+  const setupKey = (await p.locator('code').innerText()).replace(/\s/g, '')
+  await p.getByLabel('6-digit code').fill(totp(setupKey))
   await p.getByRole('button', { name: 'Turn on and sign in' }).click()
   await expect(p).toHaveURL(/\/leads$/)
   await next.close()

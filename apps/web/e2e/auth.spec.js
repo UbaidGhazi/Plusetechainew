@@ -70,7 +70,7 @@ test('admins enter an MFA code and see the admin pages', async ({ page }) => {
   await expect(page.getByTestId('workspace-name')).toHaveText('Deskavo admin')
   if (!isNarrow(page)) {
     const nav = page.getByRole('navigation', { name: 'Dashboard' })
-    await expect(nav.getByRole('link')).toHaveText(['Overview', 'Businesses', 'Approvals', 'Plans', 'Usage', 'Users', 'Leads', 'Activity'])
+    await expect(nav.getByRole('link')).toHaveText([/^Overview/, /^Leads/, /^Businesses/, /^All agents/, /^Website agent/, /^WhatsApp/, /^Voice agent/, /^Plans/, /^Usage/, /^Approvals/, /^Users/, /^Activity/])
   }
 })
 

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Button, ConfirmDialog, Field, useToast } from '../../components/ui/index.js'
+import { Button, ConfirmDialog, Field, Segmented, useToast } from '../../components/ui/index.js'
 import { searchAgentKnowledge, useAgentInsights, useAgentKnowledge, usePublishAgentDraft, useRetryAgentRequest, useSaveAgentDraft } from '../../features/admin/agentApi.js'
+import { AgentStat } from '../../features/admin/AgentStat.jsx'
 import { Card, FormDialog, QueryState } from '../../features/app/parts.jsx'
 import { errorMessage } from '../../features/app/errors.js'
 import { formatDateTime } from '../../features/leads/labels.js'
-import { cx } from '../../lib/cx.js'
 import { PageHeader } from '../../layouts/PageHeader.jsx'
 import { useTitle } from '../../lib/useTitle.js'
 
@@ -15,16 +15,6 @@ import { useTitle } from '../../lib/useTitle.js'
 
 const pct = (n, of) => (of ? `${Math.round((n / of) * 100)}%` : '–')
 const REQUEST_KINDS = { demo_request: 'Demo request', appointment: 'Appointment request', handoff: 'Talk to a person' }
-
-function Stat({ label, value, note }) {
-  return (
-    <div className="dash-card rounded-[16px] p-4">
-      <dt className="text-sm text-text-2">{label}</dt>
-      <dd className="mt-1 font-display text-2xl font-semibold text-text-strong">{value}</dd>
-      {note && <dd className="mt-0.5 text-xs text-text-2">{note}</dd>}
-    </div>
-  )
-}
 
 function AnswerDialog({ trigger, title, initial = {}, onSave, triggerVariant }) {
   return (
@@ -58,10 +48,10 @@ function Insights({ days, onAddAnswer }) {
         return (
           <div className="space-y-6">
             <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Stat label="Chats" value={d.chats.total} note={`${d.chats.withRequest} with a request`} />
-              <Stat label="Answered" value={pct(d.replies.answered + d.replies.recommendations, asked)} note={`${d.replies.answered + d.replies.recommendations} of ${asked} questions`} />
-              <Stat label="Handed to a person" value={d.replies.notAnswered} note="No approved answer" />
-              <Stat label="Requests" value={d.requests.demo + (d.requests.appointment ?? 0) + d.requests.person} note={`${d.requests.demo} demo, ${d.requests.appointment ?? 0} appointment, ${d.requests.person} talk to a person`} />
+              <AgentStat icon="agent" label="Chats" value={d.chats.total} note={`${d.chats.withRequest} with a request`} />
+              <AgentStat icon="approvals" tone="green" label="Answered" value={pct(d.replies.answered + d.replies.recommendations, asked)} note={`${d.replies.answered + d.replies.recommendations} of ${asked} questions`} />
+              <AgentStat icon="users" tone="amber" label="Handed to a person" value={d.replies.notAnswered} note="No approved answer" />
+              <AgentStat icon="leads" tone="sky" label="Requests" value={d.requests.demo + (d.requests.appointment ?? 0) + d.requests.person} note={`${d.requests.demo} demo, ${d.requests.appointment ?? 0} appointment, ${d.requests.person} talk to a person`} />
             </dl>
 
             {d.review.length > 0 && (
@@ -169,7 +159,7 @@ function TrySearch() {
         <ol className="space-y-2 text-sm" aria-label="Search results, best first">
           {results.length === 0 && <li className="text-text-2">Nothing approved matches. The agent would hand this to a person.</li>}
           {results.map((r) => (
-            <li key={`${r.source}-${r.body.slice(0, 20)}`} className="rounded-control border border-line-1 p-3">
+            <li key={`${r.source}-${r.body.slice(0, 20)}`} className="glass-inset p-3">
               <p className="font-medium text-text-strong">{r.title}</p>
               <p className="mt-1 line-clamp-2 text-text-2">{r.body}</p>
             </li>
@@ -267,27 +257,13 @@ export default function Agent() {
     toast({ title: message, variant: 'success' })
   }
   return (
-    <section aria-labelledby="agent-title" className="space-y-6">
+    <section aria-labelledby="agent-title" className="glass-stage space-y-6">
       <PageHeader
         id="agent-title"
         title="Website agent"
-        eyebrow="Admin panel"
-        tint="price-lilac"
         description="Deskavo’s assistant on its own website: what visitors ask, what it could not answer, and the knowledge it answers from."
       />
-      <div role="group" aria-label="Period" className="inline-flex rounded-pill bg-soft-2 p-1">
-        {[7, 30].map((d) => (
-          <button
-            key={d}
-            type="button"
-            aria-pressed={days === d}
-            onClick={() => setDays(d)}
-            className={cx('a-colors min-h-11 rounded-pill px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue', days === d ? 'bg-page text-text-strong shadow-sm' : 'text-text-2 hover:text-text-strong')}
-          >
-            Last {d} days
-          </button>
-        ))}
-      </div>
+      <Segmented label="Period" value={days} onChange={setDays} options={[[7, 'Last 7 days'], [30, 'Last 30 days']]} />
       <Insights
         days={days}
         onAddAnswer={(question) => (

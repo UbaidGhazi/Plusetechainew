@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
 import { api } from '../../lib/apiClient.js'
 import { ADMIN_CREATABLE_ROLES, ROLE_LABELS, USER_ROLES } from '@pulse/shared'
-import { Button, ConfirmDialog, DataTable, Field, useToast } from '../../components/ui/index.js'
+import { Avatar, Button, ConfirmDialog, DataTable, Field, useToast } from '../../components/ui/index.js'
+import { AgentStat } from '../../features/admin/AgentStat.jsx'
 import { useCreateUser, useResetMfa, useTenants, useUpdateUser, useUsers } from '../../features/admin/api.js'
 import { errorMessage } from '../../features/app/errors.js'
 import { FormDialog, QueryState } from '../../features/app/parts.jsx'
@@ -18,6 +19,8 @@ import { useTitle } from '../../lib/useTitle.js'
 // signs the person out; they set it up again at the next sign-in.
 
 const ROLE_GROUP = { admin: ['admin', 'lead_staff'], lead_staff: ['admin', 'lead_staff'], owner: ['owner', 'business_staff'], business_staff: ['owner', 'business_staff'] }
+const ROLE_CLASSES = { admin: 'bg-blue-tint text-blue-ink', lead_staff: 'bg-assigned-bg text-assigned-ink', owner: 'bg-due-bg text-due-ink', business_staff: 'bg-soft-2 text-text-2' }
+const pill = 'inline-flex rounded-pill px-2.5 py-1 text-xs font-semibold whitespace-nowrap'
 const STATUS_LABELS = { active: 'Active', suspended: 'Suspended' }
 // Why an invitation did not reach the person's inbox.
 const NOT_EMAILED = {
@@ -82,7 +85,11 @@ function EditUser({ user }) {
   const toast = useToast()
   return (
     <FormDialog
-      trigger={`Edit ${user.name}`}
+      trigger={
+        <>
+          Edit <span className="sr-only">{user.name}</span>
+        </>
+      }
       title={`Edit ${user.name}`}
       description="A change signs them out at once; the new role applies at their next sign-in."
       submitLabel="Save"
@@ -134,20 +141,31 @@ export default function Users() {
   }
 
   const columns = [
-    { key: 'name', header: 'Name' },
-    { key: 'email', header: 'Email' },
-    { key: 'role', header: 'Role', render: (u) => ROLE_LABELS[u.role] },
+    {
+      key: 'name',
+      header: 'Person',
+      render: (u) => (
+        <span className="flex min-w-0 items-center gap-3">
+          <Avatar name={u.name} className="size-9" />
+          <span className="min-w-0">
+            <span className="block font-semibold text-text-strong">{u.name}</span>
+            <span className="block text-[13px] break-all text-text-2 @min-[60rem]:min-w-40">{u.email}</span>
+          </span>
+        </span>
+      ),
+    },
+    { key: 'role', header: 'Role', render: (u) => <span className={cx(pill, ROLE_CLASSES[u.role])}>{ROLE_LABELS[u.role]}</span> },
     { key: 'tenantName', header: 'Account', render: (u) => u.tenantName ?? 'Deskavo' },
     {
       key: 'mfaEnabled',
       header: 'Two-step',
       render: (u) => (
-        <span className={cx('rounded-pill px-2 py-0.5 text-xs font-medium', u.mfaEnabled ? 'bg-mint text-booked-ink' : 'bg-soft-2 text-text-2')}>
+        <span className={cx(pill, u.mfaEnabled ? 'bg-mint text-booked-ink' : 'bg-soft-2 text-text-2')}>
           {u.mfaEnabled ? 'On' : 'Not set up'}
         </span>
       ),
     },
-    { key: 'status', header: 'Status', render: (u) => STATUS_LABELS[u.status] ?? u.status },
+    { key: 'status', header: 'Status', render: (u) => <span className={cx(pill, u.status === 'active' ? 'bg-mint text-booked-ink' : 'bg-danger-bg text-danger')}>{STATUS_LABELS[u.status] ?? u.status}</span> },
     {
       key: 'lastSignInAt',
       header: 'Last sign-in',
@@ -166,7 +184,7 @@ export default function Users() {
             {!u.passwordSet && u.status === 'active' && (
               <Button
                 variant="secondary"
-                aria-label={`Send the invitation to ${u.name} again`}
+                aria-label={`Send invite to ${u.name} again`}
                 disabled={invite.isPending}
                 onClick={() =>
                   invite.mutate(u.id, {
@@ -194,8 +212,8 @@ export default function Users() {
   ]
 
   return (
-    <section aria-labelledby="users-title" className="space-y-6">
-      <PageHeader id="users-title" title="Users" eyebrow="Admin panel" tint="price-peach" description="Everyone who can sign in, their role and their two-step sign-in." actions={<CreateUser />} />
+    <section aria-labelledby="users-title" className="glass-stage space-y-6">
+      <PageHeader id="users-title" title="Users" description="Everyone who can sign in, their role and their two-step sign-in." actions={<CreateUser />} />
       <div className="flex flex-wrap gap-2">
         <form
           role="search"
@@ -226,7 +244,17 @@ export default function Users() {
         </select>
       </div>
       <QueryState query={users} label="users">
-        {(data) => <DataTable caption="Users" columns={columns} rows={data.items} empty={{ title: 'No one matches', message: 'Try another search or role.' }} />}
+        {(data) => (
+          <div className="space-y-6">
+            <dl className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+              <AgentStat icon="users" tone="violet" label="People" value={data.items.length} />
+              <AgentStat icon="agents" label="Deskavo team" value={data.items.filter((u) => ['admin', 'lead_staff'].includes(u.role)).length} />
+              <AgentStat icon="businesses" tone="amber" label="Business people" value={data.items.filter((u) => ['owner', 'business_staff'].includes(u.role)).length} />
+              <AgentStat icon="approvals" tone="green" label="Two-step on" value={data.items.filter((u) => u.mfaEnabled).length} />
+            </dl>
+            <DataTable caption="Users" columns={columns} rows={data.items} empty={{ title: 'No one matches', message: 'Try another search or role.' }} />
+          </div>
+        )}
       </QueryState>
       <ConfirmDialog
         open={Boolean(resetting)}

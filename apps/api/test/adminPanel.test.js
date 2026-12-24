@@ -80,6 +80,48 @@ describe('Overview', () => {
   })
 })
 
+describe('Overview: lead figures', () => {
+  it('counts this month by status and by source, last month, overdue leads and this week’s follow-ups', async () => {
+    const { leads, followUps } = (await get(ADMIN, '/api/admin/overview')).json()
+    const total = (o) => Object.values(o).reduce((a, b) => a + b, 0)
+    const month = (n) => `date_trunc('month', created_at at time zone 'America/Toronto') = date_trunc('month', now() at time zone 'America/Toronto') - interval '${n} month'`
+    const count = async (where) => (await db.query(`select count(*)::int as n from leads where ${where}`)).rows[0].n
+    expect(leads.thisMonth).toBe(await count(month(0)))
+    expect(leads.lastMonth).toBe(await count(month(1)))
+    expect(leads.bookedThisMonth).toBe(await count(`${month(0)} and status = 'booked'`))
+    expect(total(leads.byStatus)).toBe(leads.thisMonth)
+    expect(total(leads.byChannel)).toBe(leads.thisMonth)
+    const { counts } = (await get(ADMIN, '/api/leads')).json()
+    expect(leads.overdue).toBe(counts.overdue)
+    expect(leads.open).toBe(counts.open)
+    expect(new Date(`${followUps.start}T00:00:00Z`).getUTCDay()).toBe(0)
+    const end = new Date(Date.parse(`${followUps.start}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10)
+    expect(followUps.items).toHaveLength(Math.min(100, await count(`status not in ('booked', 'closed') and due_date between '${followUps.start}' and '${end}'`)))
+  })
+})
+
+describe('My profile', () => {
+  it('shows and changes only the signed-in person’s own name and emails', async () => {
+    const before = (await get(HARBOUR_STAFF, '/api/profile')).json()
+    expect(before).toMatchObject({ email: HARBOUR_STAFF, role: 'business_staff', notifyEmail: true })
+    expect(before.leads.owned).toBeGreaterThanOrEqual(before.leads.booked)
+    const res = await call(HARBOUR_STAFF, 'PATCH', '/api/profile', { name: '  Hana Leigh ', role: 'admin', email: 'x@example.test' })
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toMatchObject({ name: 'Hana Leigh', email: HARBOUR_STAFF, role: 'business_staff', notifyEmail: true })
+    expect((await call(HARBOUR_STAFF, 'PATCH', '/api/profile', { notifyEmail: false })).json()).toMatchObject({ name: 'Hana Leigh', notifyEmail: false })
+    expect((await get(HARBOUR_OWNER, '/api/profile')).json()).toMatchObject({ email: HARBOUR_OWNER, notifyEmail: true })
+    await call(HARBOUR_STAFF, 'PATCH', '/api/profile', { name: before.name, notifyEmail: true })
+  })
+
+  it('refuses an empty name, no change, no CSRF token and nobody signed in', async () => {
+    expect((await call(HARBOUR_STAFF, 'PATCH', '/api/profile', { name: ' ' })).statusCode).toBe(422)
+    expect((await call(HARBOUR_STAFF, 'PATCH', '/api/profile', { role: 'admin' })).statusCode).toBe(422)
+    const { cookie } = await as(HARBOUR_STAFF)
+    expect((await app.inject({ method: 'PATCH', url: '/api/profile', payload: { name: 'X' }, headers: { cookie } })).statusCode).toBe(403)
+    expect((await app.inject({ method: 'GET', url: '/api/profile' })).statusCode).toBe(401)
+  })
+})
+
 describe('Dashboard access', () => {
   it('shows the screens and agents each business’s plan opens, and its owner', async () => {
     const res = await get(ADMIN, `/api/admin/tenants/${T.maple}/access`)

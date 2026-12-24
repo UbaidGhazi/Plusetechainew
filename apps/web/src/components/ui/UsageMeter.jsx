@@ -1,7 +1,7 @@
 import { cx } from '../../lib/cx.js'
 import { usageLevel } from './usage.js'
 
-const FILL = { ok: 'bg-blue', warn: 'bg-due-ink', cap: 'bg-danger' }
+const FILL = { ok: 'bg-blue', warn: 'usage-warn bg-due-ink', cap: 'bg-danger' }
 const NOTE = {
   warn: { text: '80% used', className: 'bg-due-bg text-due-ink' },
   cap: { text: 'Limit reached', className: 'bg-danger-bg text-danger' },
@@ -15,7 +15,7 @@ export function UsageMeter({ label, used, limit, unit = '', className }) {
   const note = NOTE[level]
 
   return (
-    <div className={cx('rounded-card border border-line-2 bg-page p-4', className)}>
+    <div className={cx('meter-box rounded-card border border-line-2 bg-page p-4', className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-sm font-medium text-text">{label}</span>
         <span className="font-mono text-sm text-text-2">{amount}</span>

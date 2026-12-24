@@ -32,7 +32,7 @@ export default function Settings() {
 
   return (
     <section aria-labelledby="settings-title" className="space-y-6">
-      <PageHeader id="settings-title" title="Settings" eyebrow="Dashboard" tint="price-peach" />
+      <PageHeader id="settings-title" title="Settings" />
       <QueryState query={settings} label="your settings">
         {(data) => (
           <div className="grid gap-4 lg:grid-cols-2">

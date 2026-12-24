@@ -29,7 +29,8 @@ test('answers from Deskavo’s approved answers, points pricing to /pricing and 
 
   await box.fill('Can you fix my roof?')
   await box.press('Enter')
-  await expect(panel.getByRole('button', { name: 'Request a demo' })).toBeVisible()
+  await expect(panel.getByText('I won’t guess', { exact: false })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Book a demo' }).last()).toBeEnabled()
 
   // Every control is a 44 px touch target (links inside a sentence are exempt, as in WCAG 2.5.8); the panel passes axe and the page doesn't scroll sideways.
   const small = await panel.evaluate((el) =>
@@ -44,8 +45,8 @@ test('answers from Deskavo’s approved answers, points pricing to /pricing and 
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
-  // "Request a demo" asks for it in the chat: the agent asks for the visitor's name.
-  await panel.getByRole('button', { name: 'Request a demo' }).click()
+  // "Book a demo" asks for it in the chat: the agent asks for the visitor's name.
+  await panel.getByRole('button', { name: 'Book a demo' }).last().click()
   await expect(panel.getByText('What is your name?', { exact: false })).toBeVisible()
 })
 

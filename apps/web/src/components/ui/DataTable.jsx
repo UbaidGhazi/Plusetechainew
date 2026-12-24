@@ -5,7 +5,7 @@ import { Skeleton } from './Skeleton.jsx'
 import { EmptyState, ErrorState } from './States.jsx'
 
 /**
- * Sortable, filterable, paginated table that becomes cards below 768 px.
+ * Sortable, filterable, paginated table that becomes cards when there is no room for its columns.
  *
  * columns: [{ key, header, render?(row), sortable?, sortValue?(row), className? }]
  * filter:  { label, placeholder?, match(row, query) }  (omit for no filter box)
@@ -73,6 +73,26 @@ export function DataTable({
   const last = Math.min(page * pageSize, total)
 
   const setPage = (p) => (serverPage ? onPageChange(p) : setLocalPage(p))
+  const many = columns.length > 6
+  const pages = !error && !loading && total > 0 && (
+    <nav aria-label={`${caption} pages`} className={cx('flex flex-wrap items-center justify-between gap-3 pt-4', many ? '@min-[60rem]:border-t @min-[60rem]:border-line-3 @min-[60rem]:px-5 @min-[60rem]:py-3' : '@min-[42rem]:border-t @min-[42rem]:border-line-3 @min-[42rem]:px-5 @min-[42rem]:py-3')}>
+      <p aria-live="polite" className="text-sm text-text-2">
+        {first}–{last} of {total}
+      </p>
+      <div className="flex items-center gap-2">
+        <Button variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
+          Previous
+        </Button>
+        <span className="text-sm text-text-2">
+          Page {page} of {pageCount}
+        </span>
+        <Button variant="secondary" disabled={page >= pageCount} onClick={() => setPage(page + 1)}>
+          Next
+        </Button>
+      </div>
+    </nav>
+  )
+
 
   function toggleSort(key) {
     const next = sort?.key === key && sort.direction === 'asc' ? { key, direction: 'desc' } : { key, direction: 'asc' }
@@ -108,19 +128,19 @@ export function DataTable({
       : <EmptyState {...empty} />
   } else {
     body = (
-      <>
-        {/* Table: 768 px and up */}
-        <div className="dash-card hidden overflow-x-auto rounded-[16px] md:block">
+      <div className={cx('table-card', many && 'table-card-wide')}>
+        {/* Table: when the space for it (not the window) is wide enough */}
+        <div className={cx('hidden overflow-x-auto', many ? '@min-[60rem]:block' : '@min-[42rem]:block')}>
           <table className="w-full border-collapse text-left text-sm">
             <caption className="sr-only">{caption}</caption>
-            <thead className="bg-soft text-text-2">
+            <thead className="bg-soft-2 text-[13px] text-text-2">
               <tr>
                 {columns.map((col) => (
                   <th
                     key={col.key}
                     scope="col"
                     aria-sort={col.sortable ? ariaSort(col.key) : undefined}
-                    className={cx('px-4 py-2 font-medium', col.className)}
+                    className={cx('px-3 py-3 font-semibold whitespace-nowrap first:pl-5 last:pr-5', col.className)}
                   >
                     {col.sortable ? (
                       <button
@@ -142,7 +162,7 @@ export function DataTable({
               {pageRows.map((row) => (
                 <tr key={getRowKey(row)} className={cx('a-colors border-t border-line-3 hover:bg-soft', getRowClassName(row))}>
                   {columns.map((col) => (
-                    <td key={col.key} className={cx('px-4 py-3 text-text', col.className)}>
+                    <td key={col.key} className={cx('px-3 py-3.5 text-text first:pl-5 last:pr-5', col.className)}>
                       {col.render ? col.render(row) : row[col.key]}
                     </td>
                   ))}
@@ -152,10 +172,10 @@ export function DataTable({
           </table>
         </div>
 
-        {/* Cards: below 768 px */}
-        <ul aria-label={caption} className="space-y-3 md:hidden">
+        {/* Cards: narrower than that, two side by side when they fit */}
+        <ul aria-label={caption} className={cx('grid gap-3 @min-[40rem]:grid-cols-2', many ? '@min-[60rem]:hidden' : '@min-[42rem]:hidden')}>
           {pageRows.map((row) => (
-            <li key={getRowKey(row)} className={cx('rounded-[14px] border-[0.5px] border-line-2 bg-page p-4 shadow-[0_10px_28px_-20px_rgb(60_50_120/0.3)]', getRowClassName(row))}>
+            <li key={getRowKey(row)} className={cx('table-item rounded-[14px] border-[0.5px] border-line-2 bg-page p-4 shadow-[0_10px_28px_-20px_rgb(60_50_120/0.3)]', getRowClassName(row))}>
               <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-2 text-sm">
                 {columns.map((col) => (
                   <div key={col.key} className="contents">
@@ -167,12 +187,13 @@ export function DataTable({
             </li>
           ))}
         </ul>
-      </>
+        {pages}
+      </div>
     )
   }
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       {filter && (
         <div className="max-w-sm">
           <label htmlFor={filterId} className="mb-1 block text-sm font-medium">
@@ -191,24 +212,6 @@ export function DataTable({
 
       {body}
 
-      {!error && !loading && total > 0 && (
-        <nav aria-label={`${caption} pages`} className="flex flex-wrap items-center justify-between gap-3">
-          <p aria-live="polite" className="font-mono text-sm text-text-2">
-            {first}–{last} of {total}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button variant="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              Previous
-            </Button>
-            <span className="text-sm text-text-2">
-              Page {page} of {pageCount}
-            </span>
-            <Button variant="secondary" disabled={page >= pageCount} onClick={() => setPage(page + 1)}>
-              Next
-            </Button>
-          </div>
-        </nav>
-      )}
     </div>
   )
 }

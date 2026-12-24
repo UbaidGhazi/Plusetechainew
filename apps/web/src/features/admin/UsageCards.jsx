@@ -2,12 +2,13 @@ import { Link } from 'react-router'
 import { UsageMeter } from '../../components/ui/index.js'
 import { cx } from '../../lib/cx.js'
 import { formatDate } from '../leads/labels.js'
+import { IconTile } from './AgentStat.jsx'
 import { CHANNEL_KIND_LABELS, CHANNEL_STATE_LABELS, STATE_CLASSES } from './labels.js'
 
 /** Allowance that is not part of the package: say so instead of drawing an empty meter. */
 function NotIncluded({ label, used, unit }) {
   return (
-    <div className="rounded-[12px] border border-line-2 bg-soft p-4">
+    <div className="meter-box rounded-[12px] border border-line-2 bg-soft p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-sm font-medium text-text">{label}</span>
         <span className="font-mono text-sm text-text-2">
@@ -44,8 +45,11 @@ export function UsageCards({ rows, capHref }) {
     <ul className="grid gap-4 lg:grid-cols-2">
       {rows.map((r) => (
         <li key={r.businessId} className="dash-card a-fade space-y-3 rounded-[16px] p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-display text-lg font-semibold text-text-strong">{r.businessName}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-3 font-display text-lg font-bold text-text-strong">
+              <IconTile icon="businesses" tone="sky" />
+              {r.businessName}
+            </h2>
             <p className="text-sm text-text-2">
               {formatDate(r.cycleStart)} – {formatDate(r.cycleEnd)}
             </p>
@@ -62,7 +66,7 @@ export function UsageCards({ rows, capHref }) {
             ))}
           <ChannelStates channels={r.channels} />
           {capHref && (
-            <Link to={capHref(r)} className="inline-flex min-h-11 items-center text-sm font-medium text-blue underline-offset-4 hover:underline">
+            <Link to={capHref(r)} className="inline-flex min-h-11 items-center text-sm font-medium text-blue-ink underline-offset-4 hover:underline">
               Change caps for {r.businessName}
             </Link>
           )}

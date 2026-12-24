@@ -1,4 +1,5 @@
 import { useAgents } from '../../features/app/api.js'
+import { IconTile } from '../../features/admin/AgentStat.jsx'
 import { Card, QueryState, StateChip } from '../../features/app/parts.jsx'
 import { PageHeader } from '../../layouts/PageHeader.jsx'
 import { useTitle } from '../../lib/useTitle.js'
@@ -6,23 +7,33 @@ import { useTitle } from '../../lib/useTitle.js'
 // /app/agents: on, off or fallback state of each agent the plan includes, with a short setup guide.
 // Coming soon agents are listed but can never be switched on.
 
+const LOOK = {
+  voice: { icon: 'voice', tone: 'amber' },
+  web_chat: { icon: 'agent', tone: 'blue' },
+  form: { icon: 'approvals', tone: 'sky' },
+  saved_replies: { icon: 'whatsapp', tone: 'green' },
+}
+
 export default function Agents() {
   useTitle('Agents')
   const agents = useAgents()
   return (
-    <section aria-labelledby="agents-title" className="space-y-6">
-      <PageHeader id="agents-title" title="Agents" eyebrow="Dashboard" tint="price-lilac" description="What each agent in your plan is doing now. Fallback means calls or chats go to your fallback instead of the AI." />
+    <section aria-labelledby="agents-title" className="glass-stage space-y-6">
+      <PageHeader id="agents-title" title="Agents" description="What each agent in your plan is doing now. Fallback means calls or chats go to your fallback instead of the AI." />
       <QueryState query={agents} label="agents">
         {(data) => (
           <>
             {data.items.map((b) => (
               <Card key={b.businessId} title={b.businessName}>
                 <p className="text-sm text-text-2">{b.planName ?? 'No plan'}</p>
-                <ul className="mt-3 grid gap-3 md:grid-cols-2">
+                <ul className="mt-3 grid gap-4 md:grid-cols-2">
                   {b.agents.map((a) => (
-                    <li key={a.key} className="rounded-[12px] border border-line-2 bg-page p-4">
+                    <li key={a.key} className="glass-inset p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-sm font-semibold text-text-strong">{a.label}</h3>
+                        <h3 className="flex items-center gap-3 font-semibold text-text-strong">
+                          <IconTile {...(LOOK[a.key] ?? { icon: 'agents' })} />
+                          {a.label}
+                        </h3>
                         <StateChip state={a.state} />
                       </div>
                       <details className="mt-2">

@@ -134,12 +134,10 @@ export default function WhatsApp() {
   useTitle('WhatsApp')
   const numbers = useWhatsApp()
   return (
-    <section aria-labelledby="whatsapp-title" className="space-y-6">
+    <section aria-labelledby="whatsapp-title" className="glass-stage space-y-6">
       <PageHeader
         id="whatsapp-title"
         title="WhatsApp"
-        eyebrow="Dashboard"
-        tint="price-mint"
         description="Link your business WhatsApp so the assistant can answer customers there, and choose who answers."
       />
       <QueryState query={numbers} label="WhatsApp">

@@ -53,7 +53,7 @@ export default function Calls() {
 
   return (
     <section aria-labelledby="calls-title" className="space-y-6">
-      <PageHeader id="calls-title" title="Calls" eyebrow="Dashboard" tint="price-lilac" description="Calls your AI receptionist answered. At the cap, calls go to your voicemail until the next cycle." />
+      <PageHeader id="calls-title" title="Calls" description="Calls your AI receptionist answered. At the cap, calls go to your voicemail until the next cycle." />
 
       {phoneBusinesses.length > 1 && (
         <div>

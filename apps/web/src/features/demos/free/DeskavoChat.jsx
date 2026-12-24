@@ -72,7 +72,7 @@ function Composer({ id, label, placeholder, disabled, onSend, className, inputCl
       </label>
       <div className={cx('flex min-w-0 flex-1 items-center gap-2', inputClass)}>
         {children}
-        <input id={id} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={200} placeholder={placeholder} className="h-11 min-w-0 flex-1 bg-transparent text-[16px] outline-none" />
+        <input id={id} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={200} placeholder={placeholder} className="h-11 min-w-0 flex-1 rounded-pill bg-transparent px-2 text-[16px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue" />
       </div>
       <button type="submit" aria-label="Send" disabled={!draft.trim() || disabled} className={cx('grid shrink-0 place-items-center rounded-pill text-white disabled:opacity-60', buttonClass)}>
         <svg viewBox="0 0 24 24" className="size-[18px]" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6 3.3 10l12.6 2-12.6 2z" /></svg>

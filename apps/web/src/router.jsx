@@ -100,6 +100,7 @@ export const routes = [
               { path: '/admin/voice', ...page(() => import('./pages/admin/VoiceAgent.jsx')) },
             ],
           },
+          { path: '/profile', ...page(() => import('./pages/Profile.jsx')) },
           { element: <RequireRole roles={['lead_staff']} />, children: [leadRoutes('/leads')] },
           {
             // Business dashboard: each screen opens only if the plan and role include it.

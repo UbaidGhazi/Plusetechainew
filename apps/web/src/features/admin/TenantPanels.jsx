@@ -269,7 +269,11 @@ function AddWhatsApp({ business, tenantId }) {
   const toast = useToast()
   return (
     <FormDialog
-      trigger={`Add WhatsApp number for ${business.name}`}
+      trigger={
+        <>
+          Add WhatsApp number <span className="sr-only">for {business.name}</span>
+        </>
+      }
       title={`Add a WhatsApp number for ${business.name}`}
       description="The assistant answers customers who message this number. It starts working once the number is linked."
       submitLabel="Add number"

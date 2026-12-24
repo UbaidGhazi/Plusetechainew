@@ -21,6 +21,7 @@ import {
 import { sendInvite } from '../auth/invite.js'
 import { sendError } from '../errors.js'
 import { nearLimit, usageRows } from '../usage.js'
+import { leadStats } from '../leadStats.js'
 import { revenueSummary } from '../revenue.js'
 
 const REVENUE_TIME_ZONE = 'America/Toronto' // Pulse Tech AI's own day, for "this month" and the chart
@@ -105,28 +106,31 @@ export default async function adminPanelRoutes(app, { provider, now = () => Date
 
   // ---------- Overview ----------
 
-  app.get('/api/admin/overview', { config: adminOnly }, async () => {
-    const { rows: [accounts] } = await db.query(
+  app.get('/api/admin/overview', { config: adminOnly }, () => db.together(async (q) => {
+    const today = todayIn(REVENUE_TIME_ZONE, new Date(now()))
+    const [{ rows: [accounts] }, { rows: businesses }, usage, { rows: [failed] }, { rows: recentWarnings }, { rows: [pending] }, revenue, stats] = await Promise.all([q.query(
       `select count(*) filter (where status = 'active')::int as active,
               count(*) filter (where status = 'suspended')::int as suspended,
               count(*) filter (where status = 'cancelled')::int as cancelled,
               count(*) filter (where status = 'onboarding')::int as onboarding
          from tenants`,
-    )
+    ),
     // Every account, Deskavo's own included: its plan and usage show like any business's.
-    const { rows: businesses } = await db.query(
+    q.query(
       `select b.id, b.tenant_id as "tenantId", t.name as "tenantName", t.status
          from businesses b join tenants t on t.id = b.tenant_id`,
-    )
-    const usage = await usageRows(db, { businessIds: businesses.map((b) => b.id), now: new Date(now()) })
-    const { rows: [failed] } = await db.query(`select count(*)::int as n from notifications where status = 'failed'`)
-    const { rows: recentWarnings } = await db.query(
+    ),
+    usageRows(q, { now: new Date(now()) }),
+    q.query(`select count(*)::int as n from notifications where status = 'failed'`),
+    q.query(
       `select a.id, a.action, a.level, a.tenant_id as "tenantId", a.business_id as "businessId", a.details, a.created_at as "createdAt"
          from activity_log a where a.level <> 'info' order by a.created_at desc, a.id desc limit 5`,
-    )
-    const { rows: [pending] } = await db.query(
+    ),
+    q.query(
       `select (select count(*) from change_requests where status = 'pending') + (select count(*) from plan_requests where status = 'pending') as n`,
-    )
+    ),
+    revenueSummary(q, { today }),
+    leadStats(q, { today, timeZone: REVENUE_TIME_ZONE })])
     return {
       accounts,
       activeBusinesses: businesses.filter((b) => b.status === 'active').length,
@@ -134,12 +138,13 @@ export default async function adminPanelRoutes(app, { provider, now = () => Date
         const b = businesses.find((x) => x.id === r.businessId)
         return { ...r, tenantId: b.tenantId, tenantName: b.tenantName }
       }),
-      revenue: await revenueSummary(db, { today: todayIn(REVENUE_TIME_ZONE, new Date(now())) }),
+      revenue,
+      ...stats,
       failedDeliveries: failed.n,
       recentWarnings: recentWarnings.map((w) => ({ ...w, id: Number(w.id), createdAt: new Date(w.createdAt).toISOString() })),
       pendingApprovals: Number(pending.n),
     }
-  })
+  }))
 
   // ---------- Dashboard access ----------
 

@@ -42,7 +42,7 @@ test('the old demo pages land on the one demos page, and both chats answer as De
   await wa.getByRole('textbox', { name: 'Message Deskavo on WhatsApp' }).fill('How much is it?')
   await wa.getByRole('textbox', { name: 'Message Deskavo on WhatsApp' }).press('Enter')
   await expect(wa.getByRole('img', { name: 'Read' })).toBeVisible()
-  await expect(wa).toContainText(/pricing page/)
+  await expect(wa).toContainText(/Plans start at C\$39 a month/)
   await expectTouchTargets(page)
 })
 

@@ -176,7 +176,7 @@ describe('/app screens', () => {
     signInAs('both@harbour.test')
     renderApp('/app/team')
     const table = await screen.findByRole('table', { name: 'Team' })
-    expect(within(table).getByRole('cell', { name: 'Priya Shah' })).toBeInTheDocument()
+    expect(within(table).getByRole('cell', { name: /Priya Shah/ })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Invite staff' }))
     const dialog = await screen.findByRole('dialog', { name: 'Invite a staff member' })
@@ -185,11 +185,11 @@ describe('/app screens', () => {
     await user.click(within(dialog).getByLabelText('Harbour Business A'))
     await user.click(within(dialog).getByRole('button', { name: 'Send invite' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(await within(table).findByRole('cell', { name: 'Nia Park' })).toBeInTheDocument()
+    expect(await within(table).findByRole('cell', { name: /Nia Park/ })).toBeInTheDocument()
 
     await user.click(within(table).getByRole('button', { name: 'Remove Priya Shah' }))
     await user.click(await screen.findByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(within(screen.getByRole('table', { name: 'Team' })).queryByRole('cell', { name: 'Priya Shah' })).toBeNull())
+    await waitFor(() => expect(within(screen.getByRole('table', { name: 'Team' })).queryByRole('cell', { name: /Priya Shah/ })).toBeNull())
     expect(store.userByEmail('b@harbour.test').status).toBe('removed')
   })
 

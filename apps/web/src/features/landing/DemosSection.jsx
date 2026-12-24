@@ -30,7 +30,7 @@ export function DemosSection({ level = 2 }) {
           <VoiceDemo />
         </div>
 
-        <div className="mt-6 grid gap-6 md:mt-7 md:grid-cols-2 md:items-stretch md:gap-7">
+        <div className="mt-6 grid grid-cols-1 gap-6 md:mt-7 md:grid-cols-2 md:items-stretch md:gap-7">
           <WebsiteChat />
           <WhatsAppChat />
         </div>

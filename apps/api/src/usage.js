@@ -33,7 +33,7 @@ export async function usageRows(db, { businessIds = null, cycle = 'current', now
 
   const cycles = businesses.map((b) => cycleOf(cycle, { timeZone: b.time_zone, billingDay: b.billing_day }, now))
   const ids = businesses.map((b) => b.id)
-  const { rows: sums } = await db.query(
+  const [{ rows: sums }, { rows: channels }] = await Promise.all([db.query(
     `select c.business_id,
             coalesce(sum(e.quantity) filter (where e.kind = 'voice_minutes'), 0)::float as voice,
             coalesce(sum(e.quantity) filter (where e.kind = 'chat_session'), 0)::float as chat,
@@ -44,11 +44,10 @@ export async function usageRows(db, { businessIds = null, cycle = 'current', now
         and (e.occurred_at at time zone b.time_zone)::date between c.start_day and c.end_day
       group by c.business_id`,
     [ids, cycles.map((c) => c.start), cycles.map((c) => c.end)],
-  )
-  const { rows: channels } = await db.query(
+  ), db.query(
     `select business_id, kind, state, monthly_limit from channels where business_id = any($1::uuid[]) order by kind`,
     [ids],
-  )
+  )])
 
   const round = (n) => Math.round(Number(n) * 100) / 100
   return businesses.map((b, i) => {

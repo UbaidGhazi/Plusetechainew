@@ -78,6 +78,8 @@ export function useAddWhatsApp(tenantId) {
 // ---------- step 4: overview, dashboard access, approvals, plans, billing status, users ----------
 
 export const useAdminOverview = () => useQuery({ queryKey: ['admin', 'overview'], queryFn: () => api('/admin/overview') })
+/** The overview's counts for the menu and the bell, on every admin page; refreshed at most once a minute. */
+export const useAttention = (enabled) => useQuery({ queryKey: ['admin', 'overview'], queryFn: () => api('/admin/overview'), enabled, staleTime: 60_000 })
 export const useAccess = (tenantId) => useQuery({ queryKey: ['admin', 'access', tenantId], queryFn: () => api(`/admin/tenants/${tenantId}/access`) })
 export const useUpdateSubscription = (tenantId) =>
   useAdminMutation(({ businessId, ...body }) => api(`/admin/businesses/${businessId}/subscription`, { method: 'PATCH', body }), tenantId)

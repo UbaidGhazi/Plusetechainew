@@ -186,7 +186,7 @@ describe('expired sessions', () => {
 })
 
 describe('dashboard shell', () => {
-  const navLinks = () => within(screen.getByRole('navigation', { name: 'Dashboard' })).getAllByRole('link').map((a) => a.textContent)
+  const navLinks = () => within(screen.getByRole('navigation', { name: 'Dashboard' })).getAllByRole('link').map((a) => a.textContent.replace(/\d+ open$/, '')) // without the counts
 
   it('shows business staff the day-to-day screens of their plan only', async () => {
     const user = userEvent.setup()
@@ -221,7 +221,7 @@ describe('dashboard shell', () => {
     renderApp('/login')
     await signIn(user, 'admin@pulse.test', { code: '123456' })
     await h1('Overview')
-    expect(navLinks()).toEqual(['Overview', 'Businesses', 'Approvals', 'Plans', 'Usage', 'Users', 'Leads', 'Activity', 'Agents', 'Website agent', 'WhatsApp', 'Voice agent'])
+    expect(navLinks()).toEqual(['Overview', 'Leads', 'Businesses', 'All agents', 'Website agent', 'WhatsApp', 'Voice agent', 'Plans', 'Usage', 'Approvals', 'Users', 'Activity'])
   })
 
   it('signs out from the account menu, sending the CSRF token', async () => {

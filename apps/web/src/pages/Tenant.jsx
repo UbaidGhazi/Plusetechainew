@@ -64,7 +64,7 @@ export default function Tenant() {
   return (
     <section aria-labelledby="tenant-title" className="space-y-6">
       {back}
-      <PageHeader id="tenant-title" title={t.name} eyebrow="Admin panel · Tenant" tint="price-peach">
+      <PageHeader id="tenant-title" title={t.name}>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className={cx('rounded-pill px-2.5 py-1 text-xs font-medium', TENANT_STATUS_CLASSES[t.status])}>{TENANT_STATUS_LABELS[t.status]}</span>
           <span className="rounded-pill bg-page/80 px-2.5 py-1 text-xs font-medium text-text">{planName(t.planCode)}</span>

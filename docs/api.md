@@ -62,6 +62,8 @@ Notes:
 | `POST /api/auth/logout` | S A | none | **204**; cookie cleared | none |
 | `POST /api/auth/reset` | V | `resetRequestSchema` `{ email }` | **202** always, whether or not the email exists | 429 |
 | `GET /api/me` | S A | none | `meSchema`: user, `home` (`/admin`, `/leads` or `/app`), tenant (null for admin and lead staff), businesses the user can see with their plan and screens, and `screens` across them | 401 (expired: the client returns to `/login`) |
+| `GET /api/profile` | S A | none | The signed-in person only: name, email, role, status, `mfaEnabled`, `notifyEmail`, `createdAt`, `lastSignInAt`, `leads: { owned, booked }`, `activity` (their last 6 actions) | 401 |
+| `PATCH /api/profile` | S A | `profileUpdateSchema`: `name`, `notifyEmail` (either) | As `GET`. Email and role cannot be changed here. | 401, 403 (CSRF), 422 |
 | `GET /api/auth/csrf` | S A | none | `{ token }` | 401 |
 
 Supabase Auth handles passwords, MFA and reset links behind these endpoints. The browser never talks to Supabase directly.
@@ -156,7 +158,7 @@ no `/app` screens: every route above answers 404 except the two setup routes.
 
 | Method and path | Request | Response | Errors |
 |---|---|---|---|
-| `GET /api/admin/overview` | none | `{ accounts: { active, onboarding, suspended, cancelled }, activeBusinesses, usageWarnings (rows at 80% or more), failedDeliveries, recentWarnings (5), pendingApprovals (change requests and plan requests) }` | none |
+| `GET /api/admin/overview` | none | `{ accounts: { active, onboarding, suspended, cancelled }, activeBusinesses, usageWarnings (rows at 80% or more), failedDeliveries, recentWarnings (5), pendingApprovals (change requests and plan requests), revenue, leads: { thisMonth, lastMonth, bookedThisMonth, bookedLastMonth, open, overdue, byStatus, byChannel } (this month by the Toronto calendar), followUps: { today, start, items } (open leads due this week, Sunday to Saturday, at most 100) }` | none |
 | `GET /api/admin/tenants/:id/access` | none | `{ businesses: [{ plan, version, screens: [{ key, label, inPlan, closable, open }], agents }], owners, plans (newest live versions) }` | 404 (also Deskavo's own account) |
 | `PATCH /api/admin/businesses/:id/subscription` | `subscriptionUpdateSchema` `{ planCode?, closedScreens? }` | **200** the access view. A plan change moves to the newest version, adds the plan's channels switched off and logs `subscription.plan_changed`; closing screens logs `subscription.screens_changed` | 404, 422 (plan not live or the same; a screen that can't be closed) |
 | `PATCH /api/admin/tenants/:id/billing` | `billingStatusSchema` `{ setupFeeReceived?, invoiceStatus? }` | **200** `{ setupFeeReceived, invoiceStatus }`; logs `billing.updated` (a warning when overdue) | 404, 422 |

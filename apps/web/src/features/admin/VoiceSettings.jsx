@@ -96,7 +96,7 @@ function Form({ settings }) {
           {settings.choices.map((c) => {
             const selected = mode === 'one' ? voice === c.key : rotation.includes(c.key)
             return (
-              <li key={c.key} className={cx('flex items-center justify-between gap-3 rounded-control border p-3', selected ? 'border-blue bg-blue-tint/50' : 'border-line-2')}>
+              <li key={c.key} className={cx('flex items-center justify-between gap-3 p-3.5', selected ? 'rounded-[14px] border border-blue bg-blue-tint/50' : 'glass-inset')}>
                 <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2">
                   {mode === 'one' ? (
                     <input type="radio" name="voice" value={c.key} checked={voice === c.key} onChange={() => setVoice(c.key)} className="mt-0.5 size-4 accent-blue" />

@@ -176,3 +176,11 @@ describe('constraints', () => {
     ).rejects.toThrow(/check/)
   })
 })
+
+describe('together', () => {
+  it('gives each read started at once its own answer, and reports a failed one', async () => {
+    const both = await db.together((q) => Promise.all([q.query('select 1 as n'), q.query('select $1::int as n', [2])]))
+    expect(both.map((r) => r.rows[0].n)).toEqual([1, 2])
+    await expect(db.together((q) => Promise.all([q.query('select 1'), q.query('select nope')]))).rejects.toThrow(/nope/)
+  })
+})

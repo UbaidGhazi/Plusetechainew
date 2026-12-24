@@ -41,13 +41,16 @@ export function StateChip({ label, state }) {
   )
 }
 
-/** A card on a dashboard screen. */
-export function Card({ title, children, className, actions }) {
+/** A card on a dashboard screen. icon: an <IconTile> before the title. */
+export function Card({ title, icon, children, className, actions }) {
   return (
-    <section className={cx('dash-card a-fade rounded-[16px] p-5', className)}>
+    <section className={cx('dash-card min-w-0 p-5', className)}>
       {(title || actions) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {title && <h2 className="font-display text-lg font-semibold text-text-strong">{title}</h2>}
+          <div className="flex min-w-0 items-center gap-3">
+            {icon}
+            {title && <h2 className="font-display text-base font-bold text-text-strong">{title}</h2>}
+          </div>
           {actions}
         </div>
       )}

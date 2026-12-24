@@ -33,7 +33,7 @@ async function series(db, today, unit) {
 
 /** today: 'YYYY-MM-DD'. */
 export async function revenueSummary(db, { today }) {
-  const { rows: [totals] } = await db.query(
+  const [{ rows: [totals] }, { rows: byPlan }, weekly, monthly] = await Promise.all([db.query(
     `select coalesce(sum(t.monthly_rate_cents), 0)::int as "mrrCents",
             count(*)::int as accounts,
             coalesce(sum(t.setup_fee_cents) filter (where date_trunc('month', t.activation_date) = date_trunc('month', $1::date)), 0)::int as "setupFeesThisMonthCents",
@@ -41,8 +41,7 @@ export async function revenueSummary(db, { today }) {
             (select count(*) from businesses b join tenants t on t.id = b.tenant_id where ${PAYING})::int as "payingBusinesses"
        from tenants t where ${PAYING}`,
     [today],
-  )
-  const { rows: byPlan } = await db.query(
+  ), db.query(
     `select t.plan_code as "planCode", count(*)::int as accounts,
             (select count(*) from businesses b join tenants x on x.id = b.tenant_id
               where x.plan_code = t.plan_code and ${PAYING.replaceAll('t.', 'x.')})::int as businesses,
@@ -50,13 +49,13 @@ export async function revenueSummary(db, { today }) {
        from tenants t where ${PAYING}
       group by t.plan_code order by sum(t.monthly_rate_cents) desc, t.plan_code`,
     [today],
-  )
+  ), series(db, today, 'week'), series(db, today, 'month')])
   return {
     currency: 'CAD',
     basis: 'plan_value', // not payments received
     ...totals,
     byPlan: byPlan.map((p) => ({ ...p, planName: planByCode(p.planCode)?.name ?? p.planCode })),
-    weekly: await series(db, today, 'week'),
-    monthly: await series(db, today, 'month'),
+    weekly,
+    monthly,
   }
 }

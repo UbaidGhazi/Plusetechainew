@@ -4,7 +4,7 @@ import { Button } from './Button.jsx'
 /** Message and at most one action. action: { label, onClick } */
 export function EmptyState({ title, message, action, className }) {
   return (
-    <div className={cx('a-fade rounded-card border border-line-2 bg-soft px-4 py-10 text-center', className)}>
+    <div className={cx('empty-state a-fade rounded-card border border-line-2 bg-soft px-4 py-10 text-center', className)}>
       <p className="font-display text-lg font-semibold text-text-strong">{title}</p>
       {message && <p className="mx-auto mt-1 max-w-prose text-sm text-text-2">{message}</p>}
       {action && (

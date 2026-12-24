@@ -89,19 +89,18 @@ export default async function voiceAgentRoutes(app, { receptionist, businessId =
   // The latest calls and this month's minutes with an estimated cost. Caller numbers are masked.
   app.get('/api/admin/voice/calls', { config: { access: ['admin'] } }, async () => {
     if (!businessId) return { calls: [], month: { calls: 0, minutes: 0, estimatedCostUsd: 0 }, rates: COST_PER_MINUTE_USD }
-    const { rows: calls } = await app.db.query(
+    const [{ rows: calls }, { rows: [m] }] = await app.db.together((q) => Promise.all([q.query(
       `select id, call_sid as "callSid", caller_phone as "callerPhone", test, started_at as "startedAt", duration_seconds as "durationSeconds",
               outcome, end_reason as "endReason", summary, lead_id as "leadId", voice
          from receptionist_calls where business_id = $1 order by started_at desc limit 50`,
       [businessId],
-    )
-    const { rows: [m] } = await app.db.query(
+    ), q.query(
       `select count(*)::int as calls, coalesce(sum(duration_seconds), 0)::int as seconds,
               coalesce(sum(ceil(duration_seconds / 60.0)) filter (where test), 0)::int as "testMinutes",
               coalesce(sum(ceil(duration_seconds / 60.0)) filter (where not test), 0)::int as "phoneMinutes"
          from receptionist_calls where business_id = $1 and started_at >= date_trunc('month', now())`,
       [businessId],
-    )
+    )]))
     const monthCost = (m.testMinutes + m.phoneMinutes) * COST_PER_MINUTE_USD.deepgram + m.phoneMinutes * COST_PER_MINUTE_USD.twilio
     return {
       calls: calls.map((c) => ({ ...c, callerPhone: maskPhone(c.callerPhone), estimatedCostUsd: costOf(c.durationSeconds, c.test) })),

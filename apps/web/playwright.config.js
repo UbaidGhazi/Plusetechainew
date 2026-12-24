@@ -6,6 +6,7 @@ const PROD = 4173
 const STAGING = 4174 // staging build: has /demo/client-site for the chat widget tests
 const ACCEPT = 4175 // the same staging build, in front of the acceptance-test API
 const DEV = 5174
+const SERVER_START = 240_000 // the builds run at the same time and take over a minute on a slow machine
 const API = 3101 // real API with an in-memory database, behind the preview server's /api proxy
 const API_BROKEN = 3102 // second API with its own database and a broken chat provider (acceptance test 5)
 const mobile360 = { ...devices['Desktop Chrome'], viewport: { width: 360, height: 740 }, hasTouch: true }
@@ -65,6 +66,7 @@ export default defineConfig({
       command: 'npm run build -w @pulse/widget && node ../api/src/server.js',
       env: { ...apiEnv, API_PORT: String(API) },
       url: `http://127.0.0.1:${API}/api/health`,
+      timeout: SERVER_START,
       reuseExistingServer: false,
     },
     {
@@ -72,6 +74,7 @@ export default defineConfig({
       command: 'node ../api/src/server.js',
       env: { ...apiEnv, API_PORT: String(API_BROKEN), CHAT_PROVIDER: 'broken' },
       url: `http://127.0.0.1:${API_BROKEN}/api/health`,
+      timeout: SERVER_START,
       reuseExistingServer: false,
     },
     {
@@ -80,6 +83,7 @@ export default defineConfig({
       command: `npm run build && node scripts/prerender.js --force && npm run preview -- --port ${PROD} --strictPort`,
       env: { API_PORT: String(API) },
       port: PROD,
+      timeout: SERVER_START,
       reuseExistingServer: !process.env.CI,
     },
     {
@@ -88,6 +92,7 @@ export default defineConfig({
       command: 'npx vite build --outDir dist-staging && node e2e/serve-staging.js',
       env: { SERVE: `${STAGING}:${API},${ACCEPT}:${API_BROKEN}`, VITE_APP_ENV: 'staging' },
       url: `http://127.0.0.1:${ACCEPT}/`,
+      timeout: SERVER_START,
       reuseExistingServer: !process.env.CI,
     },
     {
@@ -95,6 +100,7 @@ export default defineConfig({
       command: `npm run dev -- --port ${DEV} --strictPort`,
       env: { VITE_MOCK_API: 'true' },
       port: DEV,
+      timeout: SERVER_START,
       reuseExistingServer: !process.env.CI,
     },
   ],

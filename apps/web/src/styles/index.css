@@ -21,6 +21,7 @@
   --color-violet: #5125dc;
   --color-blue: #3765eb;
   --color-soft: #f7f7fa;
+  --color-danger-dot: #d92d3c;
 }
 
 /* Landing hero (features/landing/Hero.jsx). */
@@ -134,7 +135,7 @@
 .call-hang { background: #e5484d; }
 .clinic-wash { background: linear-gradient(180deg, #e9f6f4, #ffffff 60%); }
 .clinic-ink { color: #0f8f8a; }
-.clinic-btn { background: #0f8f8a; }
+.clinic-btn { background: #0b7a76; }
 .star-on { color: #f4b400; }
 .review-draft { border-color: #f4b400; }
 .review-pill { background: #fff7d6; color: #8a6700; }
@@ -238,6 +239,8 @@
 .trust-num-deep { background: linear-gradient(160deg, #266df0, #141342); }
 .trust-num-peach { background: linear-gradient(160deg, #f6b48f, #d0683f); }
 .trust-num-sky { background: linear-gradient(160deg, #6fb6f4, #2f6fbf); }
+/* On a phone the glow sits right behind the words: softer, so white text stays readable. */
+@media (max-width: 767px) { .trust-glow { opacity: 0.26; } }
 @media (prefers-reduced-motion: reduce) { .trust-glow { animation: none; } }
 .bill-stage { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem; }
 .bill-card { height: 20rem; }
@@ -400,51 +403,191 @@
   backdrop-filter: blur(16px);
 }
 
-/* Dashboard (layouts/DashboardLayout.jsx and the /app, /admin pages): pale page, glass sidebar,
-   and one pastel per section, the same washes as the pricing cards. */
-.dash-shell { background: linear-gradient(to bottom, #f6f7fb, #fbfbfd 40%, #f8f8fc); }
-.dash-sidebar {
-  background: linear-gradient(to bottom, rgb(255 255 255 / 0.85), rgb(246 242 255 / 0.85));
-  border-right: 0.5px solid var(--color-line-2);
-}
-.dash-drawer { background: linear-gradient(to bottom, #ffffff, #f6f2ff); }
-.dash-header { background: rgb(255 255 255 / 0.75); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); }
-.dash-card {
-  background: var(--color-page);
-  border: 0.5px solid var(--color-line-2);
-  box-shadow: 0 1px 2px rgb(16 17 18 / 0.04), 0 12px 32px -20px rgb(60 50 120 / 0.25);
-}
-.dash-hero {
-  position: relative;
-  overflow: hidden;
-  background: var(--wash), var(--color-page);
-  border: 0.5px solid var(--color-line-2);
-  box-shadow: 0 12px 32px -22px rgb(60 50 120 / 0.3);
-}
+/* Small count tiles in the landing page's dashboard picture. */
 .dash-tile { position: relative; overflow: hidden; background: var(--wash), var(--color-page); border: 0.5px solid var(--color-line-2); }
 .dash-tile-mint { --wash: radial-gradient(120% 90% at 100% 0%, rgb(190 240 215 / 0.8), rgb(225 248 236 / 0.4) 55%, transparent); }
-/* One color per dashboard section (keys in layouts/DashboardLayout.jsx): its menu icon, its page
-   header and the cards that lead to it. Red is left for errors and overdue work. */
-.sec-overview { --accent: #3b3f9e; }
-.sec-leads { --accent: #1f6fe5; }
-.sec-calls, .sec-voice { --accent: #1f8a4c; }
-.sec-whatsapp { --accent: #0d8f80; }
-.sec-agent, .sec-chat_widget { --accent: #7c3fe0; }
-.sec-agents { --accent: #b032b0; }
-.sec-tenants, .sec-businesses { --accent: #d2600f; }
-.sec-plans, .sec-billing { --accent: #a87800; }
-.sec-approvals { --accent: #c7276f; }
-.sec-usage { --accent: #0a86b0; }
-.sec-users, .sec-team { --accent: #8a5638; }
-.sec-activity, .sec-settings { --accent: #5a6678; }
-.section-color {
-  --accent-bg: color-mix(in srgb, var(--accent) 14%, #fff);
-  --section-wash: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--accent) 11%, transparent) 60%, color-mix(in srgb, var(--accent) 5%, transparent));
+
+/* Dashboard (layouts/DashboardLayout.jsx and the /app, /leads, /admin pages), new look 25 Dec 2026:
+   quiet grey page, white cards with one thin line, blue for actions. The shell puts dash-on (and
+   dash-dark) on <html> only while a dashboard is open, so the public site keeps its own colours;
+   every page uses the --color-* names, so changing them here changes all of them. */
+html.dash-on {
+  --dash-bg: #f6f7fa;
+  --color-page: #ffffff; --color-soft: #f6f7fa; --color-soft-2: #f1f3f8;
+  --color-line-1: #e9ecf3; --color-line-2: #e4e7ef; --color-line-3: #e4e7ef; --color-line-4: #cdd3e1;
+  --color-input-line: #7d849b;
+  --color-text: #24234f; --color-text-strong: #141342; --color-text-2: #565d75; --color-muted: #646b83;
+  --color-navy: #3765eb; --color-violet: #2b50c4; --color-blue: #3765eb; --color-blue-tint: #e4ecff; --color-blue-ink: #2446b0;
+  --color-assigned-bg: #e0f2fb; --color-assigned-ink: #0b5a7d;
+  --color-mint: #dcf5e7; --color-mint-2: #bfe8d0; --color-booked-ink: #12633a;
+  --color-due-bg: #fdeecb; --color-due-ink: #7a4d00;
+  --color-danger-bg: #fde3e5; --color-danger: #a51d2a; --color-danger-dot: #d92d3c;
+  --chart-1: #3765eb; --chart-2: #f47230; --chart-3: #00b894; --chart-4: #f2a600; --chart-5: #ee7fac; --chart-6: #008a17;
+  --track: #e9edf7;
+  /* Frosted cards on the agent pages (.glass-stage). */
+  --glass: rgb(255 255 255 / 0.62); --glass-line: rgb(255 255 255 / 0.95); --glass-shadow: 0 18px 40px -28px rgb(20 19 66 / 0.45), 0 1px 3px rgb(20 19 66 / 0.06);
+  --glow-1: rgb(55 101 235 / 0.2); --glow-2: rgb(0 184 148 / 0.16); --glow-3: rgb(244 114 48 / 0.15);
+  background: var(--dash-bg);
+  color-scheme: light;
 }
-.nav-active { background: var(--accent-bg); }
-.section-color .dash-hero { --wash: var(--section-wash); border-top: 4px solid var(--accent); }
-.section-icon { background: var(--accent); color: #fff; }
-.dash-tile.section-color { --wash: var(--section-wash); border-left: 4px solid var(--accent); }
+html.dash-dark {
+  --dash-bg: #0b1020;
+  --color-page: #121a2e; --color-soft: #172038; --color-soft-2: #1a2440;
+  --color-line-1: #212c48; --color-line-2: #26324f; --color-line-3: #26324f; --color-line-4: #3a4869;
+  --color-input-line: #6d7ba0;
+  --color-text: #dfe5f7; --color-text-strong: #eef2ff; --color-text-2: #a7b2cc; --color-muted: #96a2bf;
+  --color-navy: #3d6af0; --color-violet: #3159d6; --color-blue: #3d6af0; --color-blue-tint: #20357a; --color-blue-ink: #c6d6ff;
+  --color-assigned-bg: #123f57; --color-assigned-ink: #b5e4fa;
+  --color-mint: #123f2b; --color-mint-2: #1d5a3f; --color-booked-ink: #a5e8c3;
+  --color-due-bg: #4a3509; --color-due-ink: #fbd98a;
+  --color-danger-bg: #561c25; --color-danger: #ffc2c7; --color-danger-dot: #ff6b78;
+  --chart-1: #5c86f8; --chart-2: #e76624; --chart-3: #00a888; --chart-4: #d28e05; --chart-5: #e24d8b; --chart-6: #0aac23;
+  --track: #1e2946;
+  --glass: rgb(30 42 74 / 0.55); --glass-line: rgb(255 255 255 / 0.1); --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --glow-1: rgb(61 106 240 / 0.28); --glow-2: rgb(0 168 136 / 0.16); --glow-3: rgb(231 102 36 / 0.13);
+  color-scheme: dark;
+}
+.dash-dark .bg-danger { background: #c4303f; } /* the red button: white words on it */
+.dash-dark .bg-dark-1\/40, .dash-dark .bg-dark-1\/30 { background: rgb(3 6 16 / 0.6); }
+.dash-on #main select { max-width: 100%; } /* a long business name never widens the page */
+.dash-on .btn, .dash-on #main .h-10.rounded-pill, .dash-on #main select.h-11, .dash-on #main input.h-11 { border-radius: 10px; }
+.dash-on .usage-warn { background: var(--chart-4); }
+/* The business overview shares .biz-* with the landing page; in the dashboard they are plain cards,
+   so they follow the light and dark colours. */
+.dash-on .biz-glow { display: none; }
+.dash-on .biz-glass { background: var(--color-page); border: 1px solid var(--color-line-2); border-radius: 14px; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.dash-on .biz-card { background: var(--color-page); border: 1px solid var(--color-line-2); box-shadow: none; }
+.dash-shell { background: var(--dash-bg); color: var(--color-text); }
+.dash-brand { --color-navy: #141342; }
+.dash-sidebar { transition: width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nav-panel { background: var(--color-page); border-color: var(--color-line-2); }
+.nav-rule { border-color: var(--color-line-2); }
+.nav-head {
+  display: flex; align-items: center; width: 100%; height: 32px; padding: 0 10px; border-radius: 9px;
+  color: var(--color-text-2); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: color 0.2s;
+}
+.nav-head:hover { color: var(--color-text-strong); }
+.nav-head:focus-visible { outline: 2px solid var(--color-blue); outline-offset: -2px; }
+/* The arrow shows on hover, on focus and while the section is closed. */
+.nav-chevron { opacity: 0; transition: rotate 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; }
+.nav-head:hover .nav-chevron, .nav-head:focus-visible .nav-chevron { opacity: 1; }
+.nav-head[aria-expanded="false"] .nav-chevron { rotate: -90deg; opacity: 1; }
+.nav-fold { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s; }
+.nav-fold-open { grid-template-rows: 1fr; opacity: 1; }
+.nav-fold > ul { min-height: 0; overflow: hidden; }
+.nav-item { position: relative; height: 40px; color: var(--color-text-2); }
+.nav-item:hover { background: var(--color-soft); }
+.nav-item:hover, .nav-item[aria-current="page"] { color: var(--color-text-strong); }
+.nav-item[aria-current="page"]:hover { background: none; }
+.nav-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; color: var(--ink); background: color-mix(in srgb, var(--ink) 13%, transparent); transition: background-color 0.2s, color 0.2s; }
+.nav-item[aria-current="page"] .nav-icon { background: var(--ink); color: #fff; }
+.dash-dark .nav-item[aria-current="page"] .nav-icon { color: #0b1020; }
+.nav-icon-blue { --ink: #2f5de0; } .nav-icon-sky { --ink: #0b78a8; } .nav-icon-green { --ink: #0f7f58; }
+.nav-icon-amber { --ink: #c4510f; } .nav-icon-violet { --ink: #7142d6; } .nav-icon-pink { --ink: #c22f72; }
+.dash-dark .nav-icon-blue { --ink: #8aabff; } .dash-dark .nav-icon-sky { --ink: #6cc8f0; } .dash-dark .nav-icon-green { --ink: #5fd6a4; }
+.dash-dark .nav-icon-amber { --ink: #ffa56b; } .dash-dark .nav-icon-violet { --ink: #b99bff; } .dash-dark .nav-icon-pink { --ink: #ff94bf; }
+.nav-item:focus-visible { outline-offset: -2px; }
+.nav-count { background: var(--color-line-2); color: var(--color-text-2); }
+.nav-active {
+  position: absolute; inset-inline: 0; top: 0; height: 40px; border-radius: 9px; opacity: 0;
+  background: var(--color-soft-2);
+  transition: translate 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s;
+}
+.dash-page > * { animation: dash-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes dash-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.dash-card, .dash-on .dash-tile {
+  background: var(--color-page);
+  border: 1px solid var(--color-line-2);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgb(20 19 66 / 0.05);
+}
+.dash-dark .dash-card, .dash-dark .dash-tile { box-shadow: none; }
+/* DataTable: one card around the table and its page buttons, once the table itself shows. */
+@container (min-width: 42rem) { .table-card:not(.table-card-wide) { background: var(--table-bg, var(--color-page)); border: 1px solid var(--color-line-2); border-radius: 14px; overflow: hidden; box-shadow: 0 1px 2px rgb(20 19 66 / 0.05); } }
+@container (min-width: 60rem) { .table-card-wide { background: var(--table-bg, var(--color-page)); border: 1px solid var(--color-line-2); border-radius: 14px; overflow: hidden; box-shadow: 0 1px 2px rgb(20 19 66 / 0.05); } }
+.dash-fade, .dash-fade * { transition: background-color 0.28s, border-color 0.28s, color 0.28s, fill 0.28s, stroke 0.28s !important; }
+
+/* Agent pages: frosted cards over three soft colours (admin and business dashboards). The colours
+   sit behind the whole column beside the menu, so they have no edges. */
+.dash-shell > div:has(.glass-stage) {
+  background:
+    radial-gradient(620px 460px at 12% 250px, var(--glow-1), transparent 72%) no-repeat,
+    radial-gradient(620px 480px at 52% 420px, var(--glow-2), transparent 72%) no-repeat,
+    radial-gradient(620px 460px at 92% 270px, var(--glow-3), transparent 72%) no-repeat;
+}
+.icon-tile { color: #fff; background: linear-gradient(145deg, var(--tile-a), var(--tile-b)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 16px -10px var(--tile-b); }
+.icon-tile-blue { --tile-a: #4f7bf5; --tile-b: #2b50c4; }
+.icon-tile-green { --tile-a: #12946a; --tile-b: #0a6e4d; }
+.icon-tile-amber { --tile-a: #dd6420; --tile-b: #b8450d; }
+.icon-tile-violet { --tile-a: #8a5cf0; --tile-b: #5f34c0; }
+.icon-tile-pink { --tile-a: #dd4b8b; --tile-b: #a82560; }
+.icon-tile-red { --tile-a: #e04a58; --tile-b: #a51d2a; }
+.icon-tile-sky { --tile-a: #1a87b8; --tile-b: #0b5f88; }
+.glass-stage .dash-card {
+  background: var(--glass); border-color: var(--glass-line); border-radius: 20px; box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+}
+.glass-stage { --table-bg: var(--glass); }
+.glass-stage .meter-box, .glass-stage .empty-state, .glass-stage .table-item { background: var(--glass); border-color: var(--glass-line); }
+.glass-stage .empty-state { border-radius: 20px; box-shadow: var(--glass-shadow); }
+.glass-stage .meter-box [role="meter"] { background: var(--track); }
+.glass-inset { background: var(--glass); border: 1px solid var(--glass-line); border-radius: 14px; }
+.glass-lift { transition: translate 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.28s; }
+.glass-lift:hover { translate: 0 -4px; box-shadow: 0 30px 50px -30px rgb(20 19 66 / 0.55), 0 1px 3px rgb(20 19 66 / 0.06); }
+.glass-lift .go { transition: translate 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.glass-lift:hover .go { translate: 3px 0; }
+/* The voice test call: a round button-like orb whose ring follows the voice (--level, 0 to 1). */
+.voice-orb { position: relative; display: grid; place-items: center; flex: none; width: 72px; height: 72px; border-radius: 999px; background: linear-gradient(145deg, #5c86f8, #2b50c4); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 16px 28px -16px rgb(43 80 196 / 0.9); }
+.voice-orb::before { content: ""; position: absolute; inset: -7px; border-radius: inherit; border: 2px solid var(--color-blue); opacity: 0.3; scale: calc(1 + var(--level, 0) * 0.35); transition: scale 0.09s linear; }
+
+/* Segmented: a switch between a few views (components/ui/Segmented.jsx). */
+.segmented { position: relative; display: inline-grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); padding: 3px; border-radius: 10px; background: var(--color-soft-2); border: 1px solid var(--color-line-2); }
+.segmented-item { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--color-text-2); white-space: nowrap; transition: color 0.2s; }
+.segmented-item:hover, .segmented-item[aria-pressed="true"] { color: var(--color-text-strong); }
+.segmented-item:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 1px; }
+.segmented-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n)); border-radius: 8px; background: var(--color-page); box-shadow: 0 1px 3px rgb(20 19 66 / 0.16); translate: calc(100% * var(--at)) 0; transition: translate 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.dash-dark .segmented-thumb { background: var(--color-line-2); }
+
+/* A person's initials (components/ui/Avatar.jsx). In a layer, so a size class on it wins. */
+@layer components {
+  .avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .avatar-0 { background: var(--color-blue-tint); color: var(--color-blue-ink); }
+  .avatar-1 { background: var(--color-assigned-bg); color: var(--color-assigned-ink); }
+  .avatar-2 { background: var(--color-mint); color: var(--color-booked-ink); }
+  .avatar-3 { background: var(--color-due-bg); color: var(--color-due-ink); }
+  .avatar-none { border: 1.5px dashed var(--color-input-line); }
+}
+
+/* Charts on the admin overview (features/admin/OverviewCharts.jsx, Revenue.jsx). */
+.chart-arc { transition: stroke-dasharray 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), stroke-dashoffset 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), stroke-width 0.18s; }
+.chart-bar { transform-box: fill-box; transform-origin: bottom; animation: chart-grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.chart-meter { transform-origin: left; animation: chart-widen 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.chart-line { animation: chart-show 0.5s ease-out both; }
+@keyframes chart-grow { from { transform: scaleY(0); } }
+@keyframes chart-widen { from { transform: scaleX(0); } }
+@keyframes chart-show { from { opacity: 0; } }
+
+/* Lead board (features/leads/LeadBoard.jsx). */
+.board-card { transition: translate 0.18s, box-shadow 0.18s, opacity 0.18s; }
+.board-card:hover { translate: 0 -2px; box-shadow: 0 10px 22px -14px rgb(20 19 66 / 0.45); }
+.board-card[draggable="true"] { cursor: grab; }
+.board-card-moving { opacity: 0.5; }
+.board-column { transition: background-color 0.18s, outline-color 0.18s; outline: 2px dashed transparent; outline-offset: -2px; }
+.board-column-over { background: var(--color-blue-tint); outline-color: var(--color-blue); }
+
+/* On/off switch: a checkbox drawn as a sliding switch. */
+.switch { appearance: none; position: relative; flex: none; width: 44px; height: 26px; border-radius: 999px; background: var(--color-input-line); cursor: pointer; transition: background-color 0.2s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px; background: #fff; transition: translate 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.switch:checked { background: var(--color-blue); }
+.switch:checked::after { translate: 18px 0; }
+.switch:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
+.switch:disabled { opacity: 0.6; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-page > *, .chart-bar, .chart-meter, .chart-line { animation: none; }
+  .dash-sidebar, .nav-active, .nav-head, .nav-chevron, .nav-fold, .segmented-thumb, .chart-arc, .board-card, .switch, .switch::after, .glass-lift, .glass-lift .go, .voice-orb::before { transition: none; }
+  .dash-fade, .dash-fade * { transition: none !important; }
+}
 
 /* Landing navbar: background, blur, border, shadow and height ease together on scroll. */
 .nav-float {

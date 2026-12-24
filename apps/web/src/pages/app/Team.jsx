@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ROLE_LABELS } from '@pulse/shared'
-import { Button, ConfirmDialog, DataTable, Field, useToast } from '../../components/ui/index.js'
+import { Avatar, Button, ConfirmDialog, DataTable, Field, useToast } from '../../components/ui/index.js'
 import { useInvite, useRemoveMember, useTeam } from '../../features/app/api.js'
 import { FormDialog, QueryState } from '../../features/app/parts.jsx'
 import { errorMessage } from '../../features/app/errors.js'
@@ -61,8 +61,19 @@ export default function Team() {
   const nameOf = (id) => businesses.find((b) => b.id === id)?.name
 
   const columns = [
-    { key: 'name', header: 'Name' },
-    { key: 'email', header: 'Email' },
+    {
+      key: 'name',
+      header: 'Person',
+      render: (m) => (
+        <span className="flex min-w-0 items-center gap-3">
+          <Avatar name={m.name} className="size-9" />
+          <span className="min-w-0">
+            <span className="block font-semibold text-text-strong">{m.name}</span>
+            <span className="block text-[13px] break-all text-text-2">{m.email}</span>
+          </span>
+        </span>
+      ),
+    },
     { key: 'role', header: 'Role', render: (m) => ROLE_LABELS[m.role] },
     { key: 'businessIds', header: 'Businesses', render: (m) => (m.role === 'owner' ? 'All' : m.businessIds.map(nameOf).filter(Boolean).join(', ') || 'None') },
     {
@@ -78,8 +89,8 @@ export default function Team() {
   ]
 
   return (
-    <section aria-labelledby="team-title" className="space-y-6">
-      <PageHeader id="team-title" title="Team" eyebrow="Dashboard" tint="price-cyan" description="People who can sign in to your dashboard." actions={<Invite businesses={businesses} />} />
+    <section aria-labelledby="team-title" className="glass-stage space-y-6">
+      <PageHeader id="team-title" title="Team" description="People who can sign in to your dashboard." actions={<Invite businesses={businesses} />} />
       <QueryState query={team} label="your team">
         {(data) => <DataTable caption="Team" columns={columns} rows={data.members} empty={{ title: 'No one here yet' }} />}
       </QueryState>

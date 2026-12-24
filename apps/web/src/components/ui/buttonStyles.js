@@ -22,7 +22,7 @@ const SIZE = {
 /** Shared by <Button> and links that look like buttons (e.g. "Request a demo" anchors). */
 export function buttonClasses({ variant = 'primary', size = 'md', className } = {}) {
   return cx(
-    'a-colors inline-flex shrink-0 items-center justify-center gap-2 rounded-pill font-medium whitespace-nowrap',
+    'btn a-colors inline-flex shrink-0 items-center justify-center gap-2 rounded-pill font-medium whitespace-nowrap',
     'motion-safe:transition-[background-color,color,translate,box-shadow] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
     'disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',

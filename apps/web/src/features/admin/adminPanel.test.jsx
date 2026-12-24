@@ -10,6 +10,7 @@ import { routes } from '../../router.jsx'
 import { queryClient } from '../../lib/queryClient.js'
 import { ME_KEY } from '../../lib/auth.jsx'
 import { resetCsrfToken } from '../../lib/apiClient.js'
+import { setDashPrefs } from '../../lib/dashPrefs.js'
 import { ToastProvider } from '../../components/ui/Toast.jsx'
 import { createStore } from '../../mocks/store.js'
 import { createHandlers } from '../../mocks/handlers.js'
@@ -49,14 +50,64 @@ const liveCodes = PLANS.filter((p) => !p.comingSoon).map((p) => p.code)
 describe('/admin overview', () => {
   beforeEach(() => signInAs('admin@pulse.test'))
 
-  it('shows the four counts as links, and Harbour A near its minutes', async () => {
+  it('shows the month’s figures, what needs attention as links, and Harbour A near its minutes', async () => {
     renderApp('/admin')
     await h1('Overview')
     const summary = await screen.findByRole('list', { name: 'Summary' })
-    expect(within(summary).getByRole('link', { name: /^Active businesses\s*4/ })).toHaveAttribute('href', '/admin/tenants')
-    expect(within(summary).getByRole('link', { name: /^Pending approvals\s*1/ })).toHaveAttribute('href', '/admin/approvals')
-    expect(within(summary).getByRole('link', { name: /^Usage at 80% or more\s*2/ })).toHaveAttribute('href', '/admin/usage')
+    const figures = store.adminOverview()
+    expect(within(summary).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(summary).getByRole('link', { name: 'Leads this month' }).closest('li')).toHaveTextContent(`${figures.leads.lastMonth} last month`)
+    const attention = screen.getByRole('list', { name: 'Needs attention' })
+    expect(within(attention).getByRole('link', { name: '1 request to approve' })).toHaveAttribute('href', '/admin/approvals')
+    expect(within(attention).getByRole('link', { name: '2 businesses at 80% or more' })).toHaveAttribute('href', '/admin/usage')
+    expect(within(attention).getByRole('link', { name: /overdue leads?$/ })).toHaveAttribute('href', '/admin/leads?tab=overdue')
     expect(screen.getByRole('meter', { name: 'Voice minutes, Harbour Business A' })).toBeInTheDocument()
+  })
+
+  it('switches the circle from status to source, both adding up to this month', async () => {
+    const user = userEvent.setup()
+    renderApp('/admin')
+    const total = store.adminOverview().leads.thisMonth
+    const adds = (list) => within(list).getAllByRole('link').reduce((n, l) => n + Number(l.lastChild.textContent), 0)
+    expect(adds(await screen.findByRole('list', { name: 'Leads by status' }))).toBe(total)
+    await user.click(screen.getByRole('button', { name: 'Source' }))
+    const bySource = screen.getByRole('list', { name: 'Leads by source' })
+    expect(adds(bySource)).toBe(total)
+    expect(within(bySource).getByRole('link', { name: /^Phone/ })).toHaveAttribute('href', '/admin/leads?tab=all&channel=phone')
+  })
+
+  it('shows the follow-ups due on the chosen day', async () => {
+    const user = userEvent.setup()
+    renderApp('/admin')
+    const days = within(await screen.findByRole('group', { name: 'Day' })).getAllByRole('button')
+    expect(days).toHaveLength(7)
+    const { start, items } = store.adminOverview().followUps
+    await user.click(days[0])
+    const due = items.filter((l) => l.dueDate === start)
+    const list = screen.getByRole('list', { name: /^Follow-ups due/ })
+    expect(within(list).queryAllByRole('link')).toHaveLength(due.length)
+  })
+
+  it('turns dark, keeps the choice, and leaves the public site alone', async () => {
+    const user = userEvent.setup()
+    const router = renderApp('/admin')
+    await h1('Overview')
+    await user.click(screen.getByRole('button', { name: 'Dark mode' }))
+    expect(document.documentElement).toHaveClass('dash-on', 'dash-dark')
+    expect(JSON.parse(localStorage.getItem('deskavo:dashboard')).theme).toBe('dark')
+    await router.navigate('/set-password')
+    await waitFor(() => expect(document.documentElement).not.toHaveClass('dash-dark'))
+    expect(document.documentElement).not.toHaveClass('dash-on')
+    setDashPrefs({ theme: 'light' })
+  })
+
+  it('shrinks the menu to icons and keeps every page name', async () => {
+    const user = userEvent.setup()
+    renderApp('/admin')
+    await h1('Overview')
+    await user.click(screen.getByRole('button', { name: 'Icons only menu' }))
+    expect(screen.getByRole('link', { name: 'Businesses' })).toHaveAttribute('title', 'Businesses')
+    setDashPrefs({ menu: 'names' })
   })
 })
 

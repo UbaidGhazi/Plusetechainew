@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth, homeFor, SIGNED_OUT_REASON_KEY } from './auth.jsx'
+import { firstPageFor } from './dashPrefs.js'
 import { PageLoading } from '../components/ui/PageLoading.jsx'
 import { ErrorState } from '../components/ui/States.jsx'
 
@@ -67,7 +68,7 @@ export function RedirectIfSignedIn() {
   if (user) {
     const from = location.state?.from
     const safe = typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/login')
-    return <Navigate to={safe ? from : homeFor(me)} replace />
+    return <Navigate to={safe ? from : firstPageFor(me, homeFor(me))} replace />
   }
   return <Outlet />
 }

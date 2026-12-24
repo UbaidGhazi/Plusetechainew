@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useOverview } from '../../features/app/api.js'
+import { IconTile } from '../../features/admin/AgentStat.jsx'
 import { QueryState, StateChip } from '../../features/app/parts.jsx'
 import { formatDate, LEAD_STATUS_LABELS } from '../../features/leads/labels.js'
 import { CHANNEL_KIND_LABELS } from '../../features/admin/labels.js'
-import { Avatar } from '../../features/landing/Avatar.jsx'
 import { LineIcon as Icon } from '../../components/LineIcon.jsx'
 import { LINE_ICONS as I } from '../../components/lineIcons.js'
+import { Avatar } from '../../components/ui/index.js'
 import { UiIcon } from '../../components/BrandIcon.jsx'
 import { PageHeader } from '../../layouts/PageHeader.jsx'
 import { useAuth } from '../../lib/auth.jsx'
@@ -19,10 +20,10 @@ import { cx } from '../../lib/cx.js'
 // Every number comes from the server for this person's businesses.
 
 const TILES = [
-  { key: 'new', label: 'New', to: '?status=new', tint: 'price-blue' },
-  { key: 'followUpDue', label: 'Follow-up due', to: '?status=follow_up_due', tint: 'price-lilac' },
-  { key: 'overdue', label: 'Overdue', to: '?tab=overdue', tint: 'price-peach' },
-  { key: 'booked', label: 'Booked', to: '?status=booked', tint: 'price-cyan' },
+  { key: 'new', icon: 'leads', tone: 'blue', label: 'New', to: '?status=new' },
+  { key: 'followUpDue', icon: 'bell', tone: 'amber', label: 'Follow-up due', to: '?status=follow_up_due' },
+  { key: 'overdue', icon: 'activity', tone: 'sky', label: 'Overdue', to: '?tab=overdue' },
+  { key: 'booked', icon: 'approvals', tone: 'green', label: 'Booked', to: '?status=booked' },
 ]
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -71,7 +72,7 @@ export default function Overview() {
 
   return (
     <section aria-labelledby="overview-title" className="space-y-6">
-      <PageHeader id="overview-title" title="Overview" eyebrow={me?.tenant?.name ?? 'Dashboard'} description="Today’s leads, what you have used this cycle, and the state of each business." />
+      <PageHeader id="overview-title" title="Overview" description="Today’s leads, what you have used this cycle, and the state of each business." />
       <QueryState query={overview} label="the overview">
         {(data) => {
           const b = data.businesses.find((x) => x.businessId === picked) ?? data.businesses[0]
@@ -81,8 +82,11 @@ export default function Overview() {
                 {TILES.map((t) => {
                   const body = (
                     <>
-                      <span className="block text-sm font-medium text-text-2">{t.label}</span>{' '}
-                      <span className="mt-1 block font-display text-3xl font-semibold text-text-strong">
+                      <span className="flex items-center gap-3 text-sm font-medium text-text-2">
+                        <IconTile icon={t.icon} tone={t.tone} className="size-9" />
+                        {t.label}
+                      </span>{' '}
+                      <span className="mt-3 block font-display text-3xl font-bold text-text-strong">
                         {data.counts[t.key]}
                         <span className="sr-only"> leads</span>
                       </span>
@@ -90,7 +94,7 @@ export default function Overview() {
                     </>
                   )
                   return (
-                    <li key={t.key} className={cx('dash-tile rounded-[14px]', t.tint)}>
+                    <li key={t.key} className="dash-card">
                       {screens.includes('leads') ? (
                         <Link to={`/app/leads${t.to}`} className="block min-h-11 rounded-[14px] p-4 focus-visible:outline-2 focus-visible:outline-blue">
                           {body}
@@ -113,7 +117,7 @@ export default function Overview() {
                       onClick={() => setPicked(x.businessId)}
                       className={cx(
                         'a-colors inline-flex min-h-11 items-center gap-2 rounded-pill border-[0.5px] px-3.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue',
-                        x.businessId === b.businessId ? 'border-navy bg-navy text-white' : 'biz-chip text-text hover:bg-white',
+                        x.businessId === b.businessId ? 'border-navy bg-navy text-white' : 'border-line-2 bg-page text-text hover:bg-soft-2',
                       )}
                     >
                       <Monogram name={x.businessName} className="size-5 text-[9px]" />
@@ -283,7 +287,7 @@ function Highlights({ b, leadsOpen }) {
               className="mt-2 h-1.5 rounded-pill bg-soft-2"
             >
               <div
-                className={cx('h-full rounded-pill transition-[width] duration-700', usage.used / usage.limit >= 0.8 ? 'bg-due-ink' : 'bg-blue')}
+                className={cx('h-full rounded-pill transition-[width] duration-700', usage.used / usage.limit >= 0.8 ? 'usage-warn bg-due-ink' : 'bg-blue')}
                 style={{ width: `${Math.min(100, (usage.used / usage.limit) * 100)}%` }}
               />
             </div>

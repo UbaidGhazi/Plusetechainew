@@ -161,7 +161,7 @@ export default function BusinessDetail() {
         <QueryState query={business} label="this business">
           {(b) => (
             <>
-              <div className="dash-hero price-peach rounded-[18px] px-5 py-6 md:px-7">
+              <div className="dash-card p-5">
                 <p className="text-xs font-semibold tracking-wide text-text-2 uppercase">{b.planName ?? 'No plan'}</p>
                 <h1 id="business-title" className="mt-1 font-display text-2xl font-semibold text-text-strong md:text-3xl">
                   {b.name}

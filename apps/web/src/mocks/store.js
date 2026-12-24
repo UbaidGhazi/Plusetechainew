@@ -29,6 +29,7 @@ import {
   planByCode,
   previousCycle,
   toCsv,
+  addDays,
   todayIn,
   COMPLAINT_NEXT_ACTION,
   inquiryText,
@@ -867,6 +868,70 @@ export function createStore({ now = () => new Date() } = {}) {
     (r.voiceMinutesLimit && r.voiceMinutesUsed >= r.voiceMinutesLimit * USAGE_WARN_RATIO) ||
     (r.chatSessionsLimit && r.chatSessionsUsed >= r.chatSessionsLimit * USAGE_WARN_RATIO)
 
+  /** Same figures as apps/api/src/leadStats.js. */
+  function leadFigures() {
+    const today = todayIn('America/Toronto', now())
+    const monthOf = (l) => todayIn('America/Toronto', new Date(l.createdAt)).slice(0, 7)
+    const thisMonth = today.slice(0, 7)
+    const lastMonth = addDays(`${thisMonth}-01`, -1).slice(0, 7)
+    const month = db.leads.filter((l) => monthOf(l) === thisMonth)
+    const before = db.leads.filter((l) => monthOf(l) === lastMonth)
+    const booked = (list) => list.filter((l) => l.status === 'booked').length
+    const by = (key) => month.reduce((out, l) => ({ ...out, [l[key]]: (out[l[key]] ?? 0) + 1 }), {})
+    const open = db.leads.filter((l) => !['booked', 'closed'].includes(l.status))
+    const start = addDays(today, -new Date(`${today}T00:00:00Z`).getUTCDay())
+    const end = addDays(start, 6)
+    return {
+      leads: {
+        thisMonth: month.length, lastMonth: before.length, bookedThisMonth: booked(month), bookedLastMonth: booked(before),
+        open: open.length, overdue: open.filter((l) => isOverdue(l, todayFor(l.businessId))).length,
+        byStatus: by('status'), byChannel: by('channel'),
+      },
+      followUps: {
+        today, start,
+        items: open.filter((l) => l.dueDate >= start && l.dueDate <= end)
+          .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.createdAt.localeCompare(b.createdAt))
+          .slice(0, 100)
+          .map((l) => ({ id: l.id, ref: l.ref, contactName: l.contactName, what: l.nextAction || l.request, businessName: business(l.businessId).name, dueDate: l.dueDate })),
+      },
+    }
+  }
+
+  const profile = (u) => {
+    const mine = db.leads.filter((l) => l.ownerId === u.id && visible(u).includes(l.businessId))
+    return {
+      name: u.name, email: u.email, role: u.role, status: u.status ?? 'active', mfaEnabled: Boolean(u.mfaEnabled), notifyEmail: u.notifyEmail !== false,
+      createdAt: '2026-12-01T00:00:00.000Z', lastSignInAt: u.lastSignInAt ?? null,
+      leads: { owned: mine.length, booked: mine.filter((l) => l.status === 'booked').length },
+      activity: db.activity.filter((a) => a.actorId === u.id && (!a.businessId || visible(u).includes(a.businessId)))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id).slice(0, 6)
+        .map((a) => ({ id: a.id, action: a.action, level: a.level, details: a.details, createdAt: a.createdAt })),
+    }
+  }
+  const updateProfile = (u, changes) => profile(Object.assign(u, changes))
+
+  /** What the active accounts' plans are worth (the API works it out in revenue.js). */
+  function revenueFigures() {
+    const day = todayIn('America/Toronto', now())
+    const paying = db.tenants.filter((t) => !t.internal && t.status === 'active')
+    const planOf = (t) => planByCode(subscriptionOf(db.businesses.find((b) => b.tenantId === t.id)?.id)?.planCode)
+    const mrrCents = paying.reduce((n, t) => n + (t.monthlyRateCents ?? 0), 0)
+    const [y, m] = day.split('-').map(Number)
+    const monday = addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7))
+    const points = (starts) => starts.map((start, i) => ({ start, mrrCents: Math.round((mrrCents * (i + 1)) / starts.length), newAccounts: 0 }))
+    const plans = [...new Set(paying.map(planOf).filter(Boolean))]
+    return {
+      currency: 'CAD', basis: 'plan_value', mrrCents, accounts: paying.length, setupFeesThisMonthCents: 0, newThisMonth: 0,
+      payingBusinesses: db.businesses.filter((b) => paying.some((t) => t.id === b.tenantId)).length,
+      byPlan: plans.map((p) => {
+        const on = paying.filter((t) => planOf(t) === p)
+        return { planCode: p.code, planName: p.name, accounts: on.length, businesses: db.businesses.filter((b) => on.some((t) => t.id === b.tenantId)).length, mrrCents: on.reduce((n, t) => n + (t.monthlyRateCents ?? 0), 0) }
+      }),
+      weekly: points(Array.from({ length: 12 }, (_, i) => addDays(monday, (i - 11) * 7))),
+      monthly: points(Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(y, m - 12 + i, 1)).toISOString().slice(0, 10))),
+    }
+  }
+
   function adminOverview() {
     // Every account, the platform's own included (as the API).
     const count = (status) => db.tenants.filter((t) => t.status === status).length
@@ -875,6 +940,8 @@ export function createStore({ now = () => new Date() } = {}) {
       accounts: { active: count('active'), onboarding: count('onboarding'), suspended: count('suspended'), cancelled: count('cancelled') },
       activeBusinesses: ids.filter((id) => tenantOf(id).status === 'active').length,
       usageWarnings: usageRowsFor(ids, 'current').filter(nearLimit).map((r) => ({ ...r, tenantName: tenantOf(r.businessId).name })),
+      revenue: revenueFigures(),
+      ...leadFigures(),
       failedDeliveries: 0,
       recentWarnings: [...db.activity].filter((a) => a.level !== 'info').sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id).slice(0, 5)
         .map((a) => ({ id: a.id, action: a.action, level: a.level, tenantId: a.tenantId ?? null, businessId: a.businessId ?? null, details: a.details, createdAt: a.createdAt })),
@@ -1283,7 +1350,7 @@ export function createStore({ now = () => new Date() } = {}) {
     widgetConfig, chat,
     appOverview, appCalls, appChatWidget, appBusinesses, appBusiness, appUpdateHours, appChangeRequest,
     appAgents, appBilling, appTeam, appInvite, appRemove, appSettings, appUpdateSettings, appWhatsApp, appWhatsAppAssistant,
-    adminOverview, access, updateSubscription, billingStatus, listRequests, decideRequest, listPlans, createPlanVersion,
+    profile, updateProfile, adminOverview, access, updateSubscription, billingStatus, listRequests, decideRequest, listPlans, createPlanVersion,
     listUsers, createUser, updateUser, resetMfa, enableMfa,
     createPlanRequest, listPlanRequests, decidePlanRequest, appSetup, submitActivation,
   }

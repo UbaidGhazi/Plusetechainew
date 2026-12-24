@@ -25,6 +25,14 @@ export function useLeads(searchParams) {
   })
 }
 
+/** One column of the board: this status, with the page's other filters. */
+export function useLeadColumn(searchParams, status) {
+  const params = new URLSearchParams(searchParams)
+  for (const key of ['tab', 'page']) params.delete(key)
+  params.set('status', status)
+  return useLeads(params)
+}
+
 export const useLead = (id) => useQuery({ queryKey: ['leads', 'one', id], queryFn: () => api(`/leads/${id}`) })
 export const useNotes = (id) => useQuery({ queryKey: ['leads', 'notes', id], queryFn: () => api(`/leads/${id}/notes`) })
 export const useHistory = (id) => useQuery({ queryKey: ['leads', 'history', id], queryFn: () => api(`/leads/${id}/history`) })

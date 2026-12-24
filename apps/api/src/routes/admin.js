@@ -82,30 +82,23 @@ export default async function adminRoutes(app, { now = () => Date.now() }) {
 
   // ---------- tenants ----------
 
-  app.get('/api/admin/tenants', { config: adminOnly }, async (request) => {
+  app.get('/api/admin/tenants', { config: adminOnly }, (request) => db.together(async (tx) => {
     const q = typeof request.query?.q === 'string' ? request.query.q.trim().slice(0, 120) : ''
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
-    const { rows: tenants } = await db.query(
+    const [{ rows: tenants }, { rows: channels }, { rows: businesses }, usage] = await Promise.all([tx.query(
       `select id, name, plan_code as "planCode", status from tenants ${q ? 'where name ilike $1' : ''} order by name`,
       q ? [like] : [],
-    )
-    if (!tenants.length) return []
-    const ids = tenants.map((t) => t.id)
-    const { rows: channels } = await db.query(
+    ), tx.query(
       `select b.tenant_id, b.name as "businessName", c.kind, c.state
-         from channels c join businesses b on b.id = c.business_id
-        where b.tenant_id = any($1::uuid[]) order by b.name, c.kind`,
-      [ids],
-    )
-    const { rows: businesses } = await db.query(`select id, tenant_id from businesses where tenant_id = any($1::uuid[])`, [ids])
-    const usage = await usageRows(db, { businessIds: businesses.map((b) => b.id), now: new Date(now()) })
+         from channels c join businesses b on b.id = c.business_id order by b.name, c.kind`,
+    ), tx.query('select id, tenant_id from businesses'), usageRows(tx, { now: new Date(now()) })])
     const warned = new Set(usage.filter(nearLimit).map((r) => businesses.find((b) => b.id === r.businessId).tenant_id))
     return tenants.map((t) => ({
       ...t,
       channels: channels.filter((c) => c.tenant_id === t.id).map(({ businessName, kind, state }) => ({ businessName, kind, state })),
       usageWarning: warned.has(t.id),
     }))
-  })
+  }))
 
   app.post('/api/admin/tenants', { config: adminOnly }, async (request, reply) => {
     const input = parse(tenantCreateSchema, request.body, reply)
@@ -372,15 +365,14 @@ export default async function adminRoutes(app, { now = () => Date.now() }) {
     if (query.level) conditions.push(`a.level = $${params.push(query.level)}`)
     if (query.tenantId) conditions.push(`a.tenant_id = $${params.push(query.tenantId)}`)
     const where = conditions.length ? `where ${conditions.join(' and ')}` : ''
-    const total = (await db.query(`select count(*)::int as n from activity_log a ${where}`, params)).rows[0].n
-    const { rows } = await db.query(
+    const [{ rows: [{ n: total }] }, { rows }] = await db.together((q) => Promise.all([q.query(`select count(*)::int as n from activity_log a ${where}`, params), q.query(
       `select a.id, a.action, a.level, a.actor_id, u.name as actor_name, a.tenant_id, a.business_id,
               a.entity_type, a.entity_id, a.details, a.created_at
          from activity_log a left join users u on u.id = a.actor_id
          ${where} order by a.created_at desc, a.id desc
         limit ${PAGE_SIZE} offset ${(query.page - 1) * PAGE_SIZE}`,
       params,
-    )
+    )]))
     return {
       items: rows.map((r) => ({
         id: Number(r.id),

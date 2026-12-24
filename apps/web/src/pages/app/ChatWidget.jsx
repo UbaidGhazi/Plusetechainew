@@ -42,8 +42,8 @@ export default function ChatWidget() {
   useTitle('Chat widget')
   const widget = useChatWidget()
   return (
-    <section aria-labelledby="widget-title" className="space-y-6">
-      <PageHeader id="widget-title" title="Chat widget" eyebrow="Dashboard" tint="price-cyan" description="What visitors see on your website. At the session limit, or if the AI is down, visitors get the contact form." />
+    <section aria-labelledby="widget-title" className="glass-stage space-y-6">
+      <PageHeader id="widget-title" title="Chat widget" description="What visitors see on your website. At the session limit, or if the AI is down, visitors get the contact form." />
       <QueryState query={widget} label="the chat widget">
         {(data) =>
           data.items.map((w) => (

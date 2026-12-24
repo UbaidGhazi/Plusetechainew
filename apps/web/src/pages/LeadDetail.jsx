@@ -7,6 +7,7 @@ import { Button, Field, Skeleton, StatusBadge, useToast } from '../components/ui
 import { buttonClasses } from '../components/ui/buttonStyles.js'
 import { ApiError } from '../lib/apiClient.js'
 import { useAuth } from '../lib/auth.jsx'
+import { cx } from '../lib/cx.js'
 import { useAddNote, useHistory, useLead, useMembers, useNotes, usePatchLead } from '../features/leads/api.js'
 import { LEAD_CHANNEL_LABELS, LEAD_STATUS_LABELS, describeActivity, formatDateTime } from '../features/leads/labels.js'
 
@@ -127,6 +128,12 @@ function SystemFields({ lead }) {
       <div className="mb-3 flex flex-wrap gap-1">
         {lead.overdue && <StatusBadge status="Overdue" />}
         <StatusBadge status={LEAD_STATUS_LABELS[lead.status]} />
+      </div>
+      {/* How far along the lead is; the status itself is changed below. */}
+      <div aria-hidden="true" className="mb-5 grid grid-cols-6 gap-1.5">
+        {LEAD_STATUSES.map((s, i) => (
+          <span key={s} className={cx('h-1.5 rounded-pill transition-colors duration-300', i <= LEAD_STATUSES.indexOf(lead.status) ? 'bg-blue' : 'bg-line-2')} />
+        ))}
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
         {rows.map(([label, value]) => (

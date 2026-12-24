@@ -1,9 +1,10 @@
 import { useSearchParams } from 'react-router'
 import * as Accordion from '@radix-ui/react-accordion'
 import { ACTIVITY_LEVELS } from '@pulse/shared'
-import { Button, EmptyState, ErrorState, Skeleton } from '../components/ui/index.js'
+import { Button, EmptyState, ErrorState, Icon, Skeleton } from '../components/ui/index.js'
 import { cx } from '../lib/cx.js'
 import { formatDateTime } from '../features/leads/labels.js'
+import { IconTile } from '../features/admin/AgentStat.jsx'
 import { useActivity, useTenants } from '../features/admin/api.js'
 import { LEVEL_CLASSES, LEVEL_LABELS, describeAdminActivity } from '../features/admin/labels.js'
 import { PageHeader } from '../layouts/PageHeader.jsx'
@@ -13,6 +14,8 @@ import { PageHeader } from '../layouts/PageHeader.jsx'
 
 const selectClass =
   'a-colors h-10 rounded-pill border border-line-2 bg-page px-3 text-sm text-text focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue'
+
+const LEVEL_LOOK = { info: { icon: 'activity', tone: 'blue' }, warning: { icon: 'bell', tone: 'amber' }, error: { icon: 'bell', tone: 'red' } }
 
 const DETAIL_LABELS = { from: 'From', to: 'To', reason: 'Reason', kind: 'Kind', version: 'Version', items: 'Answers', fields: 'Fields', planCode: 'Package' }
 
@@ -61,13 +64,11 @@ export default function Activity() {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
 
   return (
-    <section aria-labelledby="activity-title" className="space-y-6">
+    <section aria-labelledby="activity-title" className="glass-stage space-y-6">
       <PageHeader
         id="activity-title"
         title="Activity log"
-        eyebrow="Admin panel"
         description="Who did what and when, newest first. Open a row to see its details."
-        tint="price-lilac"
       />
 
       <div className="flex flex-wrap gap-2">
@@ -118,19 +119,18 @@ export default function Activity() {
             {data.items.map((entry) => (
               <Accordion.Item key={entry.id} value={String(entry.id)}>
                 <Accordion.Header>
-                  <Accordion.Trigger className="group flex min-h-14 w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue">
-                    <span className={cx('rounded-pill px-2 py-0.5 text-xs font-medium', LEVEL_CLASSES[entry.level])}>{LEVEL_LABELS[entry.level]}</span>
+                  <Accordion.Trigger className="a-colors group flex min-h-16 w-full hover:bg-soft flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue">
+                    <IconTile {...LEVEL_LOOK[entry.level]} className="size-9 rounded-[11px]" />
                     <span className="min-w-0 flex-1 font-medium text-text">{describeAdminActivity(entry)}</span>
+                    <span className={cx('rounded-pill px-2.5 py-1 text-xs font-semibold', LEVEL_CLASSES[entry.level])}>{LEVEL_LABELS[entry.level]}</span>
                     <span className="order-last basis-full text-sm text-text-2 sm:order-none sm:basis-auto">
                       {tenantName(entry.tenantId) ? `${tenantName(entry.tenantId)} · ` : ''}
                       {formatDateTime(entry.createdAt)}
                     </span>
-                    <span aria-hidden="true" className="text-text-2 transition-transform group-data-[state=open]:rotate-180">
-                      ▾
-                    </span>
+                    <Icon name="down" className="size-4 text-text-2 transition-transform group-data-[state=open]:rotate-180" />
                   </Accordion.Trigger>
                 </Accordion.Header>
-                <Accordion.Content className="px-4 pb-4">
+                <Accordion.Content className="px-4 pb-4 sm:pl-16">
                   <Details entry={entry} tenantName={tenantName(entry.tenantId)} />
                 </Accordion.Content>
               </Accordion.Item>

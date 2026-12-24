@@ -5,7 +5,7 @@ import { photoOf } from './people.js'
 // otherwise their initials on a soft colour picked from the name (so it stays the same each time).
 // Decorative: the name is always written next to it.
 
-const TINTS = ['bg-blue-tint text-blue-ink', 'bg-purple/10 text-purple', 'bg-mint text-booked-ink', 'bg-due-bg text-due-ink', 'bg-assigned-bg text-assigned-ink']
+const TINTS = ['bg-blue-tint text-blue-ink', 'bg-purple/10 text-violet', 'bg-mint text-booked-ink', 'bg-due-bg text-due-ink', 'bg-assigned-bg text-assigned-ink']
 const tintOf = (name) => TINTS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % TINTS.length]
 const initials = (name) =>
   name

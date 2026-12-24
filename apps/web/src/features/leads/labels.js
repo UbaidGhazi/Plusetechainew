@@ -9,6 +9,15 @@ export function formatDate(date) {
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
+/** When a lead is due, in the table: Today, Yesterday, Tomorrow or the date; Done once it is booked or closed. */
+export function formatDue(lead, now = new Date()) {
+  if (['booked', 'closed'].includes(lead.status)) return 'Done'
+  if (!lead.dueDate) return '—'
+  const [y, m, d] = lead.dueDate.split('-').map(Number)
+  const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000)
+  return { '-1': 'Yesterday', 0: 'Today', 1: 'Tomorrow' }[days] ?? formatDate(lead.dueDate)
+}
+
 export function formatDateTime(iso) {
   return new Date(iso).toLocaleString('en-CA', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 }

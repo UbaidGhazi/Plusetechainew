@@ -9,19 +9,19 @@ import { TENANT_STATUS_CLASSES, TENANT_STATUS_LABELS, planName } from '../featur
 import { PageHeader } from '../layouts/PageHeader.jsx'
 
 const TILES = [
-  { label: 'Accounts', tint: 'price-peach', count: (list) => list.length },
-  { label: 'Active', tint: 'dash-tile-mint', count: (list) => list.filter((t) => t.status === 'active').length },
-  { label: 'Channels on', tint: 'price-blue', count: (list) => list.reduce((n, t) => n + t.channels.filter((c) => c.state === 'on').length, 0) },
-  { label: '80% or more used', tint: 'price-lilac', count: (list) => list.filter((t) => t.usageWarning).length },
+  { label: 'Accounts', count: (list) => list.length },
+  { label: 'Active', count: (list) => list.filter((t) => t.status === 'active').length },
+  { label: 'Channels on', count: (list) => list.reduce((n, t) => n + t.channels.filter((c) => c.state === 'on').length, 0) },
+  { label: '80% or more used', count: (list) => list.filter((t) => t.usageWarning).length },
 ]
 
 function TenantTiles({ tenants }) {
   return (
     <ul aria-label="Tenant summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {TILES.map((t, i) => (
-        <li key={t.label} className={cx('dash-tile a-reveal rounded-[14px] p-4', t.tint)} style={{ '--i': i }}>
+      {TILES.map((t) => (
+        <li key={t.label} className="dash-card p-4">
           <p className="text-sm text-text-2">{t.label}</p>
-          <p className="mt-2 font-mono text-3xl font-semibold text-text-strong">{tenants ? t.count(tenants) : '–'}</p>
+          <p className="mt-2 font-display text-[28px] leading-none font-bold text-text-strong">{tenants ? t.count(tenants) : '–'}</p>
         </li>
       ))}
     </ul>
@@ -79,9 +79,7 @@ export default function Tenants() {
       <PageHeader
         id="tenants-title"
         title="Tenants"
-        eyebrow="Admin panel"
         description="Every customer account with its package, status, channels and usage this cycle."
-        tint="price-peach"
         actions={<Button onClick={() => setCreating(true)}>Create tenant</Button>}
       />
 

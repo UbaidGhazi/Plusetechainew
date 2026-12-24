@@ -8,20 +8,53 @@ export async function agentInsights(db, { businessId, days = 30, now = Date.now(
   const since = new Date(now - days * 86_400_000).toISOString()
   const scope = [businessId, since]
 
-  const { rows: [chats] } = await db.query(
-    `select count(*)::int as total,
-            count(*) filter (where exists (select 1 from agent_outbox o where o.chat_id = c.id))::int as with_request
-       from agent_chats c where c.business_id = $1 and c.created_at >= $2`,
-    scope,
-  )
+  const [{ rows: [chats] }, { rows: kinds }, { rows: gaps }, { rows: topics }, { rows: requestRows }, { rows: review }, { rows: ai }] = await Promise.all([
+    db.query(
+      `select count(*)::int as total,
+              count(*) filter (where exists (select 1 from agent_outbox o where o.chat_id = c.id))::int as with_request
+         from agent_chats c where c.business_id = $1 and c.created_at >= $2`,
+      scope,
+    ),
+    db.query(
+      `select m.reply->>'kind' as kind, m.reply->>'by' as by, count(*)::int as n
+         from agent_messages m join agent_chats c on c.id = m.chat_id
+        where c.business_id = $1 and m.created_at >= $2
+        group by 1, 2`,
+      scope,
+    ),
+    db.query(
+      `select lower(btrim(m.visitor_text)) as question, count(*)::int as count, max(m.created_at) as last_at
+         from agent_messages m join agent_chats c on c.id = m.chat_id
+        where c.business_id = $1 and m.created_at >= $2 and m.reply->>'kind' = 'handoff'
+        group by 1 order by count desc, last_at desc limit 15`,
+      scope,
+    ),
+    db.query(
+      `select s.source, count(*)::int as count
+         from agent_messages m join agent_chats c on c.id = m.chat_id,
+              jsonb_array_elements_text(coalesce(m.reply->'sources', '[]'::jsonb)) as s(source)
+        where c.business_id = $1 and m.created_at >= $2 and m.reply->>'kind' in ('answer', 'recommendation')
+        group by 1 order by count desc limit 10`,
+      scope,
+    ),
+    db.query(
+      `select kind, status, count(*)::int as n from agent_outbox
+        where business_id = $1 and created_at >= $2 group by 1, 2`,
+      scope,
+    ),
+    // Requests that could not become leads: any age, until an admin retries them. No contact details.
+    db.query(
+      `select id, kind, attempts, last_error, created_at from agent_outbox
+        where business_id = $1 and status = 'review' order by created_at`,
+      [businessId],
+    ),
+    db.query(
+      `select day::text as day, calls from agent_ai_usage
+        where business_id = $1 and day >= ($2::timestamptz)::date order by day`,
+      scope,
+    ),
+  ])
 
-  const { rows: kinds } = await db.query(
-    `select m.reply->>'kind' as kind, m.reply->>'by' as by, count(*)::int as n
-       from agent_messages m join agent_chats c on c.id = m.chat_id
-      where c.business_id = $1 and m.created_at >= $2
-      group by 1, 2`,
-    scope,
-  )
   const sum = (pred) => kinds.filter(pred).reduce((n, k) => n + k.n, 0)
   const replies = {
     total: sum(() => true),
@@ -34,28 +67,6 @@ export async function agentInsights(db, { businessId, days = 30, now = Date.now(
     advisorQuestions: sum((k) => k.kind === 'advisor_question'),
   }
 
-  const { rows: gaps } = await db.query(
-    `select lower(btrim(m.visitor_text)) as question, count(*)::int as count, max(m.created_at) as last_at
-       from agent_messages m join agent_chats c on c.id = m.chat_id
-      where c.business_id = $1 and m.created_at >= $2 and m.reply->>'kind' = 'handoff'
-      group by 1 order by count desc, last_at desc limit 15`,
-    scope,
-  )
-
-  const { rows: topics } = await db.query(
-    `select s.source, count(*)::int as count
-       from agent_messages m join agent_chats c on c.id = m.chat_id,
-            jsonb_array_elements_text(coalesce(m.reply->'sources', '[]'::jsonb)) as s(source)
-      where c.business_id = $1 and m.created_at >= $2 and m.reply->>'kind' in ('answer', 'recommendation')
-      group by 1 order by count desc limit 10`,
-    scope,
-  )
-
-  const { rows: requestRows } = await db.query(
-    `select kind, status, count(*)::int as n from agent_outbox
-      where business_id = $1 and created_at >= $2 group by 1, 2`,
-    scope,
-  )
   const requests = { demo: 0, appointment: 0, person: 0, delivered: 0, waiting: 0, review: 0 }
   for (const r of requestRows) {
     if (r.kind === 'demo_request') requests.demo += r.n
@@ -65,19 +76,6 @@ export async function agentInsights(db, { businessId, days = 30, now = Date.now(
     if (r.status === 'pending') requests.waiting += r.n
     if (r.status === 'review') requests.review += r.n
   }
-
-  // Requests that could not become leads: any age, until an admin retries them. No contact details.
-  const { rows: review } = await db.query(
-    `select id, kind, attempts, last_error, created_at from agent_outbox
-      where business_id = $1 and status = 'review' order by created_at`,
-    [businessId],
-  )
-
-  const { rows: ai } = await db.query(
-    `select day::text as day, calls from agent_ai_usage
-      where business_id = $1 and day >= ($2::timestamptz)::date order by day`,
-    scope,
-  )
 
   return {
     days,
