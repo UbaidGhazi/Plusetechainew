@@ -25,6 +25,7 @@ export function AgentsSection() {
   const last = AGENTS.length - 1
   const pin = useRef(null)
   const strip = useRef(null)
+  const travel = useRef(1) // px scrolled while the window is pinned
   const [active, setActive] = useState(0)
   const phone = usePhone()
 
@@ -32,21 +33,20 @@ export function AgentsSection() {
     let frame = 0
     let shown = -1
     const screen = stableViewport()
-    let travel = 1
     // The pinned height is set on resize only (steady while scrolling, even as a phone's address
     // bar comes and goes), so the page never jumps under the visitor's finger.
     const layout = () => {
       const el = pin.current
       if (!el) return
       const vh = screen.get()
-      travel = vh * STEP * last
-      el.style.height = `${Math.round(vh + travel)}px`
+      travel.current = vh * STEP * last
+      el.style.height = `${Math.round(vh + travel.current)}px`
     }
     const update = () => {
       frame = 0
       const el = pin.current
       if (!el) return
-      const p = clamp01(-el.getBoundingClientRect().top / travel)
+      const p = clamp01(-el.getBoundingClientRect().top / travel.current)
       const step = steadyStep(p * last, shown)
       if (step !== shown) {
         shown = step
@@ -79,15 +79,16 @@ export function AgentsSection() {
     row.scrollTo({ left: item.offsetLeft - row.clientWidth / 2 + item.offsetWidth / 2, behavior: 'smooth' })
   }, [active])
 
-  // A button scrolls the page to its assistant.
+  // A button opens its assistant directly: the page jumps (unseen, the window is pinned) to that
+  // assistant's scroll position, so the ones between never show.
   const goTo = (e, i) => {
     e.preventDefault()
     setActive(i)
     const el = pin.current
     if (!el || typeof window.scrollTo !== 'function') return
-    const top = el.getBoundingClientRect().top + window.scrollY + i * window.innerHeight * STEP + 2
+    const top = el.getBoundingClientRect().top + window.scrollY + (i * travel.current) / last + 2
     try {
-      window.scrollTo({ top, behavior: 'smooth' })
+      window.scrollTo({ top, behavior: 'instant' })
     } catch {
       /* not available (tests) */
     }

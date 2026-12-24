@@ -22,7 +22,7 @@ test('writes the landing page as ready-made HTML and leaves the app shell alone'
   expect(html).not.toMatch(PRIVATE_OFFER)
   expect(html).toMatch(/<script type="module"[^>]*src="\/assets\/index-/) // the app still loads and takes over
   // Search and link previews read the head without JavaScript (src/lib/seo.js, website review step 9).
-  expect(html).toContain('<title>Deskavo · AI assistants for service businesses</title>')
+  expect(html).toContain('<title>Deskavo by Pulse Tech AI · AI for service businesses</title>')
   expect(html).toMatch(/<link rel="canonical" href="https:\/\/deskavo\.ca\/subscriptions"/)
   expect(html).toMatch(/<meta property="og:url" content="https:\/\/deskavo\.ca\/subscriptions"/)
   expect(html).toMatch(/<meta property="og:image" content="https:\/\/deskavo\.ca\/og-image\.png"/)

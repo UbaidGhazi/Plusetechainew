@@ -5,7 +5,8 @@ import { planByCode, priceLine, setupText, solutionBySlug } from '@pulse/shared'
 import { buttonClasses } from '../components/ui/buttonStyles.js'
 import { cx } from '../lib/cx.js'
 import { Reveal } from '../features/landing/Reveal.jsx'
-import { ALLOWANCE_LABELS, AT_LIMIT, BRAND } from '../features/landing/content.js'
+import { BRAND_FULL } from '../components/BrandLogo.jsx'
+import { ALLOWANCE_LABELS, AT_LIMIT } from '../features/landing/content.js'
 import { PRODUCT_LABELS as L, PRODUCTS } from '../features/solutions/content.js'
 import { fill } from '../features/solutions/fill.js'
 import { useTitle } from '../lib/useTitle.js'
@@ -22,7 +23,7 @@ export default function Solution() {
   const { slug } = useParams()
   const solution = solutionBySlug(slug)
   const plan = solution && planByCode(solution.planCode)
-  useTitle(plan ? `${plan.name} · ${BRAND}` : `Page not found · ${BRAND}`)
+  useTitle(plan ? `${plan.name} · ${BRAND_FULL}` : `Page not found · ${BRAND_FULL}`)
   usePageMeta(`/solutions/${slug}`) // title, description and preview; nothing for an unknown slug
 
   if (!plan) {

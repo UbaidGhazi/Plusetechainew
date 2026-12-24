@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import nodemailer from 'nodemailer'
+import { COMPLAINT_NEXT_ACTION } from '@pulse/shared'
 
 // Emails a new lead's details to one address, LEAD_ALERT_EMAIL (docs/agent.md, Part 7): demo and
 // appointment requests from the website chat, "talk to a person", and the landing page form.
@@ -35,7 +36,7 @@ const oneLine = (s) => String(s).replace(/[\r\n]+/g, ' ').trim()
 
 /** The email for one lead: { subject, text, html }. */
 export function leadEmail(lead, kind, { dashboardUrl = 'http://localhost:5173' } = {}) {
-  const what = WHAT[kind] ?? 'New lead'
+  const what = lead.next_action === COMPLAINT_NEXT_ACTION ? 'Complaint' : WHAT[kind] ?? 'New lead'
   const link = `${dashboardUrl.replace(/\/+$/, '')}/admin/leads/${lead.id}`
   const rows = [
     ['Reference', lead.ref],

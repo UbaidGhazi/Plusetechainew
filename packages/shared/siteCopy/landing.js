@@ -390,8 +390,9 @@ export const TRUST = {
         'Setup is done with you: your channels, approved answers and routing, and a walkthrough for your team.',
         'Customers reach support from the Support link at the foot of their dashboard.',
         'Before you subscribe, ask us anything through the demo request form.',
+        'If something went wrong, send us a complaint. You get a reference number, and a person replies.',
       ],
-      link: { href: '/demo', label: 'Contact us' },
+      link: { href: '/complaint', label: 'Make a complaint' },
     },
     {
       id: 'billing',
@@ -447,6 +448,29 @@ export const FORM_COPY = {
   another: 'Send another request',
   networkError: 'We could not send your request. Your details are still here. Please try again.',
   retry: 'Try again',
+}
+
+/** /complaint: for Deskavo's own customers. */
+export const COMPLAINT_COPY = {
+  ...FORM_COPY,
+  title: 'Make a complaint',
+  text: 'Tell us what happened. Leave an email or phone number so we can reply.',
+  consent: 'I agree that Deskavo may contact me about this complaint.',
+  submit: 'Send complaint',
+  successTitle: 'We have your complaint',
+  successText: 'A person on our team will contact you. Keep this reference:',
+  another: 'Send another complaint',
+  networkError: 'We could not send your complaint. Your details are still here. Please try again.',
+}
+
+export const COMPLAINT_PAGE = {
+  tag: 'Complaints',
+  title: 'Tell us what went wrong.',
+  steps: [
+    { title: 'Send the form', text: 'Say what happened in your own words.' },
+    { title: 'Get a reference number', text: 'You see it as soon as your complaint is sent.' },
+    { title: 'We contact you', text: 'A person on our team reads your complaint and replies to you.' },
+  ],
 }
 
 export const FOOTER = {

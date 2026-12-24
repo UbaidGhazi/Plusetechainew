@@ -1,4 +1,4 @@
-﻿import { fieldErrors, inquiryRequestSchema, isSpamTrapFilled, nextBusinessDay, todayIn } from '@pulse/shared'
+﻿import { COMPLAINT_NEXT_ACTION, fieldErrors, inquiryRequestSchema, inquiryText, isSpamTrapFilled, nextBusinessDay, todayIn } from '@pulse/shared'
 import { sendError } from '../errors.js'
 import { enqueueNotifications, staffOf } from '../notifications.js'
 
@@ -27,7 +27,7 @@ export default async function inquiryRoutes(app, { businessId: defaultBusinessId
       const parsed = inquiryRequestSchema.safeParse(body)
       if (!parsed.success) return sendError(reply, 422, { fieldErrors: fieldErrors(parsed.error) })
       const input = parsed.data
-      const requestText = (input.businessName ? `${input.request}\n\nBusiness: ${input.businessName}` : input.request).slice(0, 1000)
+      const requestText = inquiryText(input)
 
       // A chat widget contact form names its site key; the server finds the business from it.
       let businessId = defaultBusinessId
@@ -65,7 +65,7 @@ export default async function inquiryRoutes(app, { businessId: defaultBusinessId
            returning id, ref`,
           [
             businessId, input.name, input.email ?? null, input.phone ?? null, requestText,
-            input.package ? `Discuss package: ${input.package}` : channel === 'chat' ? 'Reply to chat request' : 'Reply to inquiry',
+            input.complaintTopic ? COMPLAINT_NEXT_ACTION : input.package ? `Discuss package: ${input.package}` : channel === 'chat' ? 'Reply to chat request' : 'Reply to inquiry',
             nextBusinessDay(todayIn(timeZone)), input.idempotencyKey, channel,
           ],
         )

@@ -3,7 +3,7 @@ import * as Menu from '@radix-ui/react-dropdown-menu'
 import { SOLUTIONS, planByCode } from '@pulse/shared'
 import { cx } from '../../lib/cx.js'
 import { buttonClasses } from '../../components/ui/buttonStyles.js'
-import { BrandLogo, BRAND_NAME } from '../../components/BrandLogo.jsx'
+import { BrandLogo, BRAND_FULL } from '../../components/BrandLogo.jsx'
 import { SOLUTION_COPY } from './content.js'
 
 // Full paths, so the bar works on /pricing too; on the landing page they just scroll.
@@ -94,7 +94,7 @@ export function Logo({ className, href }) {
   const onLanding = typeof window !== 'undefined' && window.location.pathname === '/subscriptions'
   href ??= onLanding ? '#top' : '/subscriptions'
   return (
-    <a href={href} aria-label={BRAND_NAME} className={cx('inline-flex min-h-11 items-center', className)}>
+    <a href={href} aria-label={BRAND_FULL} className={cx('inline-flex min-h-11 shrink-0 items-center', className)}>
       <BrandLogo tile />
     </a>
   )
@@ -169,7 +169,7 @@ export function Navbar() {
         </div>
         {/* Phones: the demo button stays in the bar, next to the menu button. */}
         <div className="flex items-center gap-2 lg:hidden">
-        <NavButton href={DEMO} className="min-h-10 px-4 text-[13px] max-[359px]:hidden">Request a demo</NavButton>
+        <NavButton href={DEMO} className="min-h-10 px-4 text-[13px] max-sm:px-3 max-[359px]:hidden max-sm:[&_svg]:hidden">Request a demo</NavButton>
         <button
           ref={buttonRef}
           type="button"

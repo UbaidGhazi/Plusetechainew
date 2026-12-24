@@ -49,6 +49,7 @@ export const routes = [
       // The per-product demo pages became the one /demos page (21 Dec 2026): old links land there.
       { path: '/solutions/:slug/demo', element: <Navigate to="/demos" replace /> },
       { path: '/demo', ...page(() => import('./pages/DemoRequest.jsx')) },
+      { path: '/complaint', ...page(() => import('./pages/Complaint.jsx')) },
       { path: '/demos', ...page(() => import('./pages/Demos.jsx')) },
       { path: '/trust', ...page(() => import('./pages/Trust.jsx')) },
     ],

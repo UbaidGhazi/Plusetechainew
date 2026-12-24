@@ -13,6 +13,7 @@ const PUBLIC_PATHS = [
   '/solutions/website-lead-desk',
   '/solutions/whatsapp-lead-desk',
   '/demos',
+  '/complaint',
   '/trust',
   '/signup',
 ]

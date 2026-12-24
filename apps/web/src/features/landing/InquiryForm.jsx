@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
-import { PLANS, inquiryFormSchema } from '@pulse/shared'
+import { COMPLAINT_TOPICS, PLANS, complaintFormSchema, inquiryFormSchema } from '@pulse/shared'
 import { Button } from '../../components/ui/Button.jsx'
 import { Field } from '../../components/ui/Field.jsx'
 import { api, ApiError } from '../../lib/apiClient.js'
 import { cx } from '../../lib/cx.js'
-import { FORM_COPY } from './content.js'
+import { COMPLAINT_COPY, FORM_COPY } from './content.js'
 
-const EMPTY = { name: '', email: '', phone: '', businessName: '', package: '', request: '', consent: false, website: '' }
+const EMPTY = { name: '', email: '', phone: '', businessName: '', package: '', complaintTopic: '', request: '', consent: false, website: '' }
 const FORM_FIELDS = new Set(Object.keys(EMPTY))
 
 /**
@@ -17,10 +17,12 @@ const FORM_FIELDS = new Set(Object.keys(EMPTY))
  * (reference shown), duplicate (same success message), error (input kept, retry offered).
  * One idempotency key per submission: kept across retries, replaced after success.
  * ?package=<code> in the address (from /pricing) preselects that package.
+ * complaint: the /complaint page's version, with a topic instead of a package.
  * It opens in the demo dialog (DemoCta.jsx), which passes its own title and description
  * components so the dialog is named by the form's heading; focus starts on the Name field.
  */
-export function InquiryForm({ Heading = 'h2', Description = 'p', autoFocus = true }) {
+export function InquiryForm({ Heading = 'h2', Description = 'p', autoFocus = true, complaint = false }) {
+  const copy = complaint ? COMPLAINT_COPY : FORM_COPY
   const [idempotencyKey, setIdempotencyKey] = useState(null)
   const successRef = useRef(null)
   const [banner, setBanner] = useState(null) // error message shown above the submit button
@@ -33,7 +35,7 @@ export function InquiryForm({ Heading = 'h2', Description = 'p', autoFocus = tru
     setError,
     reset,
     formState: { errors, submitCount },
-  } = useForm({ resolver: zodResolver(inquiryFormSchema), defaultValues: EMPTY, shouldFocusError: true })
+  } = useForm({ resolver: zodResolver(complaint ? complaintFormSchema : inquiryFormSchema), defaultValues: EMPTY, shouldFocusError: true })
 
   const send = useMutation({
     mutationFn: (body) => api('/inquiries', { method: 'POST', body }),
@@ -46,10 +48,10 @@ export function InquiryForm({ Heading = 'h2', Description = 'p', autoFocus = tru
       if (error instanceof ApiError && error.status === 422 && error.body?.error?.fieldErrors) {
         const fields = Object.entries(error.body.error.fieldErrors).filter(([k]) => FORM_FIELDS.has(k))
         fields.forEach(([field, messages], i) => setError(field, { message: messages[0] }, { shouldFocus: i === 0 }))
-        setBanner(fields.length ? null : FORM_COPY.networkError)
+        setBanner(fields.length ? null : copy.networkError)
         return
       }
-      setBanner(error instanceof ApiError && error.status === 429 ? error.body?.error?.message ?? FORM_COPY.networkError : FORM_COPY.networkError)
+      setBanner(error instanceof ApiError && error.status === 429 ? error.body?.error?.message ?? copy.networkError : copy.networkError)
     },
   })
 
@@ -84,8 +86,8 @@ export function InquiryForm({ Heading = 'h2', Description = 'p', autoFocus = tru
 
   return (
     <div>
-        <Heading className="pr-12 text-2xl font-semibold tracking-tight text-text-strong md:text-3xl">{FORM_COPY.title}</Heading>
-        <Description className="mt-2 text-sm text-text-2 md:text-base">{FORM_COPY.text}</Description>
+        <Heading className="pr-12 text-2xl font-semibold tracking-tight text-text-strong md:text-3xl">{copy.title}</Heading>
+        <Description className="mt-2 text-sm text-text-2 md:text-base">{copy.text}</Description>
 
         {send.isSuccess ? (
           <div className="a-fade mt-8 text-center">
@@ -94,13 +96,13 @@ export function InquiryForm({ Heading = 'h2', Description = 'p', autoFocus = tru
               <path d="M14 25l7 7 13-15" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <h3 ref={successRef} tabIndex={-1} className="mt-4 text-xl font-semibold focus:outline-none">
-              {FORM_COPY.successTitle}
+              {copy.successTitle}
             </h3>
-            <p className="mt-2 text-text-2">{FORM_COPY.successText}</p>
+            <p className="mt-2 text-text-2">{copy.successText}</p>
             <p className="mt-2 font-mono text-lg font-semibold text-text-strong" data-testid="inquiry-reference">
               {send.data.reference}
             </p>
-            <Button variant="secondary" className="mt-6" onClick={startOver}>{FORM_COPY.another}</Button>
+            <Button variant="secondary" className="mt-6" onClick={startOver}>{copy.another}</Button>
           </div>
         ) : (
           <form noValidate onSubmit={handleSubmit(onSubmit)} className="mt-6 grid gap-4 sm:grid-cols-2 md:mt-8 md:gap-5" aria-describedby={banner ? 'demo-banner' : undefined}>
@@ -108,11 +110,18 @@ export function InquiryForm({ Heading = 'h2', Description = 'p', autoFocus = tru
             <Field id="inq-email" label="Email" type="email" autoComplete="email" help="Email or phone is required." error={errors.email?.message} shakeKey={submitCount} {...register('email')} />
             <Field id="inq-phone" label="Phone" type="tel" autoComplete="tel" error={errors.phone?.message} shakeKey={submitCount} {...register('phone')} />
             <Field id="inq-business" label="Business name (optional)" autoComplete="organization" error={errors.businessName?.message} shakeKey={submitCount} {...register('businessName')} />
-            <Field id="inq-package" label="Package (optional)" as="select" error={errors.package?.message} shakeKey={submitCount} {...register('package')}>
-              <option value="">Not sure yet</option>
-              {PLANS.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
-            </Field>
-            <Field id="inq-request" label="What do you need?" as="textarea" required help="Up to 1,000 characters." error={errors.request?.message} shakeKey={submitCount} className="sm:col-span-2" {...register('request')} />
+            {complaint ? (
+              <Field id="inq-topic" label="What is it about?" as="select" required error={errors.complaintTopic?.message} shakeKey={submitCount} {...register('complaintTopic')}>
+                <option value="">Choose one</option>
+                {COMPLAINT_TOPICS.map((t) => <option key={t}>{t}</option>)}
+              </Field>
+            ) : (
+              <Field id="inq-package" label="Package (optional)" as="select" error={errors.package?.message} shakeKey={submitCount} {...register('package')}>
+                <option value="">Not sure yet</option>
+                {PLANS.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}
+              </Field>
+            )}
+            <Field id="inq-request" label={complaint ? 'What happened?' : 'What do you need?'} as="textarea" required help={`Up to ${complaint ? '800' : '1,000'} characters.`} error={errors.request?.message} shakeKey={submitCount} className="sm:col-span-2" {...register('request')} />
 
             <div className="sm:col-span-2">
               <label htmlFor="inq-consent" className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm text-text">
@@ -124,7 +133,7 @@ export function InquiryForm({ Heading = 'h2', Description = 'p', autoFocus = tru
                   className="mt-0.5 size-5 shrink-0 accent-dark-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
                   {...register('consent')}
                 />
-                <span>{FORM_COPY.consent} <span className="text-text-2">(required)</span></span>
+                <span>{copy.consent} <span className="text-text-2">(required)</span></span>
               </label>
               {errors.consent && (
                 <p id="inq-consent-error" className="mt-1 text-sm text-danger">{errors.consent.message}</p>
@@ -144,9 +153,9 @@ export function InquiryForm({ Heading = 'h2', Description = 'p', autoFocus = tru
                 </p>
               )}
               <Button type="submit" loading={sending} className={cx('w-full justify-center sm:w-auto')}>
-                {sending ? FORM_COPY.sending : banner ? FORM_COPY.retry : FORM_COPY.submit}
+                {sending ? copy.sending : banner ? copy.retry : copy.submit}
               </Button>
-              <p role="status" className="sr-only">{sending ? 'Sending your request' : ''}</p>
+              <p role="status" className="sr-only">{sending ? copy.sending : ''}</p>
             </div>
           </form>
         )}

@@ -8,7 +8,7 @@ import { APP_SCREEN_PATHS } from '../lib/screens.js'
 import { cx } from '../lib/cx.js'
 import { buttonClasses } from '../components/ui/buttonStyles.js'
 import { PageLoading } from '../components/ui/PageLoading.jsx'
-import { BrandLogo, BRAND_NAME } from '../components/BrandLogo.jsx'
+import { BrandLogo, BRAND_NAME, BRAND_FULL } from '../components/BrandLogo.jsx'
 import { SectionIcon } from './sectionIcon.js'
 
 // Signed-in shell shared by the three dashboards (spec 8): top bar (business name, search, account
@@ -320,7 +320,7 @@ export function DashboardLayout() {
           ) : (
             <span>Support: contact your {BRAND_NAME} account manager</span>
           )}
-          <span className="ml-auto">{BRAND_NAME}</span>
+          <span className="ml-auto">{BRAND_FULL}</span>
         </div>
       </footer>
     </div>

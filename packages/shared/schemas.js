@@ -57,17 +57,31 @@ const requireEmailOrPhone = [
 
 // ---------- inquiry form (spec 9) ----------
 
-export const inquiryFormSchema = z
-  .object({
-    name: contactName,
-    email: contactEmail,
-    phone: contactPhone,
-    businessName: blankToUndefined(z.string().trim().max(120, 'Keep it under 120 characters.')),
-    package: blankToUndefined(z.enum(PLAN_CODES, 'Choose a listed package.')),
-    request: z.string().trim().min(1, 'Tell us what you need.').max(1000, 'Keep it under 1,000 characters.'),
-    consent: z.literal(true, 'Tick the box so we can contact you.'),
-    // Spam trap: hidden field that people never fill in. Checked with isSpamTrapFilled, never shown.
-    website: z.string().optional(),
+const inquiryFields = z.object({
+  name: contactName,
+  email: contactEmail,
+  phone: contactPhone,
+  businessName: blankToUndefined(z.string().trim().max(120, 'Keep it under 120 characters.')),
+  package: blankToUndefined(z.enum(PLAN_CODES, 'Choose a listed package.')),
+  request: z.string().trim().min(1, 'Tell us what you need.').max(1000, 'Keep it under 1,000 characters.'),
+  consent: z.literal(true, 'Tick the box so we can contact you.'),
+  // Spam trap: hidden field that people never fill in. Checked with isSpamTrapFilled, never shown.
+  website: z.string().optional(),
+})
+
+export const inquiryFormSchema = inquiryFields.refine(...requireEmailOrPhone)
+
+/** What a complaint can be about (/complaint). */
+export const COMPLAINT_TOPICS = ['Billing', 'An assistant', 'Support', 'My data', 'Something else']
+export const COMPLAINT_NEXT_ACTION = 'Reply to complaint'
+
+/** The complaint form: the inquiry form with a topic instead of a package. Kept under 800 characters
+ *  so the topic and business name still fit in the lead's 1,000. */
+export const complaintFormSchema = inquiryFields
+  .omit({ package: true })
+  .extend({
+    complaintTopic: z.enum(COMPLAINT_TOPICS, 'Choose what it is about.'),
+    request: z.string().trim().min(1, 'Tell us what happened.').max(800, 'Keep it under 800 characters.'),
   })
   .refine(...requireEmailOrPhone)
 
@@ -77,8 +91,16 @@ export const inquiryRequestSchema = inquiryFormSchema.and(
     idempotencyKey: id,
     // Set by the chat widget's contact form: the lead goes to that channel's business as a chat lead.
     siteKey: z.string().min(8).max(64).optional(),
+    // Set by the complaint form: the lead is marked as a complaint.
+    complaintTopic: z.enum(COMPLAINT_TOPICS).optional(),
   }),
 )
+
+/** The request text stored on the lead, the same in the API and the mock API. */
+export function inquiryText({ request, businessName, complaintTopic }) {
+  const text = complaintTopic ? `Complaint (${complaintTopic}): ${request}` : request
+  return (businessName ? `${text}\n\nBusiness: ${businessName}` : text).slice(0, 1000)
+}
 
 /** The chat widget's contact form (spec 10): name, email or phone, request, consent. */
 export const chatContactSchema = z

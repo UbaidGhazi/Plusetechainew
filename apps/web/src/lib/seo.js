@@ -8,43 +8,47 @@ export const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://deskavo.ca').
 
 export const PAGE_META = {
   '/subscriptions': {
-    title: 'Deskavo · AI assistants for service businesses',
+    title: 'Deskavo by Pulse Tech AI · AI for service businesses',
     description: 'Capture customer inquiries across phone, website and WhatsApp, organize leads and help your team turn more inquiries into customers.',
   },
   '/pricing': {
-    title: 'Pricing and plans · Deskavo',
+    title: 'Pricing and plans · Deskavo by Pulse Tech AI',
     description: 'Monthly plans in Canadian dollars, before tax, with clear monthly allowances. Compare all eight Deskavo assistants.',
   },
   '/solutions': {
-    title: 'Solutions · Deskavo',
+    title: 'Solutions · Deskavo by Pulse Tech AI',
     description: 'AI Receptionist, Website Lead Desk and WhatsApp Lead Desk: what each one does, what it never does, and how setup works.',
   },
   '/solutions/ai-receptionist': {
-    title: 'AI Receptionist · Deskavo',
+    title: 'AI Receptionist · Deskavo by Pulse Tech AI',
     description: 'An AI that answers calls from your approved FAQs, says it is an AI, and turns anything else into a callback request for your team.',
   },
   '/solutions/website-lead-desk': {
-    title: 'Website Lead Desk · Deskavo',
+    title: 'Website Lead Desk · Deskavo by Pulse Tech AI',
     description: 'A website chat that answers from approved FAQs, captures inquiries and hands complex requests to your team.',
   },
   '/solutions/whatsapp-lead-desk': {
-    title: 'WhatsApp Lead Desk · Deskavo',
+    title: 'WhatsApp Lead Desk · Deskavo by Pulse Tech AI',
     description: 'Greeting, away message and saved replies on your WhatsApp Business app, with every conversation logged as a lead.',
   },
   '/demo': {
-    title: 'Request a demo · Deskavo',
+    title: 'Request a demo · Deskavo by Pulse Tech AI',
     description: 'Tell us about your business and what you need. A member of the Deskavo team will contact you to arrange a free demo.',
   },
+  '/complaint': {
+    title: 'Make a complaint · Deskavo by Pulse Tech AI',
+    description: 'Something went wrong with Deskavo? Tell us what happened. A person on our team reads every complaint and replies to you.',
+  },
   '/demos': {
-    title: 'Talk to Deskavo · free demo',
+    title: 'Talk to Deskavo by Pulse Tech AI · free demo',
     description: 'Call Deskavo’s AI receptionist in your browser in one of four voices, or chat with Deskavo on its website and WhatsApp. Free, nothing to install.',
   },
   '/trust': {
-    title: 'Trust and support · Deskavo',
+    title: 'Trust and support · Deskavo by Pulse Tech AI',
     description: 'What Deskavo keeps, how each business stays separate, how support works and how plans and billing work.',
   },
   '/signup': {
-    title: 'Choose a plan · Deskavo',
+    title: 'Choose a plan · Deskavo by Pulse Tech AI',
     description: 'Choose a Deskavo plan and send your request. We confirm the details with you before anything starts.',
   },
 }

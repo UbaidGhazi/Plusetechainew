@@ -30,6 +30,8 @@ import {
   previousCycle,
   toCsv,
   todayIn,
+  COMPLAINT_NEXT_ACTION,
+  inquiryText,
 } from '@pulse/shared'
 
 const DAY = 86_400_000
@@ -351,7 +353,7 @@ export function createStore({ now = () => new Date() } = {}) {
     const contactMatch = (l) =>
       (input.email && l.contactEmail === input.email) || (input.phone && l.contactPhone === input.phone)
     const duplicate = db.leads.find(
-      (l) => l.businessId === businessId && l.channel === 'web_form' && contactMatch(l) && l.request === input.request && Date.parse(l.createdAt) >= since,
+      (l) => l.businessId === businessId && l.channel === 'web_form' && contactMatch(l) && l.request === inquiryText(input) && Date.parse(l.createdAt) >= since,
     )
     if (duplicate) {
       const body = { leadId: duplicate.id, reference: duplicate.ref }
@@ -359,12 +361,12 @@ export function createStore({ now = () => new Date() } = {}) {
       return { status: 200, body }
     }
 
-    const request = input.businessName ? `${input.request}\n\nBusiness: ${input.businessName}` : input.request
+    const request = inquiryText(input)
     const l = insertLead({
       businessId, channel: 'web_form', contactName: input.name, contactEmail: input.email ?? null,
-      contactPhone: input.phone ?? null, request: request.slice(0, 1000), dueDate: nextBusinessDay(todayFor(businessId)),
+      contactPhone: input.phone ?? null, request, dueDate: nextBusinessDay(todayFor(businessId)),
       idempotencyKey: input.idempotencyKey,
-      nextAction: input.package ? `Discuss package: ${input.package}` : 'Reply to inquiry',
+      nextAction: input.complaintTopic ? COMPLAINT_NEXT_ACTION : input.package ? `Discuss package: ${input.package}` : 'Reply to inquiry',
     })
     const body = { leadId: l.id, reference: l.ref }
     inquiryKeys.set(input.idempotencyKey, body)

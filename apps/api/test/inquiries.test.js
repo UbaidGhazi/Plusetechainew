@@ -65,6 +65,14 @@ describe('POST /api/inquiries', () => {
     expect(log.rows).toEqual([{ action: 'lead.created', details: { channel: 'web_form', package: 'ai_receptionist' } }])
   })
 
+  it('marks a complaint as one, in the request and the next action', async () => {
+    const res = await post(inquiry({ complaintTopic: 'Billing', request: 'I was charged twice.', businessName: 'Fern Dental' }))
+    expect(res.statusCode).toBe(201)
+    const { rows } = await db.query('select request, next_action, channel from leads where id = $1', [res.json().leadId])
+    expect(rows[0]).toEqual({ request: 'Complaint (Billing): I was charged twice.\n\nBusiness: Fern Dental', next_action: 'Reply to complaint', channel: 'web_form' })
+    expect((await post(inquiry({ complaintTopic: 'Nonsense' }))).statusCode).toBe(422)
+  })
+
   it('returns the first result with 200 for a repeated idempotency key, making no second lead', async () => {
     const body = inquiry()
     const first = await post(body)

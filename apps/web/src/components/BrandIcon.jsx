@@ -1,10 +1,10 @@
-import WhatsAppLogo from '~icons/logos/whatsapp-icon'
-import InstagramLogo from '~icons/logos/instagram-icon'
-import MessengerLogo from '~icons/logos/messenger'
-import FacebookLogo from '~icons/logos/facebook'
-import GmailLogo from '~icons/logos/google-gmail'
-import GoogleCalendarLogo from '~icons/logos/google-calendar'
-import GoogleLogo from '~icons/logos/google-icon'
+import WhatsAppLogo from '~icons/logos/whatsapp-icon?raw'
+import InstagramLogo from '~icons/logos/instagram-icon?raw'
+import MessengerLogo from '~icons/logos/messenger?raw'
+import FacebookLogo from '~icons/logos/facebook?raw'
+import GmailLogo from '~icons/logos/google-gmail?raw'
+import GoogleCalendarLogo from '~icons/logos/google-calendar?raw'
+import GoogleLogo from '~icons/logos/google-icon?raw'
 import Phone from '~icons/lucide/phone'
 import PhoneIncoming from '~icons/lucide/phone-incoming'
 import MessageSquare from '~icons/lucide/message-square'
@@ -26,14 +26,18 @@ import { cx } from '../lib/cx.js'
 // or redrawn); interface icons are Lucide, one stroke weight throughout. Decorative by default
 // (aria-hidden); pass a label when the icon alone carries meaning.
 
+// Logos are drawn as pictures, not inline SVG: their gradients have fixed ids, so inline copies share
+// the first one on the page, and lose their colour when that first copy is hidden (as on phones).
+const asPicture = (svg) => `data:image/svg+xml,${encodeURIComponent(svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '))}`
+
 const BRANDS = {
-  whatsapp: { Icon: WhatsAppLogo, name: 'WhatsApp' },
-  instagram: { Icon: InstagramLogo, name: 'Instagram' },
-  messenger: { Icon: MessengerLogo, name: 'Messenger' },
-  facebook: { Icon: FacebookLogo, name: 'Facebook' },
-  gmail: { Icon: GmailLogo, name: 'Gmail' },
-  'google-calendar': { Icon: GoogleCalendarLogo, name: 'Google Calendar' },
-  google: { Icon: GoogleLogo, name: 'Google' },
+  whatsapp: { src: asPicture(WhatsAppLogo), name: 'WhatsApp' },
+  instagram: { src: asPicture(InstagramLogo), name: 'Instagram' },
+  messenger: { src: asPicture(MessengerLogo), name: 'Messenger' },
+  facebook: { src: asPicture(FacebookLogo), name: 'Facebook' },
+  gmail: { src: asPicture(GmailLogo), name: 'Gmail' },
+  'google-calendar': { src: asPicture(GoogleCalendarLogo), name: 'Google Calendar' },
+  google: { src: asPicture(GoogleLogo), name: 'Google' },
 }
 
 const UI = {
@@ -77,8 +81,7 @@ export function AgentIcon({ code, className = 'size-4' }) {
 export function BrandIcon({ name, label, className = 'size-4' }) {
   const brand = BRANDS[name]
   if (!brand) return null
-  const { Icon } = brand
-  return <Icon className={cx('shrink-0', className)} {...(label ? { role: 'img', 'aria-label': label === true ? brand.name : label } : { 'aria-hidden': 'true' })} />
+  return <img src={brand.src} alt={label === true ? brand.name : label || ''} className={cx('shrink-0 object-contain', className)} {...(!label && { 'aria-hidden': 'true' })} />
 }
 
 /** An interface icon (Lucide, 1.75 stroke), coloured by the text colour around it. */
