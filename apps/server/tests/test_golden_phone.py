@@ -9,6 +9,7 @@ from app.agents.phone.actions import Actions
 from app.agents.phone.call_leads import PhoneCall
 from app.agents.phone.numbers import callback_number
 from app.agents.phone.receptionist import (
+    LISTEN,
     VOICE_CHOICES,
     greeting_for,
     knowledge_for_call,
@@ -29,7 +30,9 @@ def test_it_is_told_the_same():
     for g in GOLDEN["prompts"]:
         prompt = receptionist_prompt(knowledge_for_call(g["passages"]), g["hours"], TZ, g["now"], g["name"], g["seesNumber"], g["soFar"])
         assert prompt == g["prompt"].replace("\u202f", " ")
-    assert receptionist_settings("p", "g") == GOLDEN["settings"]
+    settings = receptionist_settings("p", "g")
+    assert settings["agent"].pop("listen") == {"provider": LISTEN}  # the old server's (nova-3) spoke over callers who paused
+    assert settings == {**GOLDEN["settings"], "agent": {k: v for k, v in GOLDEN["settings"]["agent"].items() if k != "listen"}}
     assert [[r, n, greeting_for(r, n)] for r, n, _ in GOLDEN["greetings"]] == GOLDEN["greetings"]
     assert VOICE_CHOICES == GOLDEN["voices"]
 

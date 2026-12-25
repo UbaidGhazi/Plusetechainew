@@ -1,8 +1,9 @@
 """python voice_check.py --env-file ../../.env [calls]: one spoken call after another with the real phone agent.
 
-A made-up caller (a Deepgram voice) talks to the agent through the same bridge as a phone call. It prints what was said and
-how long each answer took, and exits 1 when an answer is missing. No phone number and no database: nothing is saved. A call
-takes about two minutes and is billed by Deepgram like a real one.
+A made-up caller (a Deepgram voice), who also stops to think in the middle of a sentence, talks to the agent through the same
+bridge as a phone call. It prints what was said, how long each answer took and how often the agent spoke over the caller. It
+exits 1 when an answer is missing or slow, or the agent speaks over the caller more than once a call. No phone number and no
+database: nothing is saved. A call takes about two minutes and is billed by Deepgram like a real one.
 """
 
 import asyncio
@@ -20,9 +21,11 @@ from app.agents.phone.receptionist import DEFAULT_VOICE, agent_name, greeting_fo
 from app.clock import now_ms
 
 HOURS = {day: {"open": "09:00", "close": "17:00"} for day in ("mon", "tue", "wed", "thu", "fri")}
-LINES = ["Hi, what does Deskavo do?", "I run a dental clinic, and we miss a lot of calls in the evening.",
-         "Mostly by phone. How much does it cost?", "Can somebody from your team call me back?", "My name is Sam Carter.",
-         "No, that's all. Thank you, goodbye."]
+# "|" is where the caller stops to think.
+LINES = ["Hi, what does Deskavo do?", "I run a dental clinic, | and we miss a lot of calls in the evening.",
+         "Um, | mostly by phone. | How much does it cost?", "Can somebody from your team | call me back?", "My name is | Sam Carter.",
+         "My number is four one six, | five five five, | zero one four two.", "No, that's all. Thank you, goodbye."]
+THINKING = 0.9  # seconds
 QUIET = b"\xff" * 160  # 20 ms of silence
 BYTES_PER_SECOND = 8000
 SLOW = 6  # seconds
@@ -33,7 +36,8 @@ class Caller:
 
     def __init__(self):
         self.inbox, self.speech = asyncio.Queue(), bytearray()
-        self.first = self.heard_until = self.last = None
+        self.heard_until = self.last = None
+        self.sounds = []  # when each piece of the agent's voice came, since the last answer
         self.over = False
 
     def says(self, **message):
@@ -49,7 +53,8 @@ class Caller:
     async def send_text(self, text):
         message, now = json.loads(text), time.monotonic()
         if message["event"] == "media":
-            self.first, self.last = self.first or now, now
+            self.last = now
+            self.sounds.append(now)
             self.heard_until = max(now, self.heard_until or 0) + len(base64.b64decode(message["media"]["payload"])) / BYTES_PER_SECOND
         elif message["event"] == "clear":
             self.heard_until = now
@@ -66,26 +71,28 @@ class Caller:
             await asyncio.sleep(max(0, at - time.monotonic()))
 
     async def answer(self, since):
-        """Seconds until the agent began to answer, once it has finished; None when it said nothing for 20 seconds."""
+        """(seconds until the agent answered, whether it spoke over the caller), once it has finished; None when it said
+        nothing for 20 seconds. since: when the caller stops speaking."""
         while not self.over:
             now = time.monotonic()
-            if self.first and now > self.heard_until + 1.5 and now > self.last + 2.5:
-                break
-            if not self.first and now > since + 20:
+            answered = any(t > since for t in self.sounds)
+            if (answered and now > self.heard_until + 1.5 and now > self.last + 2.5) or (not answered and now > since + 20):
                 break
             await asyncio.sleep(0.05)
-        began, self.first = self.first, None
-        return began and round(began - since, 1)
+        sounds, self.sounds = self.sounds, []
+        return next((round(t - since, 1) for t in sounds if t > since), None), any(t < since - 0.2 for t in sounds)
 
 
 class Hooks:
-    def __init__(self, caller):
-        self.caller, self.transcript = caller, []
+    def __init__(self, caller, listen=None):
+        self.caller, self.transcript, self.listen = caller, [], listen
 
     async def start(self, call, parameters, transcript):
         self.transcript = transcript
         prompt = receptionist_prompt("", HOURS, "America/Toronto", now_ms(), agent_name(DEFAULT_VOICE))
-        return receptionist_settings(prompt, greeting_for(None, agent_name(DEFAULT_VOICE))), {"call": call}
+        settings = receptionist_settings(prompt, greeting_for(None, agent_name(DEFAULT_VOICE)))
+        settings["agent"]["listen"]["provider"] = self.listen or settings["agent"]["listen"]["provider"]
+        return settings, {"call": call}
 
     async def function_call(self, name, args, context):
         if name == "end_call":
@@ -99,32 +106,43 @@ class Hooks:
         await self.caller.close()
 
     async def ended(self, context, transcript, reason):
-        print(f"  ended: {reason}")
+        self.reason = reason
 
 
-async def one_call(speech, key):
+async def one_call(speech, key, listen=None):
+    """Whether it went well, and what to print."""
     caller = Caller()
-    hooks = Hooks(caller)
+    hooks = Hooks(caller, listen)
     bridge = asyncio.create_task(Bridge(caller, lambda: open_deepgram(key), hooks).run())
-    began, delays = time.monotonic(), []
+    began, answers = time.monotonic(), []
     caller.says(event="start", start={"callSid": "check"})
     microphone = asyncio.create_task(caller.microphone())
-    delays.append(await caller.answer(began))
+    await caller.answer(began)
     for sound in speech:
         if caller.over:
             break
         caller.speech.extend(sound)
-        delays.append(await caller.answer(time.monotonic() + len(sound) / BYTES_PER_SECOND))
+        answers.append(await caller.answer(time.monotonic() + len(sound) / BYTES_PER_SECOND))
     if not caller.over:
         caller.says(event="stop")
         await asyncio.sleep(0.5)
         await caller.close()
     await asyncio.gather(bridge, microphone)
-    for turn in hooks.transcript:
-        print(f"  {turn['role']}: {turn['text']}")
-    print(f"  seconds until each answer: {delays}")
-    goodbye = delays.pop() if len(delays) == len(LINES) + 1 else 0  # the agent may leave the last word to the caller
-    return all(d is not None and d < SLOW for d in delays) and len(delays) == len(LINES) and (goodbye or 0) < SLOW
+    delays, over = [d for d, _ in answers], sum(o for _, o in answers)
+    lines = [f"  {turn['role']}: {turn['text']}" for turn in hooks.transcript]
+    lines += [f"  ended: {hooks.reason}", f"  seconds until each answer: {delays}, spoke over the caller: {over}"]
+    # The last answer is the goodbye, which the agent may leave to the caller.
+    return len(delays) == len(LINES) and all(d is not None and d < SLOW for d in delays[:-1]) and over <= 1, lines
+
+
+async def spoken(http, key, line):
+    """A line as phone sound, with the pauses in it."""
+    parts = []
+    for part in line.split("|"):
+        r = await http.post("https://api.deepgram.com/v1/speak?model=aura-2-orion-en&encoding=mulaw&sample_rate=8000&container=none",
+                            headers={"Authorization": f"Token {key}"}, json={"text": part.strip()})
+        parts.append(r.raise_for_status().content)
+    return (QUIET * int(THINKING * 50)).join(parts)
 
 
 async def main():
@@ -134,15 +152,12 @@ async def main():
     key = os.environ["DEEPGRAM_API_KEY"]
     calls = int(sys.argv[-1]) if sys.argv[-1].isdigit() else 1
     async with httpx.AsyncClient(timeout=30) as http:
-        speech = []
-        for line in LINES:
-            r = await http.post("https://api.deepgram.com/v1/speak?model=aura-2-orion-en&encoding=mulaw&sample_rate=8000&container=none",
-                                headers={"Authorization": f"Token {key}"}, json={"text": line})
-            speech.append(r.raise_for_status().content)
+        speech = [await spoken(http, key, line) for line in LINES]
     good = 0
     for n in range(calls):
-        print(f"call {n + 1}")
-        good += await one_call(speech, key)
+        well, lines = await one_call(speech, key)
+        print(f"call {n + 1}", *lines, sep="\n", flush=True)
+        good += well
     print(f"{good} of {calls} calls went well")
     sys.exit(good < calls)
 

@@ -202,6 +202,12 @@ RECEPTIONIST_FUNCTIONS = [
     _function("end_call", "End the call after saying goodbye."),
 ]
 
+# Flux tells a caller who has finished from one who stops to think or reads out a number, so the agent does not speak over them.
+# A higher threshold waits longer (Deepgram's own is 0.8); eager: it starts thinking of the answer before it is sure, so the
+# answers stay quick. Measured with voice_check.py (26 Dec 2026): over the caller 1 time a call, against 4 with nova-3.
+LISTEN = {"type": "deepgram", "model": "flux-general-en", "version": "v2", "keyterms": ["Deskavo", "Pulse Tech AI"],
+          "eot_threshold": 0.85, "eager_eot_threshold": 0.5}
+
 
 def receptionist_settings(prompt, greeting, model=None, voice=DEFAULT_VOICE):
     """Deepgram Voice Agent settings for one call (phone audio: μ-law 8 kHz both ways)."""
@@ -218,8 +224,7 @@ def receptionist_settings(prompt, greeting, model=None, voice=DEFAULT_VOICE):
             "output": {"encoding": "mulaw", "sample_rate": 8000, "container": "none"},
         },
         "agent": {
-            "listen": {"provider": {"type": "deepgram", "model": "nova-3", "smart_format": False,
-                                    "keyterms": ["Deskavo", "Pulse Tech AI"]}},
+            "listen": {"provider": LISTEN},
             # Tried in this order on every turn.
             "think": [think({"type": "google", "model": model or DEFAULT_THINK_MODEL}), think(BACKUP_THINK)],
             "speak": {"provider": {"type": "deepgram", "model": voice}},
