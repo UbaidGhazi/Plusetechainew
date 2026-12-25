@@ -381,7 +381,7 @@ const INTENTS = [
   ['number', [[w('keep (my|our|the) (number|no|phone)', '(current|existing|own|old|same) (number|no|phone)', 'phone number', 'new number', 'which number', 'twilio', 'number change'), 2]]],
   ['language', [[w('french', 'francais', 'parlez', 'vous', 'bilingual'), 3], [w('language', 'languages', 'english', 'urdu', 'spanish', 'arabic', 'hindi', 'punjabi', 'chinese'), 2], [w('speak'), 1]]],
   ['ai', [[w('are you (a |an )?(ai|robot|bot|real|human|person|machine|computer)', 'you (a |an )?(robot|bot|machine)', 'real person', 'is (this|it) (a |an )?(ai|bot|robot|human|real|person|recording)', '(tell|tells|say|says|know|knows)( \\w+)?( that)? (it is|its|you are|youre) (a |an )?(ai|robot|bot)', 'ai or (a )?(human|person|real)', 'human or (an? )?(ai|bot|robot)', 'talking to (a |an )?(ai|bot|robot|machine)'), 3]]],
-  ['person', [[w('(talk|speak|chat) (to|with) (a |an |the |your )?(human|person|someone|agent|sales|team|you guys|owner|manager|representative|real person)', 'real (person|human|people)', 'call me(?! (when|if))', 'your (phone |contact )?number', 'contact (number|details)', 'contact (me|you|someone|sales|the team)', 'sales (team|rep)', 'representative', 'manager', 'insaan'), 3]]],
+  ['person', [[w('(talk|speak|chat) (to|with) (a |an |the |your )?(human|person|someone|somebody|anyone|anybody|agent|sales|team|you guys|owner|manager|representative|real person)', '(someone|somebody|anyone|anybody|your team)( from your team)? (to )?call (me|us)', 'real (person|human|people)', 'call me(?! (when|if))', 'your (phone |contact )?number', 'contact (number|details)', 'contact (me|you|someone|sales|the team)', 'sales (team|rep)', 'representative', 'manager', 'insaan'), 3]]],
   // "What can you do?" alone is automation; "...for my business" is the business conversation.
   ['automate', [[w('automat\\w*', 'tasks', 'take over', 'handle (for me|everything)', 'kya kya kar\\w*'), 3], [w('(can|does|will) (it|you|deskavo) (answer|handle|reply)', 'what (will|can|would) (you|it) do', 'what (you|it) (will|can) do'), 2]]],
   ['different', [[w('chatbot', 'chat bot', 'different', 'difference', 'vs', 'versus', 'better than', 'compared?', 'answering service', 'call (center|centre)', 'like a bot', 'competitors?'), 2]]],
@@ -391,7 +391,7 @@ const INTENTS = [
   ['followup', [[w('follow ?ups?', 'follow', 'track\\w*', 'assign\\w*', 'owner', 'due', 'manage leads?', 'overdue', 'pipeline'), 2]]],
   ['booking', [[w('appointments?', 'appoint\\w*', 'bookings?', 'book', 'schedule', 'scheduling', 'reservations?', 'reserve', 'slots?'), 2], [w('confirm\\w*'), 1]]],
   ['setup', [[w('set ?up', 'install\\w*', 'onboard\\w*', 'how long', 'configure', 'integrat\\w*', 'go live', 'start using', 'kitna time', 'take to start', 'implementation', 'ready'), 2]]],
-  ['demo', [[w('(book|schedule|request|arrange|want|need|get|see) (a|the|my) (free )?demo'), 6], [w('demo', 'meeting', 'get started', 'sign ?up', 'how (do i|to|can i) (start|begin|join|buy|sign|get it)', 'buy', 'purchase', 'subscribe'), 2]]],
+  ['demo', [[w('(book|schedule|request|arrange|want|need|get|see) (a|the|my) (free )?demo'), 6], [w('demo', 'meeting', 'get started', 'sign ?up', 'how (do i|to|can i) (start|begin|join|buy|sign|get it)', 'buy', 'purchase', 'subscribe', 'what (should|do) (i|we) do (next|now)', 'whats next', 'next steps?'), 2]]],
   ['hours', [[w('hours?', 'night', 'nights', 'weekend', 'weekends', 'sunday', 'saturday', 'holiday', 'holidays', 'after hours', '24 ?7', '24', 'around the clock', 'late', 'closed', 'raat', 'always', 'anytime'), 1], [w('(emergency|urgent) calls?'), 2]]],
   ['channels', [[w('whatsapp', 'website', 'web', 'chat', 'channels?'), 1]]],
   ['catalog', [[w('catalog', 'catalogue', 'products?', 'services?', 'offer', 'offers', 'offering', 'sell', 'solutions?', 'packages?', 'plans?', 'options', 'kya kya', 'features'), 1], [w('what (do|does) you (offer|sell|have)'), 2]]],
@@ -747,6 +747,8 @@ function bizAnswer(ctx) {
   return { ctx: { ...ctx, told: key, awaiting: 'problem' }, ids: [`biz-${key}`] }
 }
 
+const gaveDay = (raw, now) => Boolean(parseWhen(raw, now).date)
+
 /** The next question after the problem, then after how they handle it today, up to the plan. */
 function discover(ctx, t) {
   const heard = { ...ctx, misses: 0, offtopic: 0, channels: [...new Set([...ctx.channels, ...(ALL.test(t) && !NAMED.test(t) ? [] : channelsIn(t))])] }
@@ -794,6 +796,9 @@ function handle(ctx, raw, t, best, now = new Date()) {
       return { ctx: { ...base, awaiting: 'idea-look' }, ids: [`idea-${base.biz ?? 'other'}`] }
     case 'unified':
       return base.awaiting === 'channel' ? solution(base, channelsIn(t)) : recommend(base, channelsIn(t))
+    case 'demo':
+    case 'person':
+      return { ctx: { ...base, awaiting: 'demo-time' }, ids: [best.id] }
     case 'book-start':
       return startBooking(base, raw, now)
     case 'booking':
@@ -866,7 +871,8 @@ export function reply(ctx, raw, now = new Date()) {
   else if (DOMAIN.test(t)) {
     const misses = ctx.misses + 1
     out = { ctx: { ...ctx, misses, awaiting: null }, ids: [misses >= 2 ? 'unclear2' : 'unclear'] }
-  } else {
+  } else if (ctx.awaiting === 'demo-time' && gaveDay(raw, now)) out = handle(ctx, raw, t, { id: 'demo' }, now) // "tomorrow at 3" after "tap Request a demo": the team picks the time
+  else {
     const offtopic = ctx.offtopic + 1
     out = { ctx: { ...ctx, offtopic, awaiting: null }, ids: [offtopic >= 3 ? 'offtopic-again' : 'offtopic'] }
   }

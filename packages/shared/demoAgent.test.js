@@ -93,6 +93,12 @@ describe('demo agent: outside Deskavo', () => {
     expect(ask(q)).toEqual(['offtopic'])
   })
 
+  it('understands a day given after "Request a demo", "somebody" and "what next"', () => {
+    expect(talk('I want to book a demo', 'tomorrow at 3 pm').map((x) => x.ids)).toEqual([['demo'], ['demo']])
+    expect(talk('can I talk to somebody')[0].ids).toEqual(['person'])
+    expect(talk('okay so what should I do next')[0].ids).toEqual(['demo'])
+  })
+
   it('never answers with a pass-it-on line, and stops after the third off-topic question', () => {
     const r = talk('tell me a joke', 'weather today', 'who won the match')
     expect(r.map((x) => x.ids[0])).toEqual(['offtopic', 'offtopic', 'offtopic-again'])
