@@ -2,6 +2,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from psycopg.conninfo import conninfo_to_dict
 
 from app.auth.guard import Rate
 from app.auth.sessions import SESSION_IDLE_MS, SESSION_MAX_MS
@@ -35,6 +36,9 @@ def test_prices_read_as_on_the_website():
 def test_a_remote_database_is_always_checked_over_tls():
     assert "sslmode=verify-full&sslrootcert=ca.crt" in connection_url("postgres://u:p@db.example.com/x?sslmode=disable", "ca.crt")
     assert connection_url("postgres://u:p@127.0.0.1/x").endswith("sslmode=disable")
+    for password in ("p@ss:w%40rd", "p%40ss%3Aw%40rd"):  # typed as it is, or already escaped
+        parts = conninfo_to_dict(connection_url(f"postgres://u.x:{password}@db.example.com:5432/x"))
+        assert (parts["user"], parts["password"], parts["host"], parts["port"]) == ("u.x", "p@ss:w@rd", "db.example.com", "5432")
 
 
 async def test_health_unknown_routes_and_bad_methods(client_for):

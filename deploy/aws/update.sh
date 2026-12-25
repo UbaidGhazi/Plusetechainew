@@ -56,7 +56,7 @@ main() {
     dpkg -s python3-venv >/dev/null 2>&1 || { apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-venv; }
     as_app python3 -m venv apps/server/.venv
     as_app apps/server/.venv/bin/pip install --quiet --no-cache-dir --only-binary :all: -r apps/server/requirements.txt
-    (cd apps/server && as_app .venv/bin/python -c 'import app.__main__')
+    (cd apps/server && as_app .venv/bin/python -m app --env-file /etc/deskavo/api.env --check)
     install -m 644 deploy/aws/deskavo-api.service /etc/systemd/system/deskavo-api.service
     systemctl daemon-reload
   fi

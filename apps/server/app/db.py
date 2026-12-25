@@ -10,7 +10,7 @@ import json
 from contextlib import asynccontextmanager
 from datetime import date, datetime
 from pathlib import Path
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
 
 import psycopg
 from psycopg.rows import dict_row
@@ -55,7 +55,10 @@ def connection_url(url: str, ca_file: str | None = None) -> str:
         query.append(("sslmode", "disable"))
     else:
         query += [("sslmode", "verify-full"), ("sslrootcert", ca_file or "system")]
-    return urlunsplit(parts._replace(query=urlencode(query)))
+    # Postgres' own client ends the password at the first "@"; a password may hold one, so it is written as %40.
+    login, at, host = parts.netloc.rpartition("@")
+    login = ":".join(quote(unquote(part), safe="") for part in login.split(":", 1))
+    return urlunsplit(parts._replace(netloc=login + at + host, query=urlencode(query)))
 
 
 class Queries:

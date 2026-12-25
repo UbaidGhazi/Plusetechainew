@@ -162,12 +162,16 @@ async def main():
         sys.exit(f"Not set: {', '.join(missing)}.")
     db = await open_db(env["DATABASE_URL"], env.get("DATABASE_CA_FILE") or None)
     try:
-        await migrate(db)
         async with httpx.AsyncClient() as http:
             try:
                 settings = settings_from_env(env, db, http)
             except ValueError as err:
                 sys.exit(str(err))
+            if "--check" in sys.argv:  # before an update switches to this version: changes nothing
+                await db.query("select 1")
+                print("The settings and the database are fine.")
+                return
+            await migrate(db)
             await serve(env, settings)
     finally:
         await db.close()

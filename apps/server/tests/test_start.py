@@ -67,6 +67,8 @@ async def test_it_starts_answers_and_stops(postgres):
         port = s.getsockname()[1]
     env = {**{k: v for k, v in os.environ.items() if k in ("PATH", "SYSTEMROOT", "TEMP", "TMP", "HOME", "USERPROFILE")},
            "DATABASE_URL": database(uri, "started"), "INQUIRY_BUSINESS_ID": PULSE, "PY_API_PORT": str(port), **PHONE}
+    check = await asyncio.to_thread(subprocess.run, [sys.executable, "-m", "app", "--check"], env=env, capture_output=True)
+    assert check.returncode == 0 and b"are fine" in check.stdout
     server = subprocess.Popen(  # noqa: ASYNC220
         [sys.executable, "-m", "app"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:
