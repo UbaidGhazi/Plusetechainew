@@ -280,7 +280,7 @@ class Bridge:
                     self.stream = {"streamSid": begin["streamSid"]}
                 start(self._start(begin), "voice: call")
             case "media" if payload := (message.get("media") or {}).get("payload"):
-                frame = base64.b64decode(payload)
+                frame = base64.b64decode(payload + "=" * (-len(payload) % 4))
                 if self.ready:
                     await self._to_agent(frame)
                 elif len(self.queued) < MAX_QUEUED_FRAMES:

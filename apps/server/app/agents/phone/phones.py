@@ -109,8 +109,10 @@ class Twilio(Phone):
 
 
 def _decoded(text):
+    """base64, with or without the "=" at its end: the Telnyx key is often copied without it."""
+    text = (text or "").strip().rstrip("=")
     try:
-        return base64.b64decode(text or "", validate=True)
+        return base64.b64decode(text + "=" * (-len(text) % 4), validate=True)
     except ValueError:
         return b""
 

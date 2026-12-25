@@ -169,6 +169,8 @@ async def main():
                 sys.exit(str(err))
             if "--check" in sys.argv:  # before an update switches to this version: changes nothing
                 await db.query("select 1")
+                if env.get("TELNYX_API_KEY") and not (settings.phone_agent and settings.phone_agent.phone):
+                    sys.exit("The phone line would be off with these settings.")
                 print("The settings and the database are fine.")
                 return
             await migrate(db)

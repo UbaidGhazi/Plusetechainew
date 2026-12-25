@@ -29,6 +29,7 @@ def test_the_phone_agent_needs_its_keys():
     agent = phone_agent_from_env({**PHONE, "TELNYX_API_KEY": "t", "TELNYX_PUBLIC_KEY": KEY, "VOICE_BLOCKED_NUMBERS": "+1 555 010 0100, ,x",
                                   "VOICE_MAX_CALL_MINUTES": "1"}, None)
     assert isinstance(agent.phone, Telnyx) and agent.blocked_numbers == ("+15550100100",) and agent.max_seconds == 120
+    assert phone_agent_from_env({**PHONE, "TELNYX_API_KEY": "t", "TELNYX_PUBLIC_KEY": KEY.rstrip("=")}, None).phone  # often copied so
     assert phone_agent_from_env({**PHONE, "TELNYX_API_KEY": "t", "TELNYX_PUBLIC_KEY": "bad"}, None).phone is None  # calls stay off
     assert isinstance(phone_agent_from_env({**PHONE, "TWILIO_ACCOUNT_SID": "a", "TWILIO_AUTH_TOKEN": "b"}, None).phone, Twilio)
 
@@ -69,6 +70,9 @@ async def test_it_starts_answers_and_stops(postgres):
            "DATABASE_URL": database(uri, "started"), "INQUIRY_BUSINESS_ID": PULSE, "PY_API_PORT": str(port), **PHONE}
     check = await asyncio.to_thread(subprocess.run, [sys.executable, "-m", "app", "--check"], env=env, capture_output=True)
     assert check.returncode == 0 and b"are fine" in check.stdout
+    bad = {**env, "TELNYX_API_KEY": "t", "TELNYX_PUBLIC_KEY": "bad"}
+    check = await asyncio.to_thread(subprocess.run, [sys.executable, "-m", "app", "--check"], env=bad, capture_output=True)
+    assert check.returncode == 1 and b"phone line would be off" in check.stderr
     server = subprocess.Popen(  # noqa: ASYNC220
         [sys.executable, "-m", "app"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:
