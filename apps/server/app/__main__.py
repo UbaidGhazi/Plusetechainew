@@ -27,10 +27,17 @@ MAIL_PREVIEW = Path(__file__).resolve().parents[3] / ".data" / "mail-preview"
 
 
 def read_env_file(path):
+    """As Node's --env-file reads it: of a name given twice the last counts, and the real environment comes before both."""
+    found = {}
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         name, sep, value = line.partition("=")
-        if sep and not line.lstrip().startswith("#"):
-            os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
+        if not sep or line.lstrip().startswith("#"):
+            continue
+        value = value.strip()
+        quoted = value[:1] in ("'", '"') and value.find(value[0], 1) > 0
+        found[name.strip()] = value[1:value.find(value[0], 1)] if quoted else value.partition("#")[0].strip()
+    for name, value in found.items():
+        os.environ.setdefault(name, value)
 
 
 def set_up_logs():

@@ -1,6 +1,7 @@
 """python -m app, as the service runs it: settings from the environment, timers, and a clean stop."""
 
 import asyncio
+import json
 import os
 import socket
 import subprocess
@@ -10,13 +11,14 @@ import time
 import httpx
 import pytest
 
-from app.__main__ import MAIL_PREVIEW, jobs, phone_agent_from_env, settings_from_env
+from app.__main__ import MAIL_PREVIEW, jobs, phone_agent_from_env, read_env_file, settings_from_env
 from app.agents.phone.phones import Telnyx, Twilio
 from app.main import build_app
 from demo import database
 
 from .conftest import PULSE
 
+NODE_ENV_ONLY = dict(os.environ)
 KEY = "A" * 43 + "="
 PHONE = {"DEEPGRAM_API_KEY": "d", "GEMINI_API_KEY": "g", "VOICE_WEBHOOK_SECRET": "s"}
 
@@ -29,6 +31,17 @@ def test_the_phone_agent_needs_its_keys():
     assert isinstance(agent.phone, Telnyx) and agent.blocked_numbers == ("+15550100100",) and agent.max_seconds == 120
     assert phone_agent_from_env({**PHONE, "TELNYX_API_KEY": "t", "TELNYX_PUBLIC_KEY": "bad"}, None).phone is None  # calls stay off
     assert isinstance(phone_agent_from_env({**PHONE, "TWILIO_ACCOUNT_SID": "a", "TWILIO_AUTH_TOKEN": "b"}, None).phone, Twilio)
+
+
+def test_the_settings_file_is_read_as_node_reads_it(tmp_path, monkeypatch):
+    file = tmp_path / "api.env"
+    file.write_text("# T_A=no\nT_A=\nT_B=one # why\nT_C='a # b' # why\nT_D=file\nT_A=postgres://x/y?z=1\nT_E=\n", encoding="utf-8")
+    monkeypatch.setattr(os, "environ", {"T_D": "real"})
+    read_env_file(file)
+    assert os.environ == {"T_A": "postgres://x/y?z=1", "T_B": "one", "T_C": "a # b", "T_D": "real", "T_E": ""}
+    env = {k: v for k, v in os.environ.items() if k != "T_D"} | {"T_D": "file"}
+    out = subprocess.run(["node", f"--env-file={file}", "-p", "JSON.stringify(process.env)"], capture_output=True, env=NODE_ENV_ONLY)
+    assert {k: v for k, v in json.loads(out.stdout).items() if k.startswith("T_")} == env
 
 
 async def test_settings_and_jobs(db):
