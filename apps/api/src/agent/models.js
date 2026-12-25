@@ -128,26 +128,32 @@ export function createFakeChatModel(respond) {
  * Gemini's chat model with structured output: the reply must match the zod schema or it fails.
  * "Busy" answers (429, 500, 503) are tried once more after a short pause, within the same time limit.
  */
-export function createGeminiChatModel({ apiKey, model = 'gemini-3.5-flash-lite', fetchImpl = fetch, timeoutMs = 8_000, retryDelayMs = 400 }) {
+export function createGeminiChatModel({ apiKey, model = 'gemini-3.5-flash-lite', fetchImpl = fetch, timeoutMs = 6_000, retryDelayMs = 400 }) {
   return {
     name: 'gemini',
     model,
-    async generate({ system, input, schema, maxOutputTokens = 1024 }) {
-      const signal = AbortSignal.timeout(timeoutMs)
+    /** file: { mime, data (base64) }, read together with the input. */
+    async generate({ system, input, schema, maxOutputTokens = 1024, file = null }) {
+      const signal = AbortSignal.timeout(file ? 20_000 : timeoutMs)
       const call = () => fetchImpl(`${GEMINI}${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         signal,
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }] }],
+          contents: [{ role: 'user', parts: [{ text: JSON.stringify(input) }, ...(file ? [{ inlineData: { mimeType: file.mime, data: file.data } }] : [])] }],
           generationConfig: {
             temperature: 0.2,
             maxOutputTokens,
+            // Short answers from given text need no long thinking: about 1 second instead of 2.5 (measured 25 Dec 2026).
+            ...(model.startsWith('gemini-3') ? { thinkingConfig: { thinkingLevel: 'minimal' } } : {}),
             responseMimeType: 'application/json',
             responseJsonSchema: z.toJSONSchema(schema),
           },
         }),
+      }).catch((err) => {
+        if (signal.aborted) throw err
+        return { ok: false, status: 503 } // the connection dropped: like "busy", tried once more
       })
       let res = await call()
       if ([429, 500, 503].includes(res.status)) {

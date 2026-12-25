@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { SITE_ASSISTANT } from '@pulse/shared'
 import { SiteAssistant } from './SiteAssistant.jsx'
 import AssistantPanel from './AssistantPanel.jsx'
-import { ASSISTANT_COPY, assistantReply, scriptedSiteReply } from './assistantEngine.js'
+import { ASSISTANT_COPY, assistantReply, scriptedSiteReply, sendFile } from './assistantEngine.js'
 
 afterEach(() => {
   delete window.webkitSpeechRecognition
@@ -66,7 +66,7 @@ describe('Deskavo assistant chat', () => {
     const button = screen.getByRole('button', { name: 'Chat with the Deskavo assistant' })
     expect(button).toHaveAttribute('aria-expanded', 'false')
     await user.click(button)
-    const panel = await screen.findByRole('dialog', { name: 'Deskavo' })
+    const panel = await screen.findByRole('dialog', { name: ASSISTANT_COPY.name })
     expect(within(panel).getByText(ASSISTANT_COPY.greeting)).toBeInTheDocument()
     expect(within(panel).getByText(ASSISTANT_COPY.status)).toBeInTheDocument()
     await waitFor(() => expect(within(panel).getByLabelText('Your question')).toHaveFocus())
@@ -139,18 +139,55 @@ describe('Deskavo assistant chat', () => {
     expect(await assistantReply('hi', { sessionId: crypto.randomUUID() })).toEqual({ kind: 'answer', text: 'Hi.' })
   })
 
-  it('shows an attached picture in the chat only, and the assistant says it cannot open files', async () => {
+  it('shows an attached picture in the chat and the agent’s answer to it', async () => {
     const user = userEvent.setup({ applyAccept: false })
     URL.createObjectURL = vi.fn(() => 'blob:preview')
     URL.revokeObjectURL = vi.fn()
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    const { getReply } = renderPanel()
+    const getFileReply = vi.fn(async () => ({ kind: 'answer', text: 'That looks like a kitchen showroom.' }))
+    renderPanel({ getFileReply })
     const file = new File(['img'], 'kitchen.png', { type: 'image/png' })
     await user.upload(document.querySelector('input[type="file"]'), file)
     expect(screen.getByRole('img', { name: 'Attached picture: kitchen.png' })).toHaveAttribute('src', 'blob:preview')
-    expect(screen.getByText(ASSISTANT_COPY.file)).toBeInTheDocument()
-    expect(getReply).not.toHaveBeenCalled()
-    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(await screen.findByText('That looks like a kitchen showroom.')).toBeInTheDocument()
+    expect(getFileReply).toHaveBeenCalledWith(file, { sessionId: expect.any(String) })
+    await user.upload(document.querySelector('input[type="file"]'), new File(['x'], 'a.docx', { type: 'application/msword' }))
+    expect(screen.getByText(/I can read pictures/)).toBeInTheDocument()
+    expect(getFileReply).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends a file to the agent; without the API it asks for a few words instead', async () => {
+    const file = new File(['menu'], 'menu.txt', { type: 'text/plain' })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('', { status: 404 }))
+    expect((await sendFile(file, { sessionId: 's' })).text).toBe(ASSISTANT_COPY.file)
+    expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).toMatchObject({ name: 'menu.txt', mime: 'text/plain', data: btoa('menu') })
+  })
+
+  it('a spoken question is recorded, written down, sent, and its answer read aloud', async () => {
+    let recorder
+    const track = { stop: vi.fn() }
+    vi.stubGlobal('MediaRecorder', class {
+      constructor() { recorder = this; this.state = 'inactive'; this.mimeType = 'audio/webm' }
+      start() { this.state = 'recording' }
+      stop() { this.state = 'inactive'; this.ondataavailable({ data: new Blob(['a']) }); this.onstop() }
+    })
+    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(text) { this.text = text } })
+    vi.stubGlobal('speechSynthesis', { speak: vi.fn(), cancel: vi.fn() })
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [track] }) } })
+    try {
+      const user = userEvent.setup()
+      const hear = vi.fn(async () => ({ text: 'I run a bakery', language: 'en' }))
+      const { getReply } = renderPanel({ hear, getReply: vi.fn(async () => ({ kind: 'answer', text: 'A bakery, lovely.' })) })
+      await user.click(screen.getByRole('button', { name: 'Speak your question' }))
+      await waitFor(() => expect(recorder?.state).toBe('recording'))
+      await user.click(screen.getByRole('button', { name: 'Stop listening' }))
+      expect(await screen.findByText('A bakery, lovely.')).toBeInTheDocument()
+      expect(getReply.mock.calls[0][0]).toBe('I run a bakery')
+      expect(track.stop).toHaveBeenCalled()
+      expect(window.speechSynthesis.speak.mock.calls[0][0].text).toBe('A bakery, lovely.')
+    } finally {
+      vi.unstubAllGlobals()
+      delete navigator.mediaDevices
+    }
   })
 
   it('refuses a file over 5 MB', async () => {

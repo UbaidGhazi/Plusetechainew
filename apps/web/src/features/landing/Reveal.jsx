@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { cx } from '../../lib/cx.js'
+import { useHydrated } from '../../lib/useHydrated.js'
 
 // Spec 5: reveal on scroll once, at 20% visibility. Content stays visible when animation can't
 // run (no IntersectionObserver) or isn't wanted (reduced motion): then nothing is ever hidden.
@@ -11,7 +12,20 @@ const canAnimate = () =>
 // margin: an IntersectionObserver rootMargin, for content that should wait until it is higher on screen.
 export function Reveal({ as: Tag = 'div', index = 0, margin, className, style, children, ...rest }) {
   const ref = useRef(null)
-  const [state, setState] = useState(() => (canAnimate() ? 'waiting' : 'static'))
+  const hydrated = useHydrated()
+  const [state, setState] = useState(() => (hydrated && canAnimate() ? 'waiting' : 'static'))
+
+  // On the ready-made landing page everything starts visible: only what is still below the screen waits.
+  const [takenOver] = useState(!hydrated)
+  useEffect(() => {
+    if (!takenOver || !canAnimate()) return
+    const io = new IntersectionObserver(([entry]) => {
+      if (entry.boundingClientRect.top > window.innerHeight) setState('waiting')
+      io.disconnect()
+    })
+    io.observe(ref.current)
+    return () => io.disconnect()
+  }, [takenOver])
 
   useEffect(() => {
     if (state !== 'waiting') return

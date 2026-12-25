@@ -1,10 +1,13 @@
-import { PLANS, nextBusinessDay, todayIn } from '@pulse/shared'
+import { COMPLAINT_NEXT_ACTION, PLANS, nextBusinessDay, todayIn } from '@pulse/shared'
+import { addNote, digits, joinLead, lockCustomer, sameCustomer } from '../customerLeads.js'
 import { enqueueNotifications, staffOf } from '../notifications.js'
 
 // Delivers the website agent's outbox (docs/agent.md, step 5): each demo request, appointment request
 // or "talk to a person" becomes one lead in the business's dashboard, with a short summary of the chat, and the
 // business's staff get an alert, all in one transaction.
 //
+// - One customer, one open lead: a visitor who already has an open lead (from a call, WhatsApp, a form or
+//   an earlier chat) gets no second one. The request goes on that lead (customerLeads.js), and the team is told.
 // - Exactly one lead per request: the outbox row's id is the lead's idempotency key, so a retry after
 //   a crash finds the lead instead of making a second one.
 // - A failure is retried with a growing delay; after MAX_ATTEMPTS the row waits in "review" and the
@@ -33,6 +36,7 @@ export function leadSummary(payload, questions = []) {
     const use = [r.channels?.length && `uses ${r.channels.join(', ')}`, r.calls != null && `about ${r.calls} call minutes a month`, r.chats != null && `about ${r.chats} chats a month`].filter(Boolean).join('; ')
     lines.push(`Recommended: ${r.planCodes.map(planName).join(' + ')}${use ? ` (${use})` : ''}`)
   }
+  if (payload.told) lines.push(`Told us: "${payload.told}"`)
   if (payload.topics?.length) lines.push(`Asked about: ${payload.topics.join(', ')}`)
   if (questions.length) lines.push(`Questions: ${questions.map((q) => `"${q}"`).join(' ')}`)
   if (payload.locale === 'fr') lines.push('Language: French')
@@ -64,25 +68,34 @@ export function createAgentOutbox({ db, notifier = null, leadMailer = null, now 
       let leadId = existing.rows[0]?.id
       if (!leadId) {
         const { rows: [b] } = await tx.query('select tenant_id, time_zone from businesses where id = $1', [row.business_id])
-        const { rows: [lead] } = await tx.query(
-          `insert into leads (business_id, channel, contact_name, contact_email, contact_phone, request,
-                              status, next_action, due_date, idempotency_key)
-           values ($1, 'chat', $2, $3, $4, $5, 'new', $6, $7, $8)
-           returning id`,
-          [
-            row.business_id, p.name, p.email ?? null, p.phone ?? null, request,
-            NEXT_ACTION[p.kind] ?? NEXT_ACTION.demo_request,
-            nextBusinessDay(todayIn(b.time_zone)), row.id,
-          ],
-        )
-        leadId = lead.id
+        const due = nextBusinessDay(todayIn(b.time_zone))
+        const nextAction = NEXT_ACTION[p.kind] ?? NEXT_ACTION.demo_request
+        await lockCustomer(tx, row.business_id, digits(p.phone) ?? p.email ?? row.id)
+        const known = await sameCustomer(tx, { businessId: row.business_id, phones: [p.phone], email: p.email ?? null })
+        const again = Boolean(known?.open)
+        if (again) {
+          leadId = known.id
+          // A complaint stays on top; a wish to talk to someone is one more message on a request that stands.
+          const replaces = p.kind !== 'handoff' && known.next_action !== COMPLAINT_NEXT_ACTION
+          await joinLead(tx, known, { contact: p, request, nextAction, due, replaces, how: 'wrote again in the website chat' })
+        } else {
+          const { rows: [lead] } = await tx.query(
+            `insert into leads (business_id, channel, contact_name, contact_email, contact_phone, request,
+                                status, next_action, due_date, idempotency_key)
+             values ($1, 'chat', $2, $3, $4, $5, 'new', $6, $7, $8)
+             returning id`,
+            [row.business_id, p.name, p.email ?? null, p.phone ?? null, request, nextAction, due, row.id],
+          )
+          leadId = lead.id
+          if (known) await addNote(tx, leadId, `This customer has an earlier lead: ${known.ref}.`)
+        }
         await tx.query(
           `insert into activity_log (tenant_id, business_id, action, entity_type, entity_id, details)
-           values ($1, $2, 'lead.created', 'lead', $3, $4)`,
-          [b.tenant_id, row.business_id, leadId, JSON.stringify({ channel: 'chat', source: 'website_agent', kind: p.kind, consent: true, plans: p.recommendation?.planCodes ?? [] })],
+           values ($1, $2, $3, 'lead', $4, $5)`,
+          [b.tenant_id, row.business_id, again ? 'lead.called_again' : 'lead.created', leadId, JSON.stringify({ channel: 'chat', source: 'website_agent', kind: p.kind, consent: true, plans: p.recommendation?.planCodes ?? [] })],
         )
         await enqueueNotifications(tx, { userIds: await staffOf(tx, row.business_id), kind: 'lead.new', leadId, businessId: row.business_id })
-        await leadMailer?.enqueue(tx, { leadId, businessId: row.business_id, kind: p.kind })
+        await leadMailer?.enqueue(tx, { leadId, businessId: row.business_id, kind: p.kind, again })
       }
       await tx.query(`update agent_outbox set status = 'delivered', lead_id = $2, attempts = attempts + 1, last_error = null where id = $1`, [row.id, leadId])
       return leadId

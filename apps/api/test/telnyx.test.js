@@ -231,12 +231,19 @@ describe('calls through Telnyx', () => {
     const path = (pattern) => texml.match(pattern)[1].replace('https://voice.example.test', '')
 
     const briefing = await post(path(/<Number url="([^"]+)"/), { CallSid: 'v3:child' })
-    expect(briefing.body).toMatch(/<Gather numDigits="1" timeout="1"><Say>Deskavo A I call\. The caller wants: pricing\..*<\/Say><\/Gather>/)
+    expect(briefing.body).toMatch(/<Gather numDigits="1" timeout="6" action="[^"]+" method="POST"><Say>Deskavo A I call\. The caller wants: pricing\. Press 1 to take the call\.<\/Say><\/Gather><Hangup\/>/)
+    const accept = briefing.body.match(/action="([^"]+)"/)[1].replace('https://voice.example.test', '')
 
     const result = path(/action="([^"]+)"/)
     const missed = await post(result, { AccountSid: 'acc-1', CallSid: 'v3:transfer', DialCallStatus: 'no-answer' })
     const back = missed.body.match(/name="token" value="([^"]+)"/)[1]
     expect(verifyCallToken(SECRET, back, { now: NOW })).toMatchObject({ c: 'v3:transfer', r: 'no_answer', a: 'acc-1' })
+    // A voicemail picks up and nobody presses 1: Telnyx calls that completed, the caller still comes back.
+    const voicemail = await post(result, { AccountSid: 'acc-1', CallSid: 'v3:transfer', DialCallStatus: 'completed' })
+    expect(voicemail.body).toContain('<Stream')
+    expect((await post(accept, { CallSid: 'v3:child', Digits: '5' })).body).toContain('<Hangup/>')
+    // A person presses 1: connected, and the call ends with them.
+    expect((await post(accept, { CallSid: 'v3:child', Digits: '1' })).body).toContain('<Response></Response>')
     expect((await post(result, { AccountSid: 'acc-1', CallSid: 'v3:transfer', DialCallStatus: 'completed' })).body).toContain('<Hangup/>')
   })
 })

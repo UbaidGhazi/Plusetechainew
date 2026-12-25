@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 // The Deskavo assistant on Deskavo's own public pages, against the production build and the real
-// API: Deskavo's website agent with local search and no AI (docs/agent.md). Desktop and 360 px.
+// API: Deskavo's website agent with local search and no AI. Desktop and 360 px.
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -14,8 +14,8 @@ test('answers from Deskavo’s approved answers, points pricing to /pricing and 
   test.setTimeout(60_000)
   await page.goto('/subscriptions')
   await launcher(page).click()
-  const panel = page.getByRole('dialog', { name: 'Deskavo' })
-  await expect(panel.getByText('How can I help you today?')).toBeVisible()
+  const panel = page.getByRole('dialog', { name: 'Trisha' })
+  await expect(panel.getByText('What kind of business do you run?', { exact: false })).toBeVisible()
   const box = panel.getByRole('textbox', { name: 'Your question' })
   await expect(box).toBeFocused()
 

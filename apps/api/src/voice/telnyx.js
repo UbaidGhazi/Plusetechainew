@@ -32,8 +32,6 @@ export const texml = {
    */
   stream: (wssUrl, token, droppedUrl) =>
     `<?xml version="1.0" encoding="UTF-8"?><Response><Connect><Stream url="${xml(`${wssUrl}?token=${encodeURIComponent(token)}`)}" codec="PCMU" bidirectionalMode="rtp" bidirectionalCodec="PCMU" enableReconnect="false"><Parameter name="token" value="${xml(token)}"/></Stream></Connect>${afterStream(droppedUrl)}</Response>`,
-  /** On Telnyx the document a staff member hears may only hold <Gather> and <Hangup>. */
-  briefing: (reason) => twiml.briefing(reason).replace('<Say>', '<Gather numDigits="1" timeout="1"><Say>').replace('</Say>', '</Say></Gather>'),
 }
 
 export function createTelnyxPhone({ apiKey, publicKey, phone = null, fetchImpl = fetch }) {

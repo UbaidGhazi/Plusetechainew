@@ -1,7 +1,8 @@
 import { PLANS, formatCad, hoursInWords } from '@pulse/shared'
 import { VOICES } from '@pulse/shared/siteCopy/freeDemos.js'
 import { NEVER_IN_KNOWLEDGE } from '../agent/knowledge.js'
-import { industriesForCall } from './industries.js'
+import { hoursOrDefault, openState } from '../hours.js'
+import { SELLING, industriesForCall } from '../training.js'
 
 // Deskavo's AI receptionist: what it knows and how it talks (docs/ai-receptionist-plan.md, step 3).
 //
@@ -9,10 +10,6 @@ import { industriesForCall } from './industries.js'
 // so a price changed on the pricing page changes what the phone agent says. Nothing is typed here
 // that the approved knowledge does not hold, apart from how to behave on a call.
 
-/** Deskavo's team hours when the business has none set: Monday to Friday, 9 am to 6 pm. */
-export const DEFAULT_HOURS = Object.freeze(
-  Object.fromEntries(['mon', 'tue', 'wed', 'thu', 'fri'].map((d) => [d, { open: '09:00', close: '18:00' }])),
-)
 export const DEFAULT_VOICE = 'aura-2-helena-en' // caring, natural: chosen over Thalia for a front desk
 const nameOf = (key) => VOICES.find((v) => v.key === key).name
 /** The four voices an admin can pick from (Deepgram Aura-2, English), in the order shown, named as on the website. */
@@ -37,40 +34,6 @@ const MAX_KNOWLEDGE_CHARS = 18_000 // keeps every turn quick; the most useful pa
 const MAX_PROMPT_CHARS = 24_500
 const MAX_SO_FAR_CHARS = 3_000
 const KIND_ORDER = ['plan', 'about', 'faq', 'policy', 'page']
-const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
-const DAY_NAMES = { sun: 'Sunday', mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday' }
-
-function localParts(timeZone, now) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', { timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-      .formatToParts(now)
-      .map((p) => [p.type, p.value]),
-  )
-  return { day: parts.weekday.toLowerCase().slice(0, 3), minutes: Number(parts.hour) * 60 + Number(parts.minute) }
-}
-const toMinutes = (hhmm) => {
-  const [h, m] = hhmm.split(':').map(Number)
-  return h * 60 + m
-}
-const clockWords = (hhmm) => {
-  const [h, m] = hhmm.split(':').map(Number)
-  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`
-}
-
-/** Whether the team is open now, and when it next opens ("tomorrow at 9 am", "Monday at 9 am"). */
-export function openState(hours, timeZone, now = new Date()) {
-  const h = hours && Object.keys(hours).length ? hours : DEFAULT_HOURS
-  const { day, minutes } = localParts(timeZone, now)
-  const today = h[day]
-  if (today && minutes >= toMinutes(today.open) && minutes < toMinutes(today.close)) return { open: true, closesAt: clockWords(today.close) }
-  if (today && minutes < toMinutes(today.open)) return { open: false, nextOpen: `today at ${clockWords(today.open)}` }
-  const start = DAYS.indexOf(day)
-  for (let i = 1; i <= 7; i++) {
-    const d = DAYS[(start + i) % 7]
-    if (h[d]) return { open: false, nextOpen: `${i === 1 ? 'tomorrow' : DAY_NAMES[d]} at ${clockWords(h[d].open)}` }
-  }
-  return { open: false, nextOpen: null }
-}
 
 /** The plans as the agent says them: live ones with prices, coming-soon ones by name only. */
 export function plansForCall(plans = PLANS) {
@@ -102,7 +65,7 @@ export function knowledgeForCall(passages = []) {
 /** The system prompt for one call. */
 export function receptionistPrompt({ name = null, seesNumber = false, knowledge, hours, timeZone, now = new Date(), soFar = [] }) {
   const state = openState(hours, timeZone, now)
-  const hoursText = hoursInWords(hours && Object.keys(hours).length ? hours : DEFAULT_HOURS)
+  const hoursText = hoursInWords(hoursOrDefault(hours))
   const nowText = new Intl.DateTimeFormat('en-CA', { timeZone, weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(now)
   const before = soFar.map((l) => `${l.role === 'caller' ? 'Caller' : 'You'}: ${l.text}`).join('\n').slice(-MAX_SO_FAR_CHARS)
   const instructions = `You are ${name ? `${name}, ` : ''}the AI receptionist for Deskavo by Pulse Tech AI, answering a live phone call.${name ? ` Your name is ${name}: say it if asked, always as an AI, never as a person.` : ''}
@@ -126,14 +89,14 @@ WHAT YOU MAY SAY
 - Never ask for card numbers, passwords or health details. If a caller starts giving them, stop them kindly.
 
 HOW A CALL GOES
-You are a business consultant, not an order taker: sell the business result first, the technology second. Never put more than one question in a reply, not even two joined by "and"; wait for the answer, then ask the next.
-1. Learn what the business does, then where it is losing customers, money or time, then how the team handles it now: one of these per reply, skipping what they have already told you.
-2. Say in one sentence how Deskavo helps with exactly that, then recommend a plan with suggest_plan. Say what it changes for them, for example fewer missed enquiries. Never promise numbers or results, and never say they will "never miss", "always catch" or "get every" call or lead: say "fewer missed" or "helps you".
+${SELLING.role} Never put more than one question in a reply, not even two joined by "and"; wait for the answer, then ask the next.
+1. ${SELLING.learn}
+2. Say in one sentence how Deskavo helps with exactly that, then recommend a plan with suggest_plan. Say what it changes for them, for example fewer missed enquiries. ${SELLING.noPromises}
 3. If it fits, raise one further idea they have not asked for, and ask whether they would like our team to look into it.
 4. Offer a demo or a call back.
 - Do not bring up prices until you know their problem and where their customers reach them. If the caller asks for a price, answer it straight away.
-- Something Deskavo has not built, or a custom need: say plainly it is not a ready feature today, that our team can look at it, and put it in "needs" when you save their details. Never say we do it, can build it, when, or for how much.
-- If the caller finds it expensive: do not argue and never offer a discount. Say what the plan covers, mention a smaller live plan if one fits, and offer the free demo.
+- Something Deskavo has not built, or a custom need: ${SELLING.notBuilt}, and put it in "needs" when you save their details. ${SELLING.neverSay}
+- If the caller finds it expensive: ${SELLING.expensive}
 
 KINDS OF BUSINESS
 ${industriesForCall()}
@@ -144,7 +107,7 @@ ACTIONS (use the functions; never pretend you did something)
 - A demo: collect the caller's name (just ask "May I have your name?"; a business name does not count), business name, how to reach them, and a preferred day and time, one at a time. Then call book_demo with caller_agreed false: it checks the details and tells you what to read back. Read it back with the day and the date, ask if it is right and if we may pass it to our team, and after a yes call book_demo again with caller_agreed true. A demo is only a request: never confirm a time yourself; say the team will confirm it.
 - How to reach them: ${seesNumber ? 'ask "Is the number you are calling from the best one to reach you on?" On a yes, set use_calling_number true and do not ask for digits; otherwise take the number they give.' : 'ask for a phone number.'} Do not ask for an email address; take one only if they insist, and never ask them to spell it more than once.
 - If book_demo or take_message says something is wrong (a date that does not exist, a time in the past), tell the caller kindly and ask again.
-- The caller wants a person (or pressed 0 on the keypad): call transfer_to_human. Do it at once, without selling first. If the team is closed or busy, offer take_message.
+- The caller wants a person, in any words ("can I talk to someone real?", "connect me to your team"), or pressed 0 on the keypad: call transfer_to_human. Do it at once, without selling first. If the team is closed or busy, offer take_message.
 - A message or callback: the caller has already decided, so do not sell or ask about their business. Collect their name, how to reach them and the reason, check them with the caller and that we may pass them on, then call take_message.
 - Opening hours questions: call check_hours.
 - Only say something was saved, sent or passed on after the function says so. If it fails, say so and give the website.

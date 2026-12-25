@@ -3,13 +3,10 @@ import markDark from '../assets/deskavo-mark-dark.svg'
 import { cx } from '../lib/cx.js'
 
 export const BRAND_NAME = 'Deskavo'
-export const BRAND_BY = 'by Pulse Tech AI'
-export const BRAND_FULL = `${BRAND_NAME} ${BRAND_BY}`
 
 /**
  * Deskavo logo (17 Dec 2026): the D speech-bubble mark in sky blue to blue with a peach sound bar,
- * and the name in Sora Bold, navy, with "by Pulse Tech AI" under it (24 Dec 2026). The mark is decorative; the name is the text, so screen readers
- * hear "Deskavo" once.
+ * and the name in Sora Bold, navy. The mark is decorative; the name is the text, so screen readers hear "Deskavo" once.
  * onDark: the name turns white (navy footer); the mark needs no tile there.
  * compact: below 640 px only the mark shows (the name stays for screen readers).
  * markOnly: just the mark (the dashboard's icons-only menu).
@@ -24,10 +21,7 @@ export function BrandLogo({ className, size = 'md', onDark = false, compact = fa
       ) : (
         img
       )}
-      <span className={cx('flex flex-col gap-1', compact && 'max-sm:sr-only', markOnly && 'sr-only')}>
-        <span className={cx('brand-word', size === 'lg' ? 'text-2xl' : 'text-xl', onDark && 'brand-word-light')}>{BRAND_NAME}</span>{' '}
-        <span className={cx('text-[11px] leading-none font-medium whitespace-nowrap', onDark ? 'text-white/75' : 'text-navy/80')}>{BRAND_BY}</span>
-      </span>
+      <span className={cx('brand-word', size === 'lg' ? 'text-2xl' : 'text-xl', onDark && 'brand-word-light', compact && 'max-sm:sr-only', markOnly && 'sr-only')}>{BRAND_NAME}</span>
     </span>
   )
 }

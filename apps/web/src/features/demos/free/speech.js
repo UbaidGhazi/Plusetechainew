@@ -9,13 +9,13 @@ const Recognition = () => (typeof window === 'undefined' ? null : window.SpeechR
 export const canListen = () => Boolean(Recognition())
 
 /** Read one line aloud. onDone runs when it finishes or fails (or right away without speech). */
-export function speak(text, onDone) {
+export function speak(text, onDone, lang = 'en-US') {
   if (!canSpeak()) {
     onDone?.()
     return
   }
   const u = new window.SpeechSynthesisUtterance(text)
-  u.lang = 'en-US'
+  u.lang = lang
   u.rate = 1.05
   if (onDone) {
     u.onend = onDone
@@ -56,4 +56,46 @@ export function listenOnce({ onText, onError, onEnd }) {
     onEnd?.()
   }
   return () => rec.abort()
+}
+
+/** Whether this browser can record the microphone (the server then turns it into text). */
+export const canRecord = () => typeof window !== 'undefined' && typeof window.MediaRecorder === 'function' && Boolean(navigator.mediaDevices?.getUserMedia)
+
+/**
+ * Records until the returned stop() is called, or maxMs. onAudio gets the recording; onError a short
+ * reason ('denied' or 'failed'). stop(true) throws the recording away.
+ */
+export function record({ onAudio, onError, maxMs = 60_000 }) {
+  let recorder = null
+  let dropped = false
+  let stopped = false
+  let timer
+  navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+    const release = () => stream.getTracks().forEach((t) => t.stop())
+    if (stopped) {
+      release()
+      return
+    }
+    try {
+      recorder = new window.MediaRecorder(stream)
+      const parts = []
+      recorder.ondataavailable = (e) => e.data.size && parts.push(e.data)
+      recorder.onstop = () => {
+        clearTimeout(timer)
+        release()
+        if (!dropped) onAudio(new Blob(parts, { type: recorder.mimeType || 'audio/webm' }))
+      }
+      recorder.start()
+      timer = setTimeout(() => recorder.state !== 'inactive' && recorder.stop(), maxMs)
+    } catch {
+      release()
+      onError('failed')
+    }
+  }, (err) => !stopped && onError(err?.name === 'NotAllowedError' ? 'denied' : 'failed'))
+  return (drop = false) => {
+    dropped = drop
+    stopped = true
+    if (recorder && recorder.state !== 'inactive') recorder.stop()
+    else if (!drop && !recorder) onError('no-speech')
+  }
 }

@@ -197,27 +197,41 @@ export function createKnowledge({ db, embeddings }) {
    * vector search is skipped and word search alone answers until the knowledge is re-approved.
    */
   async function search({ businessId, query, locale = 'en', limit = 5 }) {
-    const pub = await published(businessId)
-    if (!pub || !String(query).trim()) return []
+    if (!String(query).trim()) return []
+    // The question is embedded while the published version is looked up, then the three searches go
+    // out together. If the embedding service is busy, the word searches answer alone.
+    const [pub, vector] = await Promise.all([published(businessId), embeddings.embedQuery(expandQuery(query)).catch(() => null)])
+    if (!pub) return []
     const scope = `business_id = $1 and version = $2 and locale in ($3, 'en')`
     const params = [businessId, pub.version, locale]
     const columns = 'id, source, kind, title, body, url'
 
-    const byVector = pub.embeddingModel === embeddings.name
-      ? (await db.query(
-          `select ${columns}, embedding <=> $4 as distance from agent_passages where ${scope} order by embedding <=> $4 limit ${CANDIDATES}`,
-          [...params, vectorText(await embeddings.embedQuery(expandQuery(query)))],
-        )).rows
-      : []
+    const none = { rows: [] }
     const tsq = wordQuery(expandQuery(query))
-    const byWords = tsq
-      ? (await db.query(
+    const titleQuery = wordQuery(query)
+    const [{ rows: byVector }, { rows: byWords }, { rows: byTitle }] = await db.together((q) => Promise.all([
+      vector && pub.embeddingModel === embeddings.name
+      ? q.query(
+          `select ${columns}, embedding <=> $4 as distance from agent_passages where ${scope} order by embedding <=> $4 limit ${CANDIDATES}`,
+          [...params, vectorText(vector)],
+        )
+      : none,
+      tsq
+      ? q.query(
           // Rank normalisation 2: divided by length, so a short passage about one thing beats a long list.
           `select ${columns}, ts_rank(words, to_tsquery('simple', $4), 2) as rank from agent_passages
            where ${scope} and words @@ to_tsquery('simple', $4) order by rank desc limit ${CANDIDATES}`,
           [...params, tsq],
-        )).rows
-      : []
+        )
+      : none,
+      titleQuery
+      ? q.query(
+          `select ${columns} from agent_passages where ${scope} and to_tsvector('simple', title) @@ to_tsquery('simple', $4)
+           order by ts_rank(to_tsvector('simple', title), to_tsquery('simple', $4), 2) desc, length(title) limit ${CANDIDATES}`,
+          [...params, titleQuery],
+        )
+      : none,
+    ]))
 
     const merged = new Map()
     const add = (rows, extra) =>
@@ -231,15 +245,7 @@ export function createKnowledge({ db, embeddings }) {
     add(byWords, () => ({ wordMatch: true }))
     // A third list: passages whose title the question names ("WhatsApp Lead Desk price"), closest title
     // first. Without it, longer passages that repeat a plan's name can push the plan out of both lists.
-    const titleQuery = wordQuery(query)
-    if (titleQuery) {
-      const { rows } = await db.query(
-        `select ${columns} from agent_passages where ${scope} and to_tsvector('simple', title) @@ to_tsquery('simple', $4)
-         order by ts_rank(to_tsvector('simple', title), to_tsquery('simple', $4), 2) desc, length(title) limit ${CANDIDATES}`,
-        [...params, titleQuery],
-      )
-      add(rows, () => ({ wordMatch: true }))
-    }
+    add(byTitle, () => ({ wordMatch: true }))
     // How much of each title the question names, in its own words (not the price expansion).
     const asked = new Set(words(query))
     let namesATitle = false

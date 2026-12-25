@@ -38,7 +38,7 @@ export function describeActivity(entry) {
     case 'lead.created':
       return `Lead created from ${LEAD_CHANNEL_LABELS[d.channel]?.toLowerCase() ?? 'an unknown channel'}`
     case 'lead.called_again':
-      return 'The customer called again'
+      return { chat: 'The customer wrote again in the website chat', whatsapp: 'The customer wrote on WhatsApp' }[d.channel] ?? 'The customer called again'
     case 'lead.assigned':
       return d.ownerName ? `Assigned to ${d.ownerName}` : 'Owner removed'
     case 'lead.status_changed':

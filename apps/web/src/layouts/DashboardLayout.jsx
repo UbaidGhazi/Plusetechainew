@@ -16,7 +16,7 @@ import { Avatar } from '../components/ui/Avatar.jsx'
 import { Icon } from '../components/ui/Icon.jsx'
 import { buttonClasses } from '../components/ui/buttonStyles.js'
 import { PageLoading } from '../components/ui/PageLoading.jsx'
-import { BrandLogo, BRAND_NAME, BRAND_FULL } from '../components/BrandLogo.jsx'
+import { BrandLogo, BRAND_NAME } from '../components/BrandLogo.jsx'
 
 // Signed-in shell shared by the three dashboards (spec 8, new look 25 Dec 2026): a grouped menu on
 // the left (names or icons only; icons below 1024 px) that becomes a drawer below 640 px, a top bar (workspace, search,
@@ -443,7 +443,7 @@ export function DashboardLayout() {
             ) : (
               <span>Support: contact your {BRAND_NAME} account manager</span>
             )}
-            <span className="ml-auto">{BRAND_FULL}</span>
+            <span className="ml-auto">{BRAND_NAME}</span>
           </div>
         </footer>
       </div>

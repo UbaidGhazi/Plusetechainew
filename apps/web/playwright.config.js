@@ -7,7 +7,7 @@ const STAGING = 4174 // staging build: has /demo/client-site for the chat widget
 const ACCEPT = 4175 // the same staging build, in front of the acceptance-test API
 const DEV = 5174
 const SERVER_START = 240_000 // the builds run at the same time and take over a minute on a slow machine
-const API = 3101 // real API with an in-memory database, behind the preview server's /api proxy
+const API = 3101 // the real (Python) server with sample data in a throwaway database, behind the preview server's /api proxy
 const API_BROKEN = 3102 // second API with its own database and a broken chat provider (acceptance test 5)
 const mobile360 = { ...devices['Desktop Chrome'], viewport: { width: 360, height: 740 }, hasTouch: true }
 const APP_TESTS = /(smoke|landing|auth|leads|admin|app|solutions|assistant)\.spec\.js/
@@ -24,7 +24,7 @@ const otherBrowsers = { firefox: installed(firefox), webkit: installed(webkit) }
 if (!otherBrowsers.firefox || !otherBrowsers.webkit) {
   console.warn(`Skipping ${['firefox', 'webkit'].filter((b) => !otherBrowsers[b]).join(' and ')}: not installed (npx playwright install firefox webkit).`)
 }
-const apiEnv = { DB_MEMORY: 'true', INQUIRY_RATE_LIMIT_MAX: '100', AUTH_RATE_LIMIT_MAX: '1000', CHAT_RATE_LIMIT_MAX: '1000', DEMO_RATE_LIMIT_MAX: '1000', ASSISTANT_RATE_LIMIT_MAX: '1000', AGENT_RATE_LIMIT_MAX: '1000', ANTHROPIC_API_KEY: '', GEMINI_API_KEY: '' }
+const apiEnv = { INQUIRY_RATE_LIMIT_MAX: '100', AUTH_RATE_LIMIT_MAX: '1000', CHAT_RATE_LIMIT_MAX: '1000', AGENT_RATE_LIMIT_MAX: '1000' }
 
 export default defineConfig({
   testDir: './e2e',
@@ -58,29 +58,29 @@ export default defineConfig({
     { name: 'styleguide-360', testMatch: 'styleguide.spec.js', use: { ...mobile360, baseURL: `http://localhost:${DEV}` } },
     { name: 'mock-api', testMatch: 'mock-api.spec.js', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${DEV}` } },
     // Checks the landing-page prerender against the production-mode build above.
-    { name: 'prerender', testMatch: 'prerender.spec.js' },
+    { name: 'prerender', testMatch: 'prerender.spec.js', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${PROD}` } },
   ],
   webServer: [
     {
       // The API serves the chat widget's files, so build them first.
-      command: 'npm run build -w @pulse/widget && node ../api/src/server.js',
-      env: { ...apiEnv, API_PORT: String(API) },
+      command: 'npm run build -w @pulse/widget && node ../../scripts/server.js demo',
+      env: { ...apiEnv, PY_API_PORT: String(API) },
       url: `http://127.0.0.1:${API}/api/health`,
       timeout: SERVER_START,
       reuseExistingServer: false,
     },
     {
-      // Test-only switch, refused in production: every chat answer fails.
-      command: 'node ../api/src/server.js',
-      env: { ...apiEnv, API_PORT: String(API_BROKEN), CHAT_PROVIDER: 'broken' },
+      // Test-only switch of the demo server: every chat answer fails.
+      command: 'node ../../scripts/server.js demo',
+      env: { ...apiEnv, PY_API_PORT: String(API_BROKEN), CHAT_PROVIDER: 'broken' },
       url: `http://127.0.0.1:${API_BROKEN}/api/health`,
       timeout: SERVER_START,
       reuseExistingServer: false,
     },
     {
-      // Pre-rendered like a public launch build, so the landing tests and the speed check see what
-      // visitors will get (--force: this build keeps the noindex tag).
-      command: `npm run build && node scripts/prerender.js --force && npm run preview -- --port ${PROD} --strictPort`,
+      // The build pre-renders the landing page, so the landing tests and the speed check see what
+      // visitors get.
+      command: `npm run build && npm run preview -- --port ${PROD} --strictPort`,
       env: { API_PORT: String(API) },
       port: PROD,
       timeout: SERVER_START,

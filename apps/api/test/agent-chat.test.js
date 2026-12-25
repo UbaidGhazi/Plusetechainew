@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { createDb, migrate, seed, IDS } from '@pulse/db'
 import { buildApp } from '../src/app.js'
 import { ensureLocalSiteKnowledge } from '../src/agent/knowledge.js'
+import { LocalEmbeddings, createFakeChatModel } from '../src/agent/models.js'
+import { createFakeTranscriber } from '../src/whatsapp/transcribe.js'
 
 // Website agent, step 6: POST /api/agent/messages, the chat on Deskavo's public pages.
 
@@ -104,5 +106,55 @@ describe('POST /api/agent/messages', () => {
     for (let i = 0; i < 3; i++) codes.push((await limited.inject({ method: 'POST', url: '/api/agent/messages', payload: { messageId: crypto.randomUUID(), text: 'hi' } })).statusCode)
     expect(codes).toEqual([200, 200, 429])
     await limited.close()
+  })
+})
+
+describe('voice and files', () => {
+  const b64 = (s) => Buffer.from(s).toString('base64')
+  const PDF = { name: 'menu.pdf', mime: 'application/pdf', data: b64('a menu') }
+  const withAi = async (respond, fn) => {
+    const chat = createFakeChatModel(respond)
+    const ai = buildApp({ db, inquiryBusinessId: PULSE, autoDeliver: false, agentModels: { chat, embeddings: new LocalEmbeddings() }, whatsappTranscriber: createFakeTranscriber() })
+    try {
+      await fn((url, payload) => ai.inject({ method: 'POST', url, payload }), chat)
+    } finally {
+      await ai.close()
+    }
+  }
+
+  it('writes down a spoken question; says so when it cannot', async () => {
+    await withAi(() => ({}), async (send) => {
+      const res = await send('/api/agent/voice', { mime: 'audio/webm;codecs=opus', data: b64('What does it cost?') })
+      expect(res.json()).toEqual({ text: 'What does it cost?', language: 'en' })
+      expect((await send('/api/agent/voice', { mime: 'video/mp4', data: b64('x') })).statusCode).toBe(422)
+    })
+    const off = await app.inject({ method: 'POST', url: '/api/agent/voice', payload: { mime: 'audio/webm', data: b64('hi') } })
+    expect(off.statusCode).toBe(503)
+  })
+
+  it('reads a file, talks about that business, and never saves the file', async () => {
+    await withAi((req) => (req.file ? { readable: true, summary: 'A restaurant menu with 12 dishes. Card 4111 1111 1111 1111.' } : { kind: 'answer', answer: 'Your menu with 12 dishes looks great. Are you looking for more reservations?', sources: ['training:restaurants'] }), async (send, chat) => {
+      const res = (await send('/api/agent/files', { messageId: crypto.randomUUID(), ...PDF })).json()
+      expect(res.reply).toMatchObject({ kind: 'answer', by: 'ai', sources: ['training:restaurants'] })
+      expect(chat.calls[0].file).toEqual({ mime: PDF.mime, data: PDF.data })
+      expect(chat.calls[1].input).toMatchObject({ attached: true, business: { kind: 'restaurants' } })
+      expect(chat.calls[1].input.question).not.toContain('4111')
+      const { rows } = await db.query('select c.state::text as state, m.visitor_text from agent_chats c join agent_messages m on m.chat_id = c.id where c.id = $1', [res.chatId])
+      expect(rows[0].visitor_text).toBe('Attached a file: menu.pdf')
+      expect(rows[0].state).not.toContain(PDF.data)
+    })
+  })
+
+  it('an unreadable file, no AI, or a wrong kind of file gets a plain answer', async () => {
+    const res = await app.inject({ method: 'POST', url: '/api/agent/files', payload: { messageId: crypto.randomUUID(), ...PDF } })
+    expect(res.json().reply).toMatchObject({ kind: 'file', text: expect.stringMatching(/^I couldn’t read that file/) })
+    expect((await app.inject({ method: 'POST', url: '/api/agent/files', payload: { messageId: crypto.randomUUID(), ...PDF, mime: 'application/zip' } })).statusCode).toBe(422)
+  })
+
+  it('a file sent while giving details does not lose the request', async () => {
+    const first = await say('book a demo')
+    const res = await app.inject({ method: 'POST', url: '/api/agent/files', payload: { chatId: first.chatId, messageId: crypto.randomUUID(), ...PDF } })
+    expect(res.json().reply.text).toMatch(/finish your request first/)
+    expect((await say('Sam', first.chatId)).reply.text).toMatch(/^Thanks, Sam\./)
   })
 })

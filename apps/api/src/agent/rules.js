@@ -5,6 +5,8 @@
 // 'demo' (request a demo / talk to the team), 'pricing', 'signin', or none. Most replies also get the
 // "book a demo or an appointment" offer (graph.js, finish).
 
+import { ASSISTANT_NAME } from '@pulse/shared/siteCopy/freeDemos.js'
+
 const FR_WORDS = /\b(bonjour|salut|merci|combien|prix|tarif|tarifs|est-ce|vous|votre|vos|je|j'|nous|pourquoi|comment|quel|quelle|quels|quelles|entreprise|forfait|forfaits|rendez-vous|démo|démonstration|parler|personne|oui|non|s'il|svp|coûte|coût)\b/i
 const EN_WORDS = /\b(the|what|how|is|are|do|does|you|your|i|my|price|plan|hello|hi|thanks|please|can)\b/i
 
@@ -76,18 +78,45 @@ const HOW_ARE_YOU = /^(hi+|hel+o+|hlo+|hlw|hey+|salam|aoa|bonjour|salut)?[\s!.,]
 const WHAT_DOING = /\b(what are you doing|what (are you|do you) do(ing)? here|what can you do|what can you help( me)? with|how can you help( me)?|what do you help with|que faites-vous|que fais-tu|comment pouvez-vous m'aider)\b/i
 const BYE = /^(ok(ay)?[\s,]*)?(thanks?( you)?[\s,!.]*)?(bye+|goodbye|good night|see (you|ya)( later)?|talk (to you )?later|have a (good|nice|great) (day|one|evening)|au revoir|bonne (journée|soirée)|à plus)\b[\s!.,]*$/i
 const GREETING = /^(hi+|hel+o+|hlo+|hlw|hel+ow|hy+|hai|hey+|hiya|yo|good (morning|afternoon|evening)|salaam|salam|slam|aoa|a?ss?alamu?\s*o?\s*[ae]?lai?kum|a?ss?alam[ou]?\s*alaikum|bonjour|salut|bonsoir|allo)( there| bro| sir)?\b[\s!.,]*$/i
+const IM_FINE = /^(i'?m|i am|im|all|doing) (also |all )?(fine|good|great|well|ok(ay)?)\b[\s,!.]*(too|thanks?( you)?|and you|what about you)?[\s!?.]*$/i
 const THANKS = /^(thanks?( you)?( so much)?|thx|ty|cheers|great|perfect|ok(ay)?|cool|nice|got it|merci( beaucoup)?|parfait|super)\b[\s!.,]*$/i
 const WHO = /\b(are you (a )?(bot|robot|human|ai|real)|who are you|es-tu un robot|êtes-vous un robot|est-ce une ia)\b/i
+
+const PICTURE = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|\u200D|\uFE0F/gu
+/**
+ * The message with plain apostrophes (phones type ’) and without its emoji, so "how are you 🤔" reads as "how are you". Only emoji: a word that
+ * means the same. yes: a thumbs-up answers a question that was just asked.
+ */
+export function withoutEmoji(text, { yes = false } = {}) {
+  const plain = text.replace(PICTURE, ' ').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim()
+  if (plain) return plain
+  if (/[👍👌✅]/u.test(text)) return yes ? 'yes' : 'ok'
+  return /👋/u.test(text) ? 'hi' : /[🤔😕❓]/u.test(text) ? 'what can you do' : 'thanks'
+}
+
+/** Asked once, early: everything after it is about their business (training.js). */
+export const ASK_BUSINESS = {
+  en: 'What kind of business do you run?',
+  fr: 'Quel type d’entreprise avez-vous ?',
+}
+
+/** Instead, once that was asked and small talk goes on. */
+export const TELL_BUSINESS = {
+  en: 'Tell me a little about your business, or ask me anything about Deskavo.',
+  fr: 'Parlez-moi un peu de votre entreprise, ou posez-moi vos questions sur Deskavo.',
+}
 
 /** The fixed reply for this message, or null when the message should be searched and answered. */
 export function fixedReply(text) {
   const t = text.trim()
-  if (GREETING.test(t)) return reply('greeting', 'Hi! I can answer questions about Deskavo, its plans and prices, and help you book a demo or an appointment. What would you like to know?', 'Bonjour ! Je peux répondre à vos questions sur Deskavo, ses forfaits et ses prix, et vous aider à réserver une démo ou un rendez-vous. Que voulez-vous savoir ?')
-  if (HOW_ARE_YOU.test(t)) return reply('small_talk', 'I’m doing well, thanks for asking! I’m here to help with anything about Deskavo: what it does, its plans and prices, and how to get started.', 'Je vais bien, merci ! Je suis là pour vous aider sur Deskavo : ce qu’il fait, ses forfaits et ses prix, et comment commencer.')
-  if (WHAT_DOING.test(t)) return reply('small_talk', 'I’m here to answer questions about Deskavo: what it does, its plans and prices, setup and support. I can also help you book a free demo or an appointment with the team.', 'Je réponds aux questions sur Deskavo : ce qu’il fait, ses forfaits et ses prix, la mise en place et le soutien. Je peux aussi vous aider à réserver une démo gratuite ou un rendez-vous avec l’équipe.')
+  const asks = (r) => ({ ...r, asksBusiness: true })
+  if (GREETING.test(t)) return asks(reply('greeting', 'Hi! Happy to help.', 'Bonjour ! Je suis là pour vous aider.'))
+  if (HOW_ARE_YOU.test(t)) return asks(reply('small_talk', 'I’m doing well, thanks for asking!', 'Je vais bien, merci !'))
+  if (IM_FINE.test(t)) return asks(reply('small_talk', 'Glad to hear it!', 'Ravie de l’entendre !'))
+  if (WHAT_DOING.test(t)) return asks(reply('small_talk', 'I’m here to answer questions about Deskavo: what it does, its plans and prices, setup and support. I can also book you a free demo or an appointment with the team.', 'Je réponds aux questions sur Deskavo : ce qu’il fait, ses forfaits et ses prix, la mise en place et le soutien. Je peux aussi vous réserver une démo gratuite ou un rendez-vous avec l’équipe.'))
   if (BYE.test(t)) return reply('bye', 'Thanks for stopping by! If you have more questions later, I’m here.', 'Merci de votre visite ! Si vous avez d’autres questions plus tard, je suis là.')
   if (THANKS.test(t)) return reply('thanks', 'You’re welcome! Anything else about Deskavo?', 'Avec plaisir ! Autre chose sur Deskavo ?')
-  if (WHO.test(t)) return reply('who', 'I’m Deskavo’s AI assistant. I answer from Deskavo’s approved information, and a person from the team follows up on anything else.', 'Je suis l’assistant IA de Deskavo. Je réponds à partir des informations approuvées de Deskavo, et une personne de l’équipe s’occupe du reste.')
+  if (WHO.test(t)) return asks(reply('who', `I’m ${ASSISTANT_NAME}, Deskavo’s AI assistant. I answer from Deskavo’s approved information, and a person from the team follows up on anything else.`, `Je suis ${ASSISTANT_NAME}, l’assistante IA de Deskavo. Je réponds à partir des informations approuvées de Deskavo, et une personne de l’équipe s’occupe du reste.`))
   for (const [pattern, make] of RULES) if (pattern.test(t)) return make()
   return null
 }

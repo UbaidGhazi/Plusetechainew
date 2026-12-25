@@ -1,4 +1,5 @@
 import { SITE_ASSISTANT, matchFaq } from '@pulse/shared'
+import { ASSISTANT_NAME } from '@pulse/shared/siteCopy/freeDemos.js'
 
 // The Deskavo assistant's wording and answers. Live replies come from Deskavo's website agent,
 // POST /api/agent/messages (docs/agent.md): it answers only from Deskavo's approved information,
@@ -6,16 +7,16 @@ import { SITE_ASSISTANT, matchFaq } from '@pulse/shared'
 // API isn't there (the static site) or fails, the browser falls back to Deskavo's approved answers.
 
 export const ASSISTANT_COPY = {
-  name: 'Deskavo',
-  status: 'Replies instantly',
+  name: ASSISTANT_NAME,
+  status: 'AI assistant',
   intro: 'Ask us anything about Deskavo.',
-  greeting: 'Hi there, you’re speaking with Deskavo’s AI assistant. How can I help you today?',
-  author: 'Deskavo assistant',
+  greeting: `Hi, I’m ${ASSISTANT_NAME}, Deskavo’s AI assistant. What kind of business do you run?`,
+  author: `${ASSISTANT_NAME}, AI assistant`,
   pricing: 'Prices and what each plan includes are on the pricing page.',
   handoff: 'I can’t answer that from our approved answers, so a person from our team will follow up. Request a demo and leave your details.',
   limit: 'That’s the most I can answer in one chat. Request a demo and a person will follow up.',
-  file: 'I can’t open files here. Keep it handy and share it with our team when they reply.',
-  privacy: 'Replies come from Deskavo’s approved information and may be written by AI (Google Gemini), so what you type may be sent to Google. Please don’t share health or payment details.',
+  file: 'I couldn’t open that file just now. Tell me in a few words what it shows and I’ll help from there.',
+  privacy: 'AI writes these replies: what you type, say or attach may be sent to Google or Groq. Files and recordings are not saved. Please don’t share health or payment details.',
   mic: 'Your browser may send your voice to its own speech service to turn it into text.',
 }
 
@@ -39,15 +40,41 @@ export function scriptedSiteReply(message) {
   return answer ? { kind: 'answer', text: answer } : { kind: 'handoff', text: ASSISTANT_COPY.handoff, action: ACTIONS.demo }
 }
 
-/** One message to the website agent. Throws when the API isn't there or answers oddly. */
-export async function askAssistant(message, { sessionId }) {
-  const chatId = chats.get(sessionId)
-  const res = await fetch('/api/agent/messages', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...(chatId ? { chatId } : {}), messageId: crypto.randomUUID(), text: message }),
+const post = (path, body) =>
+  fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+/** A file or recording as base64, without the "data:...;base64," in front. */
+const base64Of = (blob) =>
+  new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result).split(',')[1] ?? '')
+    r.onerror = () => reject(r.error)
+    r.readAsDataURL(blob)
   })
+
+/** The words of a recording: { text, language }. Throws when the server cannot listen. */
+export async function hearVoice(blob) {
+  const res = await post('/api/agent/voice', { mime: blob.type, data: await base64Of(blob) })
+  if (!res.ok) throw new Error(`voice ${res.status}`)
+  const body = await res.json()
+  return { text: String(body.text ?? '').trim(), language: body.language }
+}
+
+/** Shows the agent a picture, PDF or text file; its reply comes back like any other. */
+export async function sendFile(file, { sessionId }) {
+  try {
+    return await ask('/api/agent/files', { name: file.name.slice(-120), mime: file.type, data: await base64Of(file) }, sessionId)
+  } catch {
+    return { kind: 'file', text: ASSISTANT_COPY.file }
+  }
+}
+
+/** One message to the website agent. Throws when the API isn't there or answers oddly. */
+export const askAssistant = (message, { sessionId }) => ask('/api/agent/messages', { text: message }, sessionId)
+
+async function ask(path, content, sessionId) {
+  const chatId = chats.get(sessionId)
+  const res = await post(path, { ...(chatId ? { chatId } : {}), messageId: crypto.randomUUID(), ...content })
   if (!res.ok) throw new Error(`assistant ${res.status}`)
   const body = await res.json()
   if (typeof body.chatId === 'string') chats.set(sessionId, body.chatId)

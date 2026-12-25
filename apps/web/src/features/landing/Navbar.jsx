@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import * as Menu from '@radix-ui/react-dropdown-menu'
 import { cx } from '../../lib/cx.js'
+import { useHydrated } from '../../lib/useHydrated.js'
 import { buttonClasses } from '../../components/ui/buttonStyles.js'
-import { BrandLogo, BRAND_FULL } from '../../components/BrandLogo.jsx'
+import { BrandLogo, BRAND_NAME } from '../../components/BrandLogo.jsx'
 
 // Full paths, so the bar works on /pricing too; on the landing page they just scroll.
 // Website review: logo, Products, Pricing, Demos, Trust, Sign in (Usage limits and How it works are in the footer).
@@ -76,10 +77,11 @@ function NavButton({ href, children, className, onClick, secondary = false }) {
 // The logo always leads to the landing page's hero: on the landing page it scrolls up, on every
 // other page (pricing, demos, request a demo, trust, products) it opens the landing page.
 export function Logo({ className, href }) {
-  const onLanding = typeof window !== 'undefined' && window.location.pathname === '/subscriptions'
+  const hydrated = useHydrated()
+  const onLanding = hydrated && window.location.pathname === '/subscriptions'
   href ??= onLanding ? '#top' : '/subscriptions'
   return (
-    <a href={href} aria-label={BRAND_FULL} className={cx('inline-flex min-h-11 shrink-0 items-center', className)}>
+    <a href={href} aria-label={BRAND_NAME} className={cx('inline-flex min-h-11 shrink-0 items-center', className)}>
       <BrandLogo tile />
     </a>
   )

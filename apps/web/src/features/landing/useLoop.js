@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 const REDUCE = '(prefers-reduced-motion: reduce)'
-const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.(REDUCE).matches
+const reduced = () => !!window.matchMedia?.(REDUCE).matches
+const onReducedChange = (on) => {
+  const mq = window.matchMedia?.(REDUCE)
+  mq?.addEventListener?.('change', on)
+  return () => mq?.removeEventListener?.('change', on)
+}
 
 /**
  * A step counter (0..steps) that runs only while `ref` is on screen, looping after a short hold
@@ -12,15 +17,8 @@ const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.(RED
 export function useLoop(ref, steps, ms) {
   const [step, setStep] = useState(0)
   const [visible, setVisible] = useState(false)
-  const [still, setStill] = useState(reduced)
-
-  useEffect(() => {
-    const mq = window.matchMedia?.(REDUCE)
-    if (!mq) return
-    const on = () => setStill(mq.matches)
-    mq.addEventListener?.('change', on)
-    return () => mq.removeEventListener?.('change', on)
-  }, [])
+  // Not still in the ready-made page (scripts/prerender.js); the visitor's setting applies once React runs.
+  const still = useSyncExternalStore(onReducedChange, reduced, () => false)
 
   useEffect(() => {
     if (!('IntersectionObserver' in window)) return

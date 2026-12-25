@@ -23,12 +23,14 @@ __DOMAIN__ {
 		file_server
 	}
 
-	# Every other address is a page of the web app.
+	redir / /subscriptions 302
+
+	# Every other address is a page of the web app; the landing page is ready-made (subscriptions.html).
 	handle {
 		root * /opt/deskavo/current/apps/web/dist
 		header Cache-Control no-cache
 		header Content-Security-Policy "frame-ancestors 'self'"
-		try_files {path} /index.html
+		try_files {path} {path}.html /index.html
 		file_server
 	}
 }

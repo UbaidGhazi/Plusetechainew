@@ -2,7 +2,7 @@
 # Prepares a new Ubuntu 24.04 server for Deskavo (docs/aws-deploy.md). Run once, as root:
 #   sudo bash setup.sh app.deskavo.ca
 # Running it again is safe: it keeps the secrets file and only repeats the setup.
-# It installs Node.js, Caddy (HTTPS) and the Deskavo service. It does not start Deskavo:
+# It installs Node.js, Python tools, Caddy (HTTPS) and the Deskavo service. It does not start Deskavo:
 # fill in /etc/deskavo/api.env, then run update.sh.
 set -euo pipefail
 
@@ -33,7 +33,7 @@ main() {
 
   echo "== 2/5 Node.js 24, git and Caddy"
   apt-get update -q
-  apt-get install -y -q ca-certificates curl git gnupg debian-keyring debian-archive-keyring apt-transport-https unattended-upgrades
+  apt-get install -y -q ca-certificates curl git gnupg debian-keyring debian-archive-keyring apt-transport-https unattended-upgrades python3-venv
   if ! node --version 2>/dev/null | grep -q '^v24\.'; then
     curl -fsSL https://deb.nodesource.com/setup_24.x -o /tmp/nodesource_setup.sh
     bash /tmp/nodesource_setup.sh

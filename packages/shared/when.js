@@ -179,7 +179,7 @@ const DAY_WORDS = new RegExp(`\\b(day after tomorrow|tomorrow|today|this|next|co
 /**
  * checkWhen for a phone call: "Thursday at 1 pm" and "tomorrow" get their date, so the caller can
  * hear the day and the date together. Also returns weekday ('thu', or null when no day was named)
- * and minutes (since midnight, only when am or pm was said).
+ * and minutes (since midnight, only when am or pm was said, or the hour is 13 or later).
  */
 export function checkSpokenWhen(text, { now = new Date(), timeZone = 'America/Toronto' } = {}) {
   let words = String(text ?? '').trim()
@@ -201,6 +201,6 @@ export function checkSpokenWhen(text, { now = new Date(), timeZone = 'America/To
     ...out,
     label: time || !rest ? out.label : `${out.label}, ${rest}`, // "Thursday 24 December 2026, morning"
     weekday: out.label.slice(0, 3).toLowerCase(),
-    minutes: time && /m/i.test(time.words) ? time.hour * 60 + time.minute : null,
+    minutes: time && (/m/i.test(time.words) || time.hour >= 13) ? time.hour * 60 + time.minute : null,
   }
 }

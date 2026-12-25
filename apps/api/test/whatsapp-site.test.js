@@ -92,7 +92,7 @@ describe('Deskavo’s own WhatsApp number', () => {
     }
     const hello = await say('Hlo')
     expect(hello).toMatch(/^Hi!/)
-    expect(hello).toMatch(/Reply "demo" or "appointment"/) // the offer, first time
+    expect(hello).toMatch(/I’m Trisha, Deskavo’s AI assistant\. What kind of business do you run\?/)
     expect(await say('Assalam o alaikum')).not.toMatch(/Reply "demo"/) // not on every reply
     expect(await say('my name is Ubaid')).toMatch(/Nice to meet you, Ubaid!/)
     expect(await say('what is my name?')).toBe('You told me your name is Ubaid.')

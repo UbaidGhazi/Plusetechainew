@@ -8,6 +8,7 @@ import { VOICE_CHOICES } from '../voice/receptionist.js'
 //   POST /api/voice/<telnyx|twilio>/incoming         a call came in -> connect it to the voice bridge
 //   POST /api/voice/<telnyx|twilio>/transfer-result  the team's phone answered or not -> hang up, or back to the agent
 //   POST /api/voice/<telnyx|twilio>/briefing         what the staff member hears before a transfer connects
+//   POST /api/voice/<telnyx|twilio>/accept           the staff member pressed 1 -> connect; anything else -> hang up on them
 //   POST /api/voice/<telnyx|twilio>/dropped          the audio broke off mid-call -> back to the agent, once
 //   POST /api/admin/voice/test-call          admins: a one-off token for the browser test phone
 //   GET  /api/admin/voice/calls              admins: the latest calls and this month's minutes and cost
@@ -16,7 +17,6 @@ import { VOICE_CHOICES } from '../voice/receptionist.js'
 // receptionist is null when the voice agent is not configured: the phone routes answer 503.
 
 const TWIML = 'text/xml; charset=utf-8'
-const ENDED = new Set(['completed', 'answered'])
 
 export default async function voiceAgentRoutes(app, { receptionist, businessId = null, rateLimit = { max: 120, timeWindow: '1 minute' } }) {
   // Phone companies post form fields. Twilio signs the fields, Telnyx the exact body: keep both (this
@@ -57,7 +57,16 @@ export default async function voiceAgentRoutes(app, { receptionist, businessId =
       if (!fromPhone(request, reply)) return reply
       const payload = receptionist.verifyToken(request.query?.token)
       if (!payload) return sendError(reply, 403)
-      return reply.type(TWIML).send(receptionist.phone.xml.briefing(payload.w))
+      return reply.type(TWIML).send(receptionist.briefingTwiml(payload))
+    })
+
+    app.post(`/api/voice/${provider}/accept`, phoneRoute, async (request, reply) => {
+      if (!fromPhone(request, reply)) return reply
+      const payload = receptionist.verifyToken(request.query?.token)
+      if (!payload) return sendError(reply, 403)
+      if (request.body?.Digits !== '1') return reply.type(TWIML).send(twiml.hangUp())
+      receptionist.take(payload.c)
+      return reply.type(TWIML).send(twiml.connect())
     })
 
     // The call goes on after its audio stream ended without a hang-up: the connection broke.
@@ -72,11 +81,12 @@ export default async function voiceAgentRoutes(app, { receptionist, businessId =
 
     app.post(`/api/voice/${provider}/transfer-result`, phoneRoute, async (request, reply) => {
       if (!fromPhone(request, reply)) return reply
-      const { CallSid: callSid, AccountSid: accountSid, DialCallStatus: result } = request.body ?? {}
+      const { CallSid: callSid, AccountSid: accountSid, } = request.body ?? {}
       const payload = receptionist.verifyToken(request.query?.token)
       if (!payload || payload.c !== callSid) return sendError(reply, 403)
-      if (ENDED.has(result)) return reply.type(TWIML).send(twiml.hangUp())
-      // No answer, busy or failed: the caller goes back to the agent, which offers a callback.
+      // Not the reported status: a voicemail that picked up also counts as "completed" there.
+      if (receptionist.wasTaken(callSid)) return reply.type(TWIML).send(twiml.hangUp())
+      // No answer, busy, voicemail or failed: the caller goes back to the agent, which offers a callback.
       return reply.type(TWIML).send(receptionist.streamTwiml({ callSid, accountSid, from: payload.f, resume: 'no_answer', voice: payload.v }))
     })
   }

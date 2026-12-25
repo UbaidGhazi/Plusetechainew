@@ -5,7 +5,7 @@
 // transaction at a time, so a lock held during a slow AI call would stall every other request):
 //   1. read: the chat, its limits, and whether this message ID was already answered
 //   2. think: the caller's turn function works out the reply and the next state (the graph)
-//   3. write, in one transaction: the message and reply, the new state, and any outbox work. The
+//   3. write, in one statement: the message and reply, the new state, and any outbox work. The
 //      state is saved only if nobody saved another turn meanwhile (version check); otherwise the
 //      turn is refused as busy and the browser can send the message again.
 //
@@ -33,8 +33,8 @@ export function createChatStore(db, { now = () => Date.now() } = {}) {
   }
 
   /** The chat if it is still open for this business, else null. */
-  async function openChat(chatId, businessId) {
-    const { rows } = await db.query(
+  async function openChat(chatId, businessId, q = db) {
+    const { rows } = await q.query(
       'select id, business_id, locale, state, turns, version, last_seen_at, delete_after from agent_chats where id = $1 and business_id = $2',
       [chatId, businessId],
     )
@@ -45,8 +45,8 @@ export function createChatStore(db, { now = () => Date.now() } = {}) {
     return chat
   }
 
-  async function savedReply(chatId, messageId) {
-    const { rows } = await db.query('select visitor_text, reply from agent_messages where chat_id = $1 and message_id = $2', [chatId, messageId])
+  async function savedReply(chatId, messageId, q = db) {
+    const { rows } = await q.query('select visitor_text, reply from agent_messages where chat_id = $1 and message_id = $2', [chatId, messageId])
     return rows[0] ?? null
   }
 
@@ -57,39 +57,34 @@ export function createChatStore(db, { now = () => Date.now() } = {}) {
    * Returns { status: 'ok' | 'repeat', reply } or { status: 'gone' | 'conflict' | 'limit' | 'busy' }.
    */
   async function runTurn({ chatId, businessId, messageId, text, turn }) {
-    const chat = await openChat(chatId, businessId)
+    // Two waits on the database per message, not eight: one read before thinking, one write after.
+    const [chat, saved] = await db.together((q) => Promise.all([openChat(chatId, businessId, q), savedReply(chatId, messageId, q)]))
     if (!chat) return { status: 'gone' }
-    const saved = await savedReply(chatId, messageId)
     if (saved) return repeatOf(saved, text)
     if (chat.turns >= CHAT_TURN_LIMIT) return { status: 'limit' }
 
     const result = await turn(chat.state, chat)
 
-    return db.transaction(async (tx) => {
-      // The same message may have been answered by a parallel request while this one was thinking.
-      const { rows: again } = await tx.query('select visitor_text, reply from agent_messages where chat_id = $1 and message_id = $2', [chatId, messageId])
-      if (again[0]) return repeatOf(again[0], text)
-
-      const t = iso(now())
-      const updated = await tx.query(
-        `update agent_chats set state = $3, locale = $4, turns = turns + 1, version = version + 1, last_seen_at = $5
-         where id = $1 and version = $2 returning turns`,
-        [chatId, chat.version, JSON.stringify(result.state ?? {}), result.locale ?? chat.locale, t],
-      )
-      if (!updated.rows[0]) return { status: 'busy' }
-      await tx.query(
-        'insert into agent_messages (chat_id, message_id, position, visitor_text, reply, created_at) values ($1, $2, $3, $4, $5, $6)',
-        [chatId, messageId, updated.rows[0].turns, text, JSON.stringify(result.reply), t],
-      )
-      for (const item of result.outbox ?? []) {
-        await tx.query(
-          `insert into agent_outbox (chat_id, business_id, kind, payload, created_at, due_at) values ($1, $2, $3, $4, $5, $5)
-           on conflict (chat_id, kind) do nothing`,
-          [chatId, businessId, item.kind, JSON.stringify(item.payload), t],
-        )
-      }
-      return { status: 'ok', reply: result.reply }
-    })
+    // One statement, so all of it is saved or none. Nothing is written when the version moved on.
+    const { rows } = await db.query(
+      `with chat as (
+         update agent_chats set state = $3, locale = $4, turns = turns + 1, version = version + 1, last_seen_at = $5
+          where id = $1 and version = $2 returning id, business_id, turns
+       ), message as (
+         insert into agent_messages (chat_id, message_id, position, visitor_text, reply, created_at)
+         select id, $6::uuid, turns, $7, $8::jsonb, $5 from chat
+       ), work as (
+         insert into agent_outbox (chat_id, business_id, kind, payload, created_at, due_at)
+         select chat.id, chat.business_id, w->>'kind', w->'payload', $5, $5 from chat, jsonb_array_elements($9::jsonb) w
+         on conflict (chat_id, kind) do nothing
+       )
+       select turns from chat`,
+      [chatId, chat.version, JSON.stringify(result.state ?? {}), result.locale ?? chat.locale, iso(now()), messageId, text, JSON.stringify(result.reply), JSON.stringify(result.outbox ?? [])],
+    )
+    if (rows[0]) return { status: 'ok', reply: result.reply }
+    // Another message was saved while this one was thinking; perhaps this same one, sent twice.
+    const again = await savedReply(chatId, messageId)
+    return again ? repeatOf(again, text) : { status: 'busy' }
   }
 
   /** The chat's messages, oldest first (for the lead's transcript and the admin). */

@@ -38,10 +38,15 @@ export const twiml = {
    */
   dial: (number, actionUrl, callerId, briefingUrl) =>
     `<?xml version="1.0" encoding="UTF-8"?><Response><Dial timeout="20" action="${xml(actionUrl)}" method="POST"${callerId ? ` callerId="${xml(callerId)}"` : ''}><Number${briefingUrl ? ` url="${xml(briefingUrl)}" method="POST"` : ''}>${xml(number)}</Number></Dial></Response>`,
-  /** What the staff member hears first: who is calling and why. */
-  briefing: (reason) =>
-    `<?xml version="1.0" encoding="UTF-8"?><Response><Say>Deskavo A I call.${reason ? ` The caller wants: ${xml(reason)}.` : ''} Connecting you now.</Say></Response>`,
+  /**
+   * What the staff member hears first: why the caller wants a person. Only a 1 connects them, so a
+   * voicemail that picks up never counts as answered. Only <Gather> and <Hangup>: Telnyx allows no more here.
+   */
+  briefing: (reason, acceptUrl) =>
+    `<?xml version="1.0" encoding="UTF-8"?><Response><Gather numDigits="1" timeout="6" action="${xml(acceptUrl)}" method="POST"><Say>Deskavo A I call.${reason ? ` The caller wants: ${xml(reason)}.` : ''} Press 1 to take the call.</Say></Gather><Hangup/></Response>`,
   sayAndHangUp: (text) => `<?xml version="1.0" encoding="UTF-8"?><Response><Say>${xml(text)}</Say><Hangup/></Response>`,
+  /** Nothing more to play: the two sides are connected. */
+  connect: () => '<?xml version="1.0" encoding="UTF-8"?><Response></Response>',
   hangUp: () => '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>',
 }
 

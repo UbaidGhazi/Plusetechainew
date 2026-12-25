@@ -10,6 +10,9 @@ export const VOICES = Object.freeze([
   { key: 'thalia', name: 'Angle', desc: 'Clear, upbeat' },
 ])
 
+/** What Deskavo's own assistant is called in the website chat and on WhatsApp: the name of the voice that answers its phone. */
+export const ASSISTANT_NAME = VOICES.find((v) => v.key === 'helena').name
+
 export const FREE_DEMOS = Object.freeze({
   tag: 'Free · no sign-up',
   headline: 'Talk to Deskavo. Right here.',

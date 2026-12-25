@@ -1,8 +1,8 @@
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph'
-import { PLANS, callbackNumber, checkSpokenWhen, hoursInWords } from '@pulse/shared'
+import { PLANS, callbackNumber, checkSpokenWhen } from '@pulse/shared'
 import { recommend } from '../agent/advisor.js'
 import { keyUuid, saveCallLead } from './callLeads.js'
-import { DEFAULT_HOURS, openState } from './receptionist.js'
+import { closedThen, openState } from '../hours.js'
 
 // The receptionist's action graph (docs/ai-receptionist-plan.md, step 4).
 //
@@ -20,13 +20,6 @@ const KIND = { book_demo: 'demo_request', take_message: 'callback' }
 const askFirst = (details) => `Nothing is saved yet. Read this back in one sentence: ${details.filter(Boolean).join(', ')}. Ask if it is right and if you may pass it to the team. Wait for the caller's answer; only after a yes, call this again with caller_agreed true.`
 /** The business name is the detail phone lines garble most, so its letters are read back. */
 const spelled = (business) => (business ? `${business} (say its unusual word, then its letters one by one)` : null)
-const minutesOf = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
-/** Why the team cannot do a demo then, or null. */
-function closedThen({ weekday, minutes }, hours) {
-  const h = hours && Object.keys(hours).length ? hours : DEFAULT_HOURS
-  if (!weekday || (h[weekday] && (minutes === null || (minutes >= minutesOf(h[weekday].open) && minutes < minutesOf(h[weekday].close))))) return null
-  return `The team is closed then. It is open ${hoursInWords(h)}.`
-}
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 export { keyUuid }
 
@@ -78,7 +71,7 @@ function validate({ name, args = {}, call }, now) {
     const checked = checkSpokenWhen(text(args.preferred_time, 120), { now, timeZone: call.timeZone })
     if (!checked.ok) return say(`${checked.en} Ask the caller for another day and time.`)
     const closed = closedThen(checked, call.hours)
-    if (closed) return say(`${closed} Ask the caller for another day and time.`)
+    if (closed) return say(`${closed.en} Ask the caller for another day and time.`)
     // The AI often knows the business name and leaves it out; reminded once, as some callers have none.
     if (!text(args.business_name, 120) && !call.memory.businessChecked) {
       call.memory.businessChecked = true
@@ -101,7 +94,7 @@ function decide({ name, args = {}, call }, now) {
     if (!call.canTransfer) return { result: { content: 'Transfers are not set up yet. Offer to take a message so the team calls back.' } }
     // What the staff member hears before the caller is connected (no names or numbers: it is spoken).
     call.memory.transferReason = text(args.reason, 80).replace(/[^\p{L}\p{N} ,.'?-]/gu, '') || null
-    return { result: { content: 'Say: "Connecting you to the team now, one moment." Then stop talking.', after: 'transfer' } }
+    return { result: { content: 'Say: "I\'m transferring you to our team now, one moment please." Then stop talking.', after: 'transfer' } }
   }
   if (name === 'end_call') return { result: { content: 'Say a short goodbye.', after: 'hangup' } }
   return {}

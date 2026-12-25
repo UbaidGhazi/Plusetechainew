@@ -91,7 +91,7 @@ async function save({ call, transcript, leads, summary, reason, endedAt }, { db,
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      on conflict (call_sid) do update set ended_at = excluded.ended_at,
        duration_seconds = greatest(0, extract(epoch from excluded.ended_at - receptionist_calls.started_at))::int,
-       outcome = case when excluded.outcome in ('demo_request', 'callback') or receptionist_calls.outcome in ('missed', 'no_details', 'test', 'failed') then excluded.outcome else receptionist_calls.outcome end,
+       outcome = case when excluded.outcome in ('demo_request', 'callback') or receptionist_calls.outcome in ('missed', 'no_details', 'test', 'failed', 'transferred') then excluded.outcome else receptionist_calls.outcome end,
        end_reason = excluded.end_reason, summary = coalesce(excluded.summary, receptionist_calls.summary), lead_id = coalesce(excluded.lead_id, receptionist_calls.lead_id)`,
     [
       call.businessId, String(call.callSid).slice(0, 64), call.from ? String(call.from).slice(0, 20) : null, Boolean(call.test),

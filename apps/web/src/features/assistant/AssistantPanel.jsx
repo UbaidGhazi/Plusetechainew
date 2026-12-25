@@ -3,17 +3,25 @@ import mark from '../../assets/deskavo-mark.svg'
 import teamOne from '../../assets/team-1.webp'
 import teamTwo from '../../assets/team-2.webp'
 import { cx } from '../../lib/cx.js'
-import { canListen, listenOnce } from '../demos/free/speech.js'
-import { ASSISTANT_COPY, assistantReply } from './assistantEngine.js'
+import { canListen, canRecord, listenOnce, record, speak, stopSpeaking } from '../demos/free/speech.js'
+import { ASSISTANT_COPY, assistantReply, hearVoice, sendFile } from './assistantEngine.js'
 
 // The Deskavo assistant's chat panel (loaded on first open). Minimal, like a support messenger:
 // header with the logo and two team photos, the conversation, and a question box with attach,
-// emoji and microphone. Files picked with the clip stay in this browser: they are shown in the chat
-// and never uploaded. Messages are plain text. Escape closes the emoji list first, then the panel.
+// emoji and microphone. A picture, PDF or text file is read once by the server's AI and not saved. A
+// spoken question is written down by the server (or by the browser where the server cannot), sent, and
+// its answer is read aloud. Messages are plain text. Escape closes the emoji list first, then the panel.
 
 const EMOJI = ['😀', '🙂', '😊', '😅', '🤔', '👍', '👋', '🙏', '🎉', '❤️', '📞', '💬', '📅', '✅', '⭐', '🚀']
 const MAX_FILE_BYTES = 5 * 1024 * 1024
-const ACCEPT = 'image/*,.pdf,.doc,.docx,.txt'
+const ACCEPT = 'image/png,image/jpeg,image/webp,.pdf,.txt'
+const READABLE = new Set(['image/png', 'image/jpeg', 'image/webp', 'application/pdf', 'text/plain'])
+
+const MIC_ERRORS = {
+  denied: 'Microphone access was blocked. You can type instead.',
+  'no-speech': 'I didn’t catch that. Try again or type.',
+  failed: 'The microphone isn’t working here. You can type instead.',
+}
 
 const fresh = () => ({ sessionId: crypto.randomUUID(), messages: [{ id: 0, from: 'assistant', text: ASSISTANT_COPY.greeting }] })
 
@@ -32,7 +40,7 @@ function Photo({ src }) {
 
 const iconButton = 'a-colors grid size-11 place-items-center rounded-pill text-text-2 hover:bg-soft hover:text-text-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue disabled:opacity-40'
 
-export default function AssistantPanel({ id, onClose, getReply = assistantReply, replyDelay = 600 }) {
+export default function AssistantPanel({ id, onClose, getReply = assistantReply, getFileReply = sendFile, hear = hearVoice, replyDelay = 300 }) {
   const [chat, setChat] = useState(fresh)
   const [text, setText] = useState('')
   const [typing, setTyping] = useState(false)
@@ -40,7 +48,9 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
   const [menuOpen, setMenuOpen] = useState(false)
   const [notice, setNotice] = useState(true)
   const [listening, setListening] = useState(false)
+  const [hearing, setHearing] = useState(false) // a recording is being turned into words
   const [micError, setMicError] = useState('')
+  const [serverHears, setServerHears] = useState(true) // false once the server could not: the browser listens instead
   const nextId = useRef(1)
   const input = useRef(null)
   const fileInput = useRef(null)
@@ -59,7 +69,8 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
     input.current?.focus()
     const held = urls.current
     return () => {
-      stopListening.current?.()
+      stopListening.current?.(true)
+      stopSpeaking()
       held.forEach((u) => URL.revokeObjectURL(u))
     }
   }, [])
@@ -84,30 +95,43 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
     return () => document.removeEventListener('keydown', onKey)
   }, [emojiOpen, menuOpen, onClose])
 
-  async function send(e, said) {
+  /** spoken: the language of a spoken question; its answer is read aloud. */
+  async function send(e, said, spoken = null) {
     e?.preventDefault()
     const message = (said ?? text).trim()
     if (!message || typing) return
     if (!said) setText('')
     setEmojiOpen(false)
+    stopSpeaking()
     add({ from: 'visitor', text: message })
+    const reply = await answer(() => getReply(message, { sessionId: chat.sessionId, delay: replyDelay }))
+    if (reply && spoken) speak(reply.text, undefined, spoken === 'fr' ? 'fr-CA' : 'en-US')
+  }
+
+  /** Shows the reply that `ask` brings; null when the visitor started a new chat meanwhile. */
+  async function answer(ask) {
     setTyping(true)
     let reply
     try {
-      reply = await getReply(message, { sessionId: chat.sessionId, delay: replyDelay })
+      reply = await ask()
     } catch {
       reply = { kind: 'handoff', text: ASSISTANT_COPY.handoff }
     }
-    if (live.current !== chat.sessionId) return // the visitor started a new chat meanwhile
+    if (live.current !== chat.sessionId) return null // the visitor started a new chat meanwhile
     setTyping(false)
     add({ from: 'assistant', text: reply.text, action: reply.action, link: reply.link, offer: reply.offer })
     input.current?.focus()
+    return reply
   }
 
   function attach(e) {
     const file = e.target.files?.[0]
     e.target.value = ''
-    if (!file) return
+    if (!file || typing) return
+    if (!READABLE.has(file.type)) {
+      add({ from: 'assistant', text: 'I can read pictures (PNG, JPG, WebP), PDFs and text files. Please pick one of those.' })
+      return
+    }
     if (file.size > MAX_FILE_BYTES) {
       add({ from: 'assistant', text: 'That file is over 5 MB. Please pick a smaller one.' })
       return
@@ -118,7 +142,7 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
       urls.current.push(preview)
     }
     add({ from: 'visitor', file: { name: file.name, preview } })
-    add({ from: 'assistant', text: ASSISTANT_COPY.file })
+    answer(() => getFileReply(file, { sessionId: chat.sessionId }))
   }
 
   function addEmoji(emoji) {
@@ -138,11 +162,41 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
       stopListening.current?.()
       return
     }
+    if (typing || hearing) return
     setMicError('')
+    stopSpeaking()
     setListening(true)
+    if (serverHears && canRecord()) {
+      const done = () => {
+        setListening(false)
+        stopListening.current = null
+      }
+      stopListening.current = record({
+        onAudio: async (audio) => {
+          done()
+          setHearing(true)
+          try {
+            const { text: words, language } = await hear(audio)
+            if (live.current !== chat.sessionId) return
+            if (words) send(null, words, language)
+            else setMicError(MIC_ERRORS['no-speech'])
+          } catch {
+            setServerHears(false)
+            setMicError(canListen() ? 'That didn’t come through. Please tap the microphone and say it again.' : MIC_ERRORS.failed)
+          } finally {
+            setHearing(false)
+          }
+        },
+        onError: (why) => {
+          done()
+          setMicError(MIC_ERRORS[why])
+        },
+      })
+      return
+    }
     stopListening.current = listenOnce({
       onText: (words) => setText((t) => (t ? `${t} ${words}` : words)),
-      onError: (why) => setMicError(why === 'denied' ? 'Microphone access was blocked. You can type instead.' : why === 'no-speech' ? 'I didn’t catch that. Try again or type.' : 'The microphone isn’t working here. You can type instead.'),
+      onError: (why) => setMicError(MIC_ERRORS[why]),
       onEnd: () => {
         setListening(false)
         stopListening.current = null
@@ -153,7 +207,9 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
 
   function restart() {
     setMenuOpen(false)
-    stopListening.current?.()
+    stopListening.current?.(true)
+    setListening(false)
+    stopSpeaking()
     setTyping(false)
     setText('')
     const next = fresh()
@@ -162,7 +218,8 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
     input.current?.focus()
   }
 
-  const mic = canListen()
+  const recording = serverHears && canRecord()
+  const mic = recording || canListen()
 
   return (
     <div id={id} role="dialog" aria-labelledby={titleId} className="assistant-panel a-dialog fixed inset-0 z-40 flex flex-col overflow-hidden bg-page sm:inset-auto sm:right-6 sm:bottom-24 sm:h-[min(40rem,calc(100dvh-8rem))] sm:w-[25rem] sm:rounded-[28px]">
@@ -214,7 +271,7 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
                   <p className="flex items-center gap-2 px-3.5 py-2.5 text-sm text-text-strong">
                     <Icon className="size-4 shrink-0 text-text-2" d={<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5" />} />
                     <span className="truncate">{m.file.name}</span>
-                    <span className="sr-only">(attached, stays on this device)</span>
+                    <span className="sr-only">(attached)</span>
                   </p>
                 </div>
               ) : (
@@ -300,7 +357,7 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
             className="block max-h-32 min-h-14 w-full resize-none bg-transparent px-4 pt-4 pb-1 text-base text-text-strong placeholder:text-text-2 focus:outline-none"
           />
           <div className="flex items-center gap-0.5 px-2 pb-2">
-            <button type="button" onClick={() => fileInput.current?.click()} aria-label="Attach a document or picture" className={iconButton}>
+            <button type="button" onClick={() => fileInput.current?.click()} disabled={typing} aria-label="Attach a document or picture" className={iconButton}>
               <Icon d={<path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7-7L13 4.5a3.3 3.3 0 0 1 4.7 4.7l-7.8 7.8a1.7 1.7 0 0 1-2.4-2.4l7.2-7.2" />} />
             </button>
             <input ref={fileInput} type="file" accept={ACCEPT} onChange={attach} className="sr-only" tabIndex={-1} aria-hidden="true" />
@@ -308,7 +365,7 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
               <Icon d={<><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0" /><circle cx="9" cy="10" r=".8" fill="currentColor" /><circle cx="15" cy="10" r=".8" fill="currentColor" /></>} />
             </button>
             {mic && (
-              <button type="button" onClick={toggleMic} aria-label={listening ? 'Stop listening' : 'Speak your question'} aria-pressed={listening} className={cx(iconButton, listening && 'bg-blue-tint text-blue-ink')}>
+              <button type="button" onClick={toggleMic} disabled={!listening && (typing || hearing)} aria-label={listening ? 'Stop listening' : 'Speak your question'} aria-pressed={listening} className={cx(iconButton, listening && 'bg-blue-tint text-blue-ink')}>
                 <Icon d={<><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></>} />
               </button>
             )}
@@ -328,7 +385,12 @@ export default function AssistantPanel({ id, onClose, getReply = assistantReply,
         </form>
         {listening && (
           <p id={micNoteId} className="px-1 text-xs text-text-2">
-            Listening… {ASSISTANT_COPY.mic}
+            {recording ? 'Listening… tap the microphone again when you are done.' : `Listening… ${ASSISTANT_COPY.mic}`}
+          </p>
+        )}
+        {hearing && (
+          <p role="status" className="px-1 text-xs text-text-2">
+            Writing down what you said…
           </p>
         )}
         {micError && (

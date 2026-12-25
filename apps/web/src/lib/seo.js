@@ -8,39 +8,39 @@ export const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://deskavo.ca').
 
 export const PAGE_META = {
   '/subscriptions': {
-    title: 'Deskavo by Pulse Tech AI · AI for service businesses',
+    title: 'Deskavo · AI for service businesses',
     description: 'Capture customer inquiries across phone, website and WhatsApp, organize leads and help your team turn more inquiries into customers.',
   },
   '/pricing': {
-    title: 'Pricing and plans · Deskavo by Pulse Tech AI',
+    title: 'Pricing and plans · Deskavo',
     description: 'Monthly plans in Canadian dollars, before tax, with clear monthly allowances. Compare all eight Deskavo assistants.',
   },
   '/assistants': {
-    title: 'All assistants · Deskavo by Pulse Tech AI',
+    title: 'All assistants · Deskavo',
     description: 'All eight Deskavo assistants: the four you can start today for calls, website and WhatsApp, and the four coming soon.',
   },
   '/growthos': {
-    title: 'Business GrowthOS · Deskavo by Pulse Tech AI',
+    title: 'Business GrowthOS · Deskavo',
     description: 'Run one focused campaign with us for 30 days, follow up on inquiries and see which ones turn into quotes and bookings.',
   },
   '/demo': {
-    title: 'Request a demo · Deskavo by Pulse Tech AI',
+    title: 'Request a demo · Deskavo',
     description: 'Tell us about your business and what you need. A member of the Deskavo team will contact you to arrange a free demo.',
   },
   '/complaint': {
-    title: 'Make a complaint · Deskavo by Pulse Tech AI',
+    title: 'Make a complaint · Deskavo',
     description: 'Something went wrong with Deskavo? Tell us what happened. A person on our team reads every complaint and replies to you.',
   },
   '/demos': {
-    title: 'Talk to Deskavo by Pulse Tech AI · free demo',
+    title: 'Talk to Deskavo · free demo',
     description: 'Call Deskavo’s AI receptionist in your browser in one of four voices, or chat with Deskavo on its website and WhatsApp. Free, nothing to install.',
   },
   '/trust': {
-    title: 'Trust and support · Deskavo by Pulse Tech AI',
+    title: 'Trust and support · Deskavo',
     description: 'What Deskavo keeps, how each business stays separate, how support works and how plans and billing work.',
   },
   '/signup': {
-    title: 'Choose a plan · Deskavo by Pulse Tech AI',
+    title: 'Choose a plan · Deskavo',
     description: 'Choose a Deskavo plan and send your request. We confirm the details with you before anything starts.',
   },
 }
@@ -63,21 +63,29 @@ function setHeadTag(tag, key, value, attr, content) {
   return () => (created ? el.remove() : el.setAttribute(attr, before))
 }
 
+const tagsFor = (path) => {
+  const { title, description } = PAGE_META[path]
+  const url = `${SITE_URL}${path}`
+  return [
+    ['meta', 'name', 'description', 'content', description],
+    ['link', 'rel', 'canonical', 'href', url],
+    ['meta', 'property', 'og:title', 'content', title],
+    ['meta', 'property', 'og:description', 'content', description],
+    ['meta', 'property', 'og:url', 'content', url],
+  ]
+}
+
+/** The same title and tags for the pre-render, which has no document. */
+export const headTags = (path) => ({ title: PAGE_META[path].title, tags: tagsFor(path) })
+
 /** Sets the title, description, canonical URL and social preview text while a public page is shown. */
 export function usePageMeta(path) {
   const meta = PAGE_META[path]
   useEffect(() => {
     if (!meta) return
-    const url = `${SITE_URL}${path}`
     const title = document.title
     document.title = meta.title
-    const undo = [
-      setHeadTag('meta', 'name', 'description', 'content', meta.description),
-      setHeadTag('link', 'rel', 'canonical', 'href', url),
-      setHeadTag('meta', 'property', 'og:title', 'content', meta.title),
-      setHeadTag('meta', 'property', 'og:description', 'content', meta.description),
-      setHeadTag('meta', 'property', 'og:url', 'content', url),
-    ]
+    const undo = tagsFor(path).map((tag) => setHeadTag(...tag))
     return () => {
       document.title = title
       undo.forEach((fn) => fn())

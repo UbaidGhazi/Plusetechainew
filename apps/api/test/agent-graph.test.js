@@ -4,7 +4,7 @@ import { PLANS, formatCad } from '@pulse/shared'
 import { createKnowledge, deskavoKnowledgeItems } from '../src/agent/knowledge.js'
 import { LocalEmbeddings, createFakeChatModel } from '../src/agent/models.js'
 import { createSiteAgent } from '../src/agent/agent.js'
-import { answerProblems, coverage, talkProblems } from '../src/agent/graph.js'
+import { answerProblems, coverage } from '../src/agent/graph.js'
 import { ENGLISH_ONLY_NOTE, detectLocale } from '../src/agent/rules.js'
 
 // Website agent, step 3: the LangGraph conversation and its guardrails. No network: the chat model
@@ -112,7 +112,7 @@ describe('fixed rules, before any search or AI', () => {
     ['I want to talk to a real person', /^Of course\. A person from the team will get back to you\. What is your name\?$/],
     ['Can I book a demo?', /^Great, let’s set up a free 30-minute demo\. What is your name\?$/],
   ])('"%s" starts collecting contact details (step 5)', async (q, text) => {
-    const send = await chatWith(agentWith(chat).agent)
+    const send = await chatWith(agentWith(chat, { now: () => Date.parse('2026-12-21T20:00:00Z') }).agent) // Monday, 3 pm in Toronto
     const r = await send(q)
     expect(r).toMatchObject({ kind: 'contact_question', by: 'contact' })
     expect(r.text).toMatch(text)
@@ -277,30 +277,34 @@ describe('small talk and questions about Deskavo as a whole (Part 4)', () => {
 })
 
 describe('with AI: small talk and follow-ups (Part 5)', () => {
-  it('the AI words small talk; the reply keeps its kind and the booking offer', async () => {
-    const model = createFakeChatModel((req) => (req.input.kind ? { reply: 'I’m great, thank you! Happy to help with anything about Deskavo.' } : { kind: 'not_found', answer: '', sources: [] }))
+  it('small talk is answered at once, without the AI', async () => {
+    const model = createFakeChatModel(() => ({ kind: 'not_found', answer: '', sources: [] }))
     const send = await chatWith(agentWith(model).agent)
-    const r = await send('how are you')
-    expect(r).toMatchObject({ kind: 'small_talk', by: 'ai', text: 'I’m great, thank you! Happy to help with anything about Deskavo.' })
-    expect(r.offer.buttons).toHaveLength(2)
-    expect(model.calls[0].input).toMatchObject({ language: 'en', kind: 'small_talk', message: 'how are you', suggested: expect.stringMatching(/doing well/) })
+    expect(await send('how are you')).toMatchObject({ kind: 'small_talk', by: 'rule', text: 'I’m doing well, thanks for asking! What kind of business do you run?', offer: null })
+    expect(model.calls).toHaveLength(0)
   })
 
-  it('a small-talk reply with a price, a number, a link or a request for details falls back to the fixed text', async () => {
-    for (const bad of ['Hi! Plans start at C$25 a month.', 'Hello! See www.example.com', 'Hi! What is your email?', 'Hi! Ask about our discount.']) {
-      const send = await chatWith(agentWith(createFakeChatModel(() => ({ reply: bad }))).agent)
-      expect(await send('hello'), bad).toMatchObject({ kind: 'greeting', by: 'rule', text: expect.stringMatching(/^Hi! I can answer questions about Deskavo/) })
+  it('an emoji does not change what a message means', async () => {
+    const send = await chatWith(agentWith().agent)
+    for (const [q, kind] of [['how are you🤔', 'small_talk'], ['hi 👋🏽', 'greeting'], ['👋', 'greeting'], ['🙏', 'thanks'], ['👍', 'thanks'], ['🤔', 'small_talk'], ['I’m fine 😊', 'small_talk']]) {
+      expect((await send(q)).kind, q).toBe(kind)
     }
-    expect(talkProblems('Hello there! Ask me anything about Deskavo.')).toEqual([])
+    expect((await send('How much is the AI Receptionist? 💰')).sources[0]).toBe('plan:ai_receptionist')
+    await send('book a demo 📅')
+    await send('Sam 😀')
+    await send('sam.emoji@example.ca')
+    await send('skip')
+    expect((await send('👍')).kind).toBe('contact_sent') // a thumbs-up is a yes
   })
 
-  it('a failing AI, or the daily cap, keeps the fixed small talk', async () => {
-    const { agent, logs } = agentWith(createFakeChatModel(() => { throw new Error('gemini 503') }))
-    expect(await (await chatWith(agent))('bye')).toMatchObject({ kind: 'bye', by: 'rule' })
-    expect(logs.join(' ')).toMatch(/AI call failed/)
-    const capped = createFakeChatModel(() => ({ reply: 'Hi!' }))
-    expect(await (await chatWith(agentWith(capped, { dailyAiCalls: 0 }).agent))('hi')).toMatchObject({ by: 'rule' })
-    expect(capped.calls).toHaveLength(0)
+  it('asks what business they run once, then talks about it', async () => {
+    const send = await chatWith(agentWith().agent)
+    expect((await send('What is Deskavo?')).text).toMatch(/\nWhat kind of business do you run\?$/)
+    expect((await send('a gym')).sources).toEqual(['training:any'])
+    expect((await send('What is Deskavo?')).text).not.toMatch(/What kind of business/)
+    const other = await chatWith(agentWith().agent)
+    await other('hello')
+    expect((await other('prices please')).sources[0]).toBe('pricing:overview') // not an answer to our question
   })
 
   it('safety replies never go to the AI', async () => {

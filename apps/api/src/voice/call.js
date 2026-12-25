@@ -30,6 +30,7 @@ export function createReceptionist({ db, knowledge, businessId, notifier = null,
   let cached = { at: 0, text: '' }
   const samples = new Map() // voice key -> MP3 of the greeting
   const live = new Map() // call sid -> { transcript, voice }, so a dropped call can carry on (memory only)
+  const taken = new Map() // call sid -> when it can be forgotten: a person pressed 1 to take the transfer
   const used = new Map() // Telnyx stream token -> when it can be forgotten
 
   /** Telnyx's stream does not name the call as its webhooks do, so its token works only once instead. */
@@ -121,6 +122,7 @@ export function createReceptionist({ db, knowledge, businessId, notifier = null,
       const action = `${base}/api/voice/${phone.name}/transfer-result?token=${encodeURIComponent(token({ c: context.callSid, f: context.from, v: context.voice ?? undefined }, TRANSFER_TOKEN_TTL_MS))}`
       // The staff member hears why the caller wants a person before being connected.
       const briefing = `${base}/api/voice/${phone.name}/briefing?token=${encodeURIComponent(token({ c: context.callSid, w: context.memory.transferReason ?? null }, TRANSFER_TOKEN_TTL_MS))}`
+      taken.delete(context.callSid)
       await phone.updateCall(context, phone.xml.dial(config.staffNumber, action, phone.number, briefing))
     },
     async failed(context) {
@@ -144,6 +146,14 @@ export function createReceptionist({ db, knowledge, businessId, notifier = null,
     publicUrl: base,
     /** TwiML for a new call (or a caller coming back after an unanswered transfer). */
     streamTwiml,
+    /** TwiML for the staff member who picks up: the reason, then "press 1". */
+    briefingTwiml: ({ c, w }) => phone.xml.briefing(w, `${base}/api/voice/${phone.name}/accept?token=${encodeURIComponent(token({ c }, TRANSFER_TOKEN_TTL_MS))}`),
+    /** The staff member pressed 1. */
+    take(callSid) {
+      for (const [sid, at] of taken) if (at < now()) taken.delete(sid)
+      taken.set(callSid, now() + TRANSFER_TOKEN_TTL_MS)
+    },
+    wasTaken: (callSid) => taken.has(callSid),
     verifyToken: (t) => verifyCallToken(config.secret, t, { now: now() }),
     /**
      * Whether a call from this number is taken: not on VOICE_BLOCKED_NUMBERS, and at most

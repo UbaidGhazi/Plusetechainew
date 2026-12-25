@@ -52,6 +52,14 @@ main() {
   as_app npm ci --no-audit --no-fund
   as_app NODE_OPTIONS=--max-old-space-size=1536 VITE_APP_ENV="$stage" VITE_SITE_URL="https://$domain" npm run build
   as_app npm run check:built
+  if [[ -d apps/server ]]; then
+    dpkg -s python3-venv >/dev/null 2>&1 || { apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-venv; }
+    as_app python3 -m venv apps/server/.venv
+    as_app apps/server/.venv/bin/pip install --quiet --no-cache-dir --only-binary :all: -r apps/server/requirements.txt
+    (cd apps/server && as_app .venv/bin/python -c 'import app.__main__')
+    install -m 644 deploy/aws/deskavo-api.service /etc/systemd/system/deskavo-api.service
+    systemctl daemon-reload
+  fi
 
   echo "== Switching to the new version"
   ln -sfn "$release" "$ROOT/current"

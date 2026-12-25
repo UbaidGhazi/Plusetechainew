@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import {
+  COMPLAINT_NEXT_ACTION,
   USAGE_WARN_RATIO,
   WA_CONVERSATION_GAP_HOURS,
   WA_MAX_AI_REPLIES,
@@ -14,6 +15,7 @@ import {
 import { ATTEMPT_HEADER, SIGNATURE_HEADER, verifySignature } from '@pulse/whatsapp'
 import { sendError } from '../errors.js'
 import { logActivity, logOncePerCycle } from '../activity.js'
+import { addNote, digits, joinLead, lockCustomer, sameCustomer } from '../customerLeads.js'
 import { enqueueNotifications, staffOf } from '../notifications.js'
 import { createRulesAgent } from '../whatsapp/rulesAgent.js'
 
@@ -140,8 +142,61 @@ export default async function whatsappRoutes(app, { secret, agent = createRulesA
       [conversationId, direction, sender, kind, body == null ? null : clip(body, 4000), source, clock()],
     )
 
+  /**
+   * Deskavo's own number: a customer who already has an open lead (from a call, the website or a form)
+   * carries on with that one. Returns its id, or null to go on with the conversation's own lead.
+   */
+  async function joinKnownLead(q, ch, conversation, customer, change, after) {
+    await lockCustomer(q, ch.business_id, digits(customer))
+    const own = conversation.lead_id
+      ? (await q.query('select id, ref, channel, status, owner_id, request from leads where id = $1 for update', [conversation.lead_id])).rows[0]
+      : null
+    if (own && !change.requestKind) return own.channel === 'whatsapp' ? null : own.id // chat lines stay in the chat, not on another channel's request
+    const text = change.request?.trim() || change.append?.trim()
+    if (!text) return null
+    const contact = { name: change.name ? clip(change.name.trim(), 100) : null, phone: `+${customer}`, email: change.email ?? null }
+    let known
+    if (own && own.channel !== 'whatsapp') {
+      known = (await q.query('select id, ref, contact_name, contact_phone, contact_email, request, next_action, true as open from leads where id = $1', [own.id])).rows[0]
+      if (known.request.includes(text)) return own.id
+    } else {
+      known = await sameCustomer(q, { businessId: ch.business_id, phones: [customer, change.phone], email: change.email ?? null, except: own?.id ?? null })
+      if (!known?.open) return null
+      // Their WhatsApp lead is already being worked on: both stay, and point to each other.
+      if (own && (own.status !== 'new' || own.owner_id)) {
+        const mention = `This customer has another open lead: ${known.ref}.`
+        const { rows } = await q.query('select 1 from notes where lead_id = $1 and body = $2', [own.id, mention])
+        if (!rows.length) await addNote(q, own.id, mention)
+        return null
+      }
+    }
+    const replaces = ['demo_request', 'appointment'].includes(change.requestKind) && known.next_action !== COMPLAINT_NEXT_ACTION
+    await joinLead(q, known, {
+      contact, request: clip(text, 1000), nextAction: clip(change.nextAction ?? 'Reply on WhatsApp', 200),
+      due: nextBusinessDay(todayIn(ch.time_zone, clock())), replaces, how: 'wrote on WhatsApp',
+    })
+    const log = (action, entityId, details) => logActivity(q, { tenantId: ch.tenant_id, businessId: ch.business_id, action, entityType: 'lead', entityId, details })
+    await log('lead.called_again', known.id, { channel: 'whatsapp', conversationId: conversation.id })
+    if (own && own.id !== known.id) {
+      // This chat's own lead, made before the customer gave their email: nothing is lost, one stays open.
+      await addNote(q, known.id, `From WhatsApp lead ${own.ref}:\n${own.request}`)
+      await addNote(q, own.id, `The same customer as ${known.ref}, which carries on. This lead was closed.`)
+      await q.query(`update leads set status = 'closed', updated_at = now(), version = version + 1 where id = $1`, [own.id])
+      await log('lead.status_changed', own.id, { from: own.status, to: 'closed' })
+    }
+    if (!own) {
+      await enqueueNotifications(q, { userIds: await staffOf(q, ch.business_id), kind: 'lead.new', leadId: known.id, businessId: ch.business_id })
+      after.push(() => notifier?.kick())
+    }
+    return known.id
+  }
+
   /** Create or update the conversation's lead from what the agent collected. Returns the lead id. */
   async function applyLead(q, ch, conversation, customer, pushName, change, after) {
+    if (ch.business_id === siteBusinessId) {
+      const joined = await joinKnownLead(q, ch, conversation, customer, change, after)
+      if (joined) return joined
+    }
     const name = change.name ? clip(change.name.trim(), 100) : null
     if (!conversation.lead_id) {
       const request = change.request?.trim() || change.append?.trim()
@@ -162,13 +217,14 @@ export default async function whatsappRoutes(app, { secret, agent = createRulesA
       return lead.id
     }
 
-    const { rows } = await q.query('select id, contact_name, request, next_action, status from leads where id = $1 for update', [conversation.lead_id])
+    const { rows } = await q.query('select id, contact_name, contact_email, request, next_action, status from leads where id = $1 for update', [conversation.lead_id])
     const lead = rows[0]
     if (!lead) return null
     const fields = {}
     if (name && name !== lead.contact_name) fields.contact_name = name
     if (change.request && !lead.request.includes(change.request.trim())) fields.request = clip(`${lead.request}\n${change.request.trim()}`, 1000)
     else if (change.append && !lead.request.includes(change.append.trim())) fields.request = clip(`${lead.request}\n${change.append.trim()}`, 1000)
+    if (change.email && !lead.contact_email) fields.contact_email = change.email
     if (change.nextAction && change.nextAction !== lead.next_action) fields.next_action = clip(change.nextAction, 200)
     const names = Object.keys(fields)
     if (!names.length) return lead.id
@@ -177,7 +233,7 @@ export default async function whatsappRoutes(app, { secret, agent = createRulesA
       [lead.id, ...names.map((f) => fields[f])],
     )
     // Field names only, never the values (no personal data in logs).
-    const FIELD = { contact_name: 'name', request: 'request', next_action: 'nextAction' }
+    const FIELD = { contact_name: 'name', contact_email: 'email', request: 'request', next_action: 'nextAction' }
     await logActivity(q, {
       tenantId: ch.tenant_id, businessId: ch.business_id, action: 'whatsapp.lead_updated', entityType: 'lead', entityId: lead.id,
       details: { fields: names.map((f) => FIELD[f]) },
@@ -240,7 +296,7 @@ export default async function whatsappRoutes(app, { secret, agent = createRulesA
     for (const text of turn.replies) await saveMessage(q, conversation.id, { direction: 'out', sender: 'agent', body: text, source: turn.source })
     await q.query(
       `update wa_conversations
-          set state = $2, language = $3, ai_replies = ai_replies + $4, lead_id = coalesce(lead_id, $5),
+          set state = $2, language = $3, ai_replies = ai_replies + $4, lead_id = coalesce($5, lead_id),
               customer_name = coalesce($6, customer_name), last_message_at = $7
         where id = $1`,
       [conversation.id, JSON.stringify(state ?? {}), turn.language ?? conversation.language, turn.aiReply ? turn.replies.length : 0, leadId, turn.lead?.name ?? null, clock()],
@@ -251,7 +307,8 @@ export default async function whatsappRoutes(app, { secret, agent = createRulesA
   // ---------- Deskavo's own WhatsApp number: the website agent answers ----------
   // On the number of Deskavo's own business (INQUIRY_BUSINESS_ID) customers get the same agent as the
   // chat on deskavo.ca: answers about Deskavo, plans and prices, and books a demo or an appointment.
-  // Each WhatsApp customer is one WhatsApp lead; a demo request goes onto that lead, not a new one.
+  // Each WhatsApp customer is one lead; a demo request goes onto that lead, not a new one. If they
+  // already have an open lead from a call or the website, it is that one (joinKnownLead).
   // Runs before the event's transaction (it writes its own chat rows); the event id is its message
   // id, so a repeated event gets the stored answer.
 
@@ -266,7 +323,7 @@ export default async function whatsappRoutes(app, { secret, agent = createRulesA
     const details = [
       p.email && `email ${p.email}`, p.phone && `phone ${p.phone}`, p.businessName && `business ${p.businessName}`, p.preferredTime && `prefers ${p.preferredTime}`,
     ].filter(Boolean).join(', ')
-    return { ...lead, name: p.name ?? undefined, request: `${REQUEST_LABEL[r.kind] ?? 'Request'}${details ? `: ${details}` : ''}`, nextAction: REQUEST_NEXT[r.kind] ?? 'Reply on WhatsApp' }
+    return { ...lead, requestKind: r.kind, email: p.email ?? undefined, phone: p.phone ?? undefined, name: p.name ?? undefined, request: `${REQUEST_LABEL[r.kind] ?? 'Request'}${details ? `: ${details}` : ''}`, nextAction: REQUEST_NEXT[r.kind] ?? 'Reply on WhatsApp' }
   }
 
   // The demo offer is a line in the website chat; in WhatsApp it comes at most every third reply.

@@ -21,3 +21,9 @@ docs/handoff*.pdf
 
 # Local PGlite database
 .data/
+
+# Python
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/

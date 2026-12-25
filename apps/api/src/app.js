@@ -143,7 +143,7 @@ export function buildApp({
   app.decorate('agentOutbox', autoDeliver ? agentOutbox : { ...agentOutbox, kick: () => {} })
   // The agent itself, for the chat on Deskavo's public pages.
   const siteAgent = inquiryBusinessId
-    ? createSiteAgent({ db, knowledge: app.agentKnowledge, models: agentModels, businessId: inquiryBusinessId, outbox: app.agentOutbox, now, log: (line) => app.log.warn(line) })
+    ? createSiteAgent({ db, knowledge: app.agentKnowledge, models: agentModels, businessId: inquiryBusinessId, outbox: app.agentOutbox, transcriber: whatsappTranscriber, now, log: (line) => app.log.warn(line) })
     : null
   app.decorate('siteAgent', siteAgent)
 

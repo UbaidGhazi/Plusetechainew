@@ -450,6 +450,7 @@ html.dash-dark {
 .dash-dark .bg-danger { background: #c4303f; } /* the red button: white words on it */
 .dash-dark .bg-dark-1\/40, .dash-dark .bg-dark-1\/30 { background: rgb(3 6 16 / 0.6); }
 .dash-on #main select { max-width: 100%; } /* a long business name never widens the page */
+.dash-on #main :has(> select) { max-width: 100%; }
 .dash-on .btn, .dash-on #main .h-10.rounded-pill, .dash-on #main select.h-11, .dash-on #main input.h-11 { border-radius: 10px; }
 .dash-on .usage-warn { background: var(--chart-4); }
 /* The business overview shares .biz-* with the landing page; in the dashboard they are plain cards,

@@ -1,4 +1,4 @@
-import { BRAND_BY, BRAND_FULL } from '../../components/BrandLogo.jsx'
+import { BRAND_NAME } from '../../components/BrandLogo.jsx'
 import { BRAND, FOOTER } from './content.js'
 
 // Premium navy footer (#071B33, landing premium pass 20 Dec 2026): white and soft grey text.
@@ -45,7 +45,6 @@ export function Footer() {
           </a>
           <div aria-hidden="true">
             <p className="brand-word brand-word-light text-[19vw] md:text-[14vw] lg:text-[8.5rem] xl:text-[10.5rem]">{BRAND}</p>
-            <p className="mt-3 text-lg font-medium text-white/75 md:mt-5 md:text-2xl lg:text-right">{BRAND_BY}</p>
           </div>
         </div>
 
@@ -67,7 +66,7 @@ export function Footer() {
         {/* Copyright line. The privacy policy stays one small link away: the site collects contact
             details (forms, chat), so it must stay easy to reach. */}
         <p className="mt-10 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/60">
-          <span>© 2026 {BRAND_FULL}. Prices in CAD, before tax.</span>
+          <span>© 2026 {BRAND_NAME}. Prices in CAD, before tax.</span>
           <span aria-hidden="true" className="text-white/25">·</span>
           <a href="/trust#your-data" className="a-colors underline-offset-4 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
             Privacy

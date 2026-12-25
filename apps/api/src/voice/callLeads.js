@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto'
 import { nextBusinessDay, todayIn } from '@pulse/shared'
+import { UNKNOWN, addNote, digits, joinLead, lockCustomer, sameCustomer } from '../customerLeads.js'
 import { enqueueNotifications, staffOf } from '../notifications.js'
+
+export { addNote }
 
 // One customer, one open lead (23 Dec 2026). A call saves its lead here, during the call (actions.js)
 // and after it (summary.js):
@@ -25,13 +28,6 @@ export function keyUuid(key) {
 
 const NEXT_ACTION = { demo_request: 'Book the demo', callback: 'Call back', no_details: 'Call back', missed: 'Call back' }
 const MAIL_KIND = { demo_request: 'phone_demo', callback: 'phone_message', no_details: 'phone_callback', missed: 'phone_callback' }
-const UNKNOWN = 'Caller' // the name of a lead whose caller left no details
-const MAX_NOTE = 2000
-const digits = (phone) => {
-  const d = String(phone ?? '').replace(/\D/g, '').slice(-10)
-  return d.length >= 7 ? d : null
-}
-const DIGITS_SQL = (column) => `right(regexp_replace(${column}, '\\D', '', 'g'), 10)`
 
 /** The leads this call made or updated: [{ id, request, kind, inNote }]. inNote: its words went to a note, not the request. */
 export async function leadsOfCall(db, call, kinds = ['demo_request', 'callback']) {
@@ -47,27 +43,11 @@ export async function leadsOfCall(db, call, kinds = ['demo_request', 'callback']
   return rows.map((r) => ({ id: r.id, request: r.request, nextAction: r.next_action, kind: kinds[keys.indexOf(r.key)], inNote: r.in_note }))
 }
 
-export async function addNote(tx, leadId, body) {
-  await tx.query('insert into notes (lead_id, body) values ($1, $2)', [leadId, body.slice(0, MAX_NOTE)])
-}
-
-/** The newest lead of the same customer, open ones first; null for a new customer or a test call. */
-async function sameCustomer(tx, { call, contact }) {
+/** The caller's newest lead, open ones first; null for a new customer or a test call. */
+async function leadOfCaller(tx, { call, contact }) {
   if (call.test) return null
-  const phone = digits(contact.phone ?? call.from)
-  const fromThisCall = (await leadsOfCall(tx, call, Object.keys(NEXT_ACTION))).map((l) => l.id)
-  const { rows: [lead] } = await tx.query(
-    `select l.id, l.ref, l.contact_name, l.contact_phone, l.contact_email, l.request, l.next_action, l.status not in ('booked', 'closed') as open
-       from leads l
-      where l.business_id = $1 and l.request not like '%Browser test call.%'
-        and (l.id = any($2::uuid[])
-          or ${DIGITS_SQL('l.contact_phone')} = $3
-          or lower(l.contact_email) = lower($4)
-          or exists (select 1 from receptionist_calls c where c.lead_id = l.id and not c.test and ${DIGITS_SQL('c.caller_phone')} = $3))
-      order by open desc, l.created_at desc limit 1`,
-    [call.businessId, fromThisCall, phone, contact.email ?? null],
-  )
-  return lead ?? null
+  const leadIds = (await leadsOfCall(tx, call, Object.keys(NEXT_ACTION))).map((l) => l.id)
+  return sameCustomer(tx, { businessId: call.businessId, phones: [contact.phone ?? call.from], email: contact.email ?? null, leadIds })
 }
 
 /**
@@ -76,8 +56,7 @@ async function sameCustomer(tx, { call, contact }) {
  */
 export async function saveCallLead(tx, { call, kind, contact, request }, { leadMailer = null } = {}) {
   const key = keyUuid(`${call.callSid}:${kind}`)
-  // Two calls from one number at the same moment take turns, so they cannot both start a lead.
-  await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`${call.businessId}:${digits(contact.phone ?? call.from) ?? contact.email ?? call.callSid}`])
+  await lockCustomer(tx, call.businessId, digits(contact.phone ?? call.from) ?? contact.email ?? call.callSid)
 
   const mine = (await leadsOfCall(tx, call, [kind])).at(-1)
   if (mine && !mine.inNote && mine.nextAction === NEXT_ACTION[kind]) {
@@ -102,28 +81,12 @@ export async function saveCallLead(tx, { call, kind, contact, request }, { leadM
     if (!call.test) await leadMailer?.enqueue(tx, { leadId, businessId: call.businessId, kind: MAIL_KIND[kind], again })
   }
 
-  const known = await sameCustomer(tx, { call, contact })
+  const known = await leadOfCaller(tx, { call, contact })
   if (known?.open) {
     // A demo request, or the first real details of an unknown caller, becomes the lead's request.
     // Anything else is one more message on a request that stands.
     const replaces = kind === 'demo_request' || (kind === 'callback' && known.contact_name === UNKNOWN)
-    const differs = [
-      contact.name && contact.name !== UNKNOWN && known.contact_name !== UNKNOWN && contact.name.toLowerCase() !== known.contact_name.toLowerCase() ? `Name given this time: ${contact.name}` : null,
-      contact.phone && known.contact_phone && digits(contact.phone) !== digits(known.contact_phone) ? `Number given this time: ${contact.phone}` : null,
-      contact.email && known.contact_email && contact.email.toLowerCase() !== known.contact_email.toLowerCase() ? `Email given this time: ${contact.email}` : null,
-    ].filter(Boolean)
-    await addNote(tx, known.id, [
-      replaces ? `The customer called again and the request was updated. Before this call it was:\n${known.request}` : `The customer called again.\n${request}`,
-      ...differs,
-    ].join('\n'))
-    await tx.query(
-      `update leads set contact_name = case when contact_name = '${UNKNOWN}' then coalesce($2, contact_name) else contact_name end,
-              contact_phone = coalesce(contact_phone, $3), contact_email = coalesce(contact_email, $4),
-              request = case when $5 then $6 else request end, next_action = case when $5 then $7 else next_action end,
-              due_date = least(due_date, $8::date), version = version + 1, updated_at = now()
-        where id = $1`,
-      [known.id, contact.name ?? null, contact.phone ?? null, contact.email ?? null, replaces, request, NEXT_ACTION[kind], due],
-    )
+    await joinLead(tx, known, { contact, request, nextAction: NEXT_ACTION[kind], due, replaces, how: 'called again' })
     await log('lead.called_again', known.id, { key, inNote: !replaces })
     await tellTeam(known.id, true)
     return { id: known.id, created: false, again: true }

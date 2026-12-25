@@ -4,7 +4,8 @@ import { WebSocket } from 'ws'
 import { createDb, migrate, seed, IDS, DEV_AUTH } from '@pulse/db'
 import { buildApp } from '../src/app.js'
 import { totp } from '../src/auth/totp.js'
-import { DEFAULT_HOURS, knowledgeForCall, openState, plansForCall, receptionistPrompt, receptionistSettings, RECEPTIONIST_FUNCTIONS } from '../src/voice/receptionist.js'
+import { DEFAULT_HOURS, openState } from '../src/hours.js'
+import { knowledgeForCall, plansForCall, receptionistPrompt, receptionistSettings, RECEPTIONIST_FUNCTIONS } from '../src/voice/receptionist.js'
 import { createActionGraph, keyUuid, runAction } from '../src/voice/actions.js'
 import { createSummaryGraph } from '../src/voice/summary.js'
 import { createLeadMailer } from '../src/leadEmails.js'
@@ -421,7 +422,7 @@ describe('Twilio signatures and call tokens', () => {
     const out = twiml.dial('+15550100100', 'https://x.test/result?token=a&b', null, 'https://x.test/briefing?token=c')
     expect(out).toContain('<Dial timeout="20" action="https://x.test/result?token=a&amp;b" method="POST">')
     expect(out).toContain('<Number url="https://x.test/briefing?token=c" method="POST">+15550100100</Number>')
-    expect(twiml.briefing('<b>')).toContain('The caller wants: &lt;b&gt;.')
+    expect(twiml.briefing('<b>', 'https://x.test/accept')).toContain('The caller wants: &lt;b&gt;.')
   })
 
   it("matches Twilio's documented example", () => {
@@ -507,6 +508,8 @@ describe('routes', () => {
     const missed = await fromTwilio(url, { CallSid: 'CA-route-2', DialCallStatus: 'no-answer' })
     const back = missed.body.match(/name="token" value="([^"]+)"/)[1]
     expect(verifyCallToken(SECRET, back, { now: MONDAY_3PM })).toMatchObject({ c: 'CA-route-2', r: 'no_answer' })
+    expect((await fromTwilio(url, { CallSid: 'CA-route-2', DialCallStatus: 'completed' })).body).toContain('<Stream') // voicemail
+    await fromTwilio(`/api/voice/twilio/accept?token=${encodeURIComponent(token)}`, { CallSid: 'CA-child', Digits: '1' })
     expect((await fromTwilio(url, { CallSid: 'CA-route-2', DialCallStatus: 'completed' })).body).toContain('<Hangup/>')
     expect((await fromTwilio(url, { CallSid: 'CA-other', DialCallStatus: 'no-answer' })).statusCode).toBe(403)
   })
@@ -530,7 +533,7 @@ describe('routes', () => {
     const url = `/api/voice/twilio/briefing?token=${encodeURIComponent(token)}`
     expect((await fromTwilio(url, { CallSid: 'CA-child' }, false)).statusCode).toBe(403)
     const res = await fromTwilio(url, { CallSid: 'CA-child' })
-    expect(res.body).toContain('<Say>Deskavo A I call. The caller wants: pricing for two clinics. Connecting you now.</Say>')
+    expect(res.body).toContain('<Say>Deskavo A I call. The caller wants: pricing for two clinics. Press 1 to take the call.</Say>')
   })
 
   async function as(email) {

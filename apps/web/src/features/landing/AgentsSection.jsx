@@ -3,6 +3,7 @@ import { planByCode } from '@pulse/shared'
 import { buttonClasses } from '../../components/ui/buttonStyles.js'
 import { AgentIcon } from '../../components/BrandIcon.jsx'
 import { cx } from '../../lib/cx.js'
+import { useHydrated } from '../../lib/useHydrated.js'
 import { AGENT_ACTIONS, AGENTS, AGENTS_INTRO } from './content.js'
 import { AgentScene } from './AgentStories.jsx'
 import { PlanStatus } from './PlanStatus.jsx'
@@ -162,7 +163,8 @@ export function AgentsSection() {
 // Phones get the scenes' phone layout (main part on top, one part under it).
 function usePhone() {
   const query = '(max-width: 639px)'
-  const [phone, setPhone] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches)
+  const hydrated = useHydrated()
+  const [phone, setPhone] = useState(() => hydrated && !!window.matchMedia?.(query).matches)
   useEffect(() => {
     const mq = window.matchMedia?.(query)
     if (!mq) return

@@ -9,8 +9,10 @@ StartLimitIntervalSec=0
 User=deskavo
 Group=deskavo
 WorkingDirectory=/opt/deskavo/current
-# Node reads the settings file itself, so quoting works the same as in the local .env.
-ExecStart=/usr/bin/node --env-file=/etc/deskavo/api.env apps/api/src/server.js
+Environment=PY_API_PORT=3001 PYTHONUNBUFFERED=1
+# The Python server. A version from before it (update.sh <old commit>) has none and starts the old one.
+# Both read the settings file themselves, so quoting works the same as in the local .env.
+ExecStart=/bin/bash -c 'if [[ -x apps/server/.venv/bin/python ]]; then cd apps/server && exec .venv/bin/python -m app --env-file /etc/deskavo/api.env; else exec /usr/bin/node --env-file=/etc/deskavo/api.env apps/api/src/server.js; fi'
 Restart=always
 RestartSec=5
 TimeoutStopSec=20

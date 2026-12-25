@@ -1,0 +1,1297 @@
+{
+ "ACTIVITY_LEVELS": [
+  "info",
+  "warning",
+  "error"
+ ],
+ "ADMIN_CREATABLE_ROLES": [
+  "admin",
+  "lead_staff",
+  "owner"
+ ],
+ "AGENT_GUIDES": {
+  "voice": [
+   "Check your hours and the callback inbox on the business page.",
+   "Send your common questions as FAQs; Deskavo approves them before the receptionist uses them.",
+   "Forward your number, or publish the number Deskavo gives you.",
+   "Place a test call and check that the lead appears under Leads."
+  ],
+  "web_chat": [
+   "Send your common questions as FAQs for approval.",
+   "Paste the install code from the Chat widget screen into your website, before </body>.",
+   "Open your website and send a test message."
+  ],
+  "form": [
+   "Check the fallback destination on the business page.",
+   "Send a test enquiry and check that the lead appears under Leads."
+  ],
+  "saved_replies": [
+   "Deskavo sets up your WhatsApp Business profile, greeting, away message and saved replies with you.",
+   "Your staff reply by hand and log each enquiry under Leads (source: WhatsApp)."
+  ]
+ },
+ "AGENT_LABELS": {
+  "voice": "AI Receptionist (phone)",
+  "web_chat": "Website chat",
+  "form": "Inquiry form",
+  "saved_replies": "WhatsApp saved replies"
+ },
+ "AGENT_STATE_LABELS": {
+  "on": "On",
+  "off": "Off",
+  "fallback": "Fallback",
+  "manual": "Staff reply by hand"
+ },
+ "APP_SCREENS": [
+  "overview",
+  "leads",
+  "calls",
+  "chat_widget",
+  "whatsapp",
+  "businesses",
+  "agents",
+  "usage",
+  "billing",
+  "team",
+  "settings"
+ ],
+ "APP_SCREEN_LABELS": {
+  "overview": "Overview",
+  "leads": "Leads",
+  "calls": "Calls",
+  "chat_widget": "Chat widget",
+  "whatsapp": "WhatsApp",
+  "businesses": "Businesses",
+  "agents": "Agents",
+  "usage": "Usage",
+  "billing": "Plan and billing",
+  "team": "Team",
+  "settings": "Settings"
+ },
+ "CHANGE_REQUEST_KINDS": [
+  "new_business",
+  "routing",
+  "faqs",
+  "plan_change",
+  "cancellation",
+  "activation"
+ ],
+ "CHANGE_REQUEST_KIND_LABELS": {
+  "new_business": "New business or location",
+  "routing": "Routing change",
+  "faqs": "FAQ changes",
+  "plan_change": "Plan change",
+  "cancellation": "Cancellation",
+  "activation": "Activation"
+ },
+ "CHANGE_REQUEST_STATUSES": [
+  "pending",
+  "approved",
+  "rejected",
+  "withdrawn"
+ ],
+ "CHANGE_REQUEST_STATUS_LABELS": {
+  "pending": "Waiting for Deskavo",
+  "approved": "Approved",
+  "rejected": "Not approved",
+  "withdrawn": "Withdrawn"
+ },
+ "CHANNEL_KINDS": [
+  "voice",
+  "web_chat",
+  "form",
+  "whatsapp"
+ ],
+ "CHANNEL_STATES": [
+  "on",
+  "off",
+  "fallback"
+ ],
+ "CHAT_REPLIES_PER_SESSION": 10,
+ "CLOSABLE_SCREENS": [
+  "calls",
+  "chat_widget",
+  "agents",
+  "usage"
+ ],
+ "COMPLAINT_NEXT_ACTION": "Reply to complaint",
+ "COMPLAINT_TOPICS": [
+  "Billing",
+  "An assistant",
+  "Support",
+  "My data",
+  "Something else"
+ ],
+ "DEMO_BUSINESSES": [
+  {
+   "id": "realty",
+   "name": "Sample Realty",
+   "key": "1",
+   "hours": "Monday to Friday, 9 am to 5 pm",
+   "faqs": [
+    {
+     "question": "What are your office hours?",
+     "answer": "Sample Realty is open Monday to Friday, 9 am to 5 pm."
+    },
+    {
+     "question": "Where is your office located?",
+     "answer": "The office is at 100 Sample Street, Suite 2."
+    },
+    {
+     "question": "Do you help buyers and sellers?",
+     "answer": "Yes. Agents help people buying, selling and renting homes."
+    },
+    {
+     "question": "Can I arrange a viewing of a listing?",
+     "answer": "An agent arranges viewings. I can take your details so an agent calls you back to set a time."
+    },
+    {
+     "question": "Which areas do you cover?",
+     "answer": "Agents cover the city centre and the surrounding suburbs."
+    }
+   ]
+  },
+  {
+   "id": "auto",
+   "name": "Sample Auto Shop",
+   "key": "2",
+   "hours": "Monday to Saturday, 8 am to 6 pm",
+   "faqs": [
+    {
+     "question": "What are your opening hours?",
+     "answer": "Sample Auto Shop is open Monday to Saturday, 8 am to 6 pm."
+    },
+    {
+     "question": "Where is the shop located?",
+     "answer": "The shop is at 200 Example Road, next to the car wash."
+    },
+    {
+     "question": "What services do you offer?",
+     "answer": "Oil changes, brakes, tires, batteries and general repairs."
+    },
+    {
+     "question": "Do you service electric or hybrid cars?",
+     "answer": "Yes, the shop services hybrid and electric cars as well as gas cars."
+    },
+    {
+     "question": "Can I drop off my car after hours?",
+     "answer": "Yes. There is a key drop box by the front door for after-hours drop-off."
+    }
+   ]
+  }
+ ],
+ "DEMO_MESSAGE_MAX": 500,
+ "DEMO_REPLY_LIMIT": 10,
+ "DEMO_SITE": {
+  "name": "Sample Realty",
+  "tagline": "Homes in the city and suburbs",
+  "faqs": [
+   {
+    "question": "What are your office hours?",
+    "answer": "The office is open Monday to Friday, 9 am to 5 pm."
+   },
+   {
+    "question": "Are you open on weekends?",
+    "answer": "The office is closed on weekends. Leave your details and an agent will reply on Monday."
+   },
+   {
+    "question": "Where is your office located?",
+    "answer": "The office is at 100 Sample Street, Suite 2."
+   },
+   {
+    "question": "Is there parking at the office?",
+    "answer": "Yes, there is free visitor parking behind the building."
+   },
+   {
+    "question": "Which areas do you cover?",
+    "answer": "Agents cover the city centre and the surrounding suburbs."
+   },
+   {
+    "question": "Do you help people buying a home?",
+    "answer": "Yes. An agent can help you search, arrange viewings and make an offer."
+   },
+   {
+    "question": "Do you help people selling a home?",
+    "answer": "Yes. An agent can visit your home, explain the selling steps and list it."
+   },
+   {
+    "question": "Do you handle rentals?",
+    "answer": "Yes, agents help with long-term rentals for tenants and landlords."
+   },
+   {
+    "question": "Can I arrange a viewing of a listing?",
+    "answer": "Yes. Leave the listing and a few times that suit you, and an agent will confirm with you."
+   },
+   {
+    "question": "Do you offer virtual tours?",
+    "answer": "Many listings have a video tour. An agent can send you the link."
+   },
+   {
+    "question": "What documents do I need to buy a home?",
+    "answer": "Usually photo ID and proof of funds or a pre-approval letter. An agent will go through the list with you."
+   },
+   {
+    "question": "What documents do I need to sell a home?",
+    "answer": "Usually photo ID and the property deed or title. An agent will go through the list with you."
+   },
+   {
+    "question": "How long does selling usually take?",
+    "answer": "It varies with the home and the market. An agent can talk you through the usual steps."
+   },
+   {
+    "question": "Do you work with first-time buyers?",
+    "answer": "Yes. Agents often help first-time buyers and explain each step."
+   },
+   {
+    "question": "Can I get alerts for new listings?",
+    "answer": "Yes. Leave your email and the areas you like, and an agent will set up alerts."
+   },
+   {
+    "question": "Do you speak other languages?",
+    "answer": "Agents speak English and French. Ask if you need another language."
+   },
+   {
+    "question": "How do I contact an agent?",
+    "answer": "Leave your name and number here, and an agent will call you back."
+   },
+   {
+    "question": "Can I meet an agent in person?",
+    "answer": "Yes. Meetings are at the office or at the property, arranged by an agent."
+   },
+   {
+    "question": "Do you list commercial property?",
+    "answer": "No, Sample Realty works with homes only."
+   },
+   {
+    "question": "Do you help with new construction homes?",
+    "answer": "Yes, agents can help you visit new-build homes and understand the steps."
+   },
+   {
+    "question": "Do you accept pets in rentals?",
+    "answer": "It depends on each landlord. An agent can check a listing for you."
+   },
+   {
+    "question": "How do I make an offer on a home?",
+    "answer": "An agent prepares the offer with you and sends it to the seller’s agent."
+   },
+   {
+    "question": "Do you have a list of home inspectors?",
+    "answer": "An agent can share a list of local inspectors for you to choose from."
+   },
+   {
+    "question": "Do you have an online listing page?",
+    "answer": "Yes, all current listings are on the Listings page of this site."
+   },
+   {
+    "question": "How do I unsubscribe from your emails?",
+    "answer": "Use the unsubscribe link at the bottom of any email, or ask an agent here."
+   }
+  ]
+ },
+ "DONE_STATUSES": [
+  "booked",
+  "closed"
+ ],
+ "ERROR_CODES": {
+  "400": "bad_request",
+  "401": "sign_in_required",
+  "403": "not_allowed",
+  "404": "not_found",
+  "409": "conflict",
+  "413": "too_large",
+  "415": "unsupported_media_type",
+  "422": "invalid",
+  "429": "slow_down",
+  "500": "server_error"
+ },
+ "GROWTH_OFFERS": [
+  {
+   "code": "growth_pilot",
+   "name": "30-day Launch Pilot",
+   "priceCents": 249500
+  },
+  {
+   "code": "growth_managed",
+   "name": "Managed Growth",
+   "priceCents": 149500
+  }
+ ],
+ "INVOICE_STATUSES": [
+  "not_sent",
+  "sent",
+  "paid",
+  "overdue"
+ ],
+ "INVOICE_STATUS_LABELS": {
+  "not_sent": "Not sent yet",
+  "sent": "Sent",
+  "paid": "Paid",
+  "overdue": "Overdue"
+ },
+ "LEAD_CHANNELS": [
+  "phone",
+  "web_form",
+  "chat",
+  "manual",
+  "whatsapp"
+ ],
+ "LEAD_CHANNEL_LABELS": {
+  "phone": "Phone",
+  "web_form": "Web form",
+  "chat": "Chat",
+  "manual": "Manual",
+  "whatsapp": "WhatsApp"
+ },
+ "LEAD_STATUSES": [
+  "new",
+  "assigned",
+  "in_progress",
+  "follow_up_due",
+  "booked",
+  "closed"
+ ],
+ "LEAD_STATUS_LABELS": {
+  "new": "New",
+  "assigned": "Assigned",
+  "in_progress": "In progress",
+  "follow_up_due": "Follow-up due",
+  "booked": "Booked",
+  "closed": "Closed"
+ },
+ "MANUAL_LEAD_SOURCES": [
+  "manual",
+  "whatsapp"
+ ],
+ "MAX_FAQS": 25,
+ "MAX_PAGE_SIZE": 100,
+ "MFA_REQUIRED_ROLES": [
+  "admin",
+  "lead_staff"
+ ],
+ "PAGE_SIZE": 25,
+ "PLANS": [
+  {
+   "code": "reply_studio",
+   "agents": [],
+   "comingSoon": true,
+   "name": "Reply Studio",
+   "monthlyCents": 2500,
+   "setupCents": 0,
+   "limitsText": "1 user, 1 brand and 100 AI-generated reply drafts",
+   "allowances": {
+    "replyDrafts": 100
+   },
+   "version": "2026-12-v1"
+  },
+  {
+   "code": "content_studio",
+   "agents": [],
+   "comingSoon": true,
+   "name": "Content Studio",
+   "monthlyCents": 3500,
+   "setupCents": 0,
+   "limitsText": "12 social media post drafts and 4 short-form video scripts",
+   "allowances": {
+    "textDrafts": 12,
+    "videoScripts": 4
+   },
+   "version": "2026-12-v1"
+  },
+  {
+   "code": "whatsapp_lead_desk_care",
+   "agents": [
+    "saved_replies"
+   ],
+   "name": "WhatsApp Lead Desk",
+   "monthlyCents": 3900,
+   "setupCents": 0,
+   "fullSetupCents": 50000,
+   "setupNote": "C$0 if ready; C$500 full setup",
+   "limitsText": "4 saved-reply updates and 1 greeting or away-message update",
+   "allowances": {
+    "savedReplyUpdates": 4,
+    "greetingRefreshes": 1
+   },
+   "version": "2026-12-v1"
+  },
+  {
+   "code": "review_reply_desk",
+   "agents": [],
+   "comingSoon": true,
+   "name": "Review Assistant",
+   "monthlyCents": 4900,
+   "setupCents": 0,
+   "limitsText": "1 business location, 40 review response drafts and 1 customer feedback summary",
+   "allowances": {
+    "locations": 1,
+    "reviewDrafts": 40
+   },
+   "version": "2026-12-v1"
+  },
+  {
+   "code": "booking_assist",
+   "agents": [],
+   "comingSoon": true,
+   "name": "Booking Assistant",
+   "monthlyCents": 5900,
+   "setupCents": 14900,
+   "limitsText": "1 booking page, 1 calendar, 3 appointment types and 100 booking requests",
+   "allowances": {
+    "bookingRequests": 100
+   },
+   "version": "2026-12-v1"
+  },
+  {
+   "code": "website_lead_desk",
+   "agents": [
+    "web_chat",
+    "form"
+   ],
+   "name": "Website Lead Desk",
+   "monthlyCents": 6900,
+   "setupCents": 19900,
+   "limitsText": "1 website, 25 approved FAQs and 200 chat sessions",
+   "allowances": {
+    "sites": 1,
+    "faqs": 25,
+    "chatSessions": 200
+   },
+   "version": "2026-12-v1"
+  },
+  {
+   "code": "ai_receptionist",
+   "agents": [
+    "voice"
+   ],
+   "name": "AI Receptionist",
+   "monthlyCents": 7900,
+   "setupCents": 14900,
+   "limitsText": "1 telephone number, 200 call minutes and 15 approved FAQs",
+   "allowances": {
+    "numbers": 1,
+    "voiceMinutes": 200,
+    "faqs": 15
+   },
+   "version": "2026-12-v1"
+  },
+  {
+   "code": "phone_web_lead_desk",
+   "agents": [
+    "voice",
+    "web_chat"
+   ],
+   "name": "Unified Lead Desk",
+   "monthlyCents": 9900,
+   "setupCents": 29900,
+   "limitsText": "1 telephone number, 1 website, 200 call minutes and 150 chat sessions",
+   "allowances": {
+    "numbers": 1,
+    "sites": 1,
+    "voiceMinutes": 200,
+    "chatSessions": 150
+   },
+   "version": "2026-12-v1"
+  }
+ ],
+ "PLANS_VERSION": "2026-12-v1",
+ "PLAN_CODES": [
+  "reply_studio",
+  "content_studio",
+  "whatsapp_lead_desk_care",
+  "review_reply_desk",
+  "booking_assist",
+  "website_lead_desk",
+  "ai_receptionist",
+  "phone_web_lead_desk"
+ ],
+ "PLAN_REQUEST_STATUSES": [
+  "pending",
+  "approved",
+  "rejected"
+ ],
+ "PLAN_REQUEST_STATUS_LABELS": {
+  "pending": "Waiting for review",
+  "approved": "Approved",
+  "rejected": "Not approved"
+ },
+ "ROLES": [
+  "visitor",
+  "admin",
+  "lead_staff",
+  "owner",
+  "business_staff"
+ ],
+ "ROLE_HOMES": {
+  "admin": "/admin",
+  "lead_staff": "/leads",
+  "owner": "/app",
+  "business_staff": "/app"
+ },
+ "ROLE_LABELS": {
+  "admin": "Admin",
+  "lead_staff": "Lead staff",
+  "owner": "Business owner",
+  "business_staff": "Business staff"
+ },
+ "SCREEN_AGENTS": {
+  "calls": "voice",
+  "chat_widget": "web_chat",
+  "whatsapp": "whatsapp"
+ },
+ "SIGN_IN_PORTALS": {
+  "business": [
+   "owner",
+   "business_staff"
+  ],
+  "lead": [
+   "lead_staff"
+  ],
+  "admin": [
+   "admin"
+  ]
+ },
+ "SITE_ASSISTANT": {
+  "name": "Deskavo",
+  "faqs": [
+   {
+    "question": "What is Deskavo and what does it do?",
+    "answer": "Deskavo is a front desk for service businesses. It answers calls, website chats and WhatsApp messages, and puts every inquiry in one inbox for your team."
+   },
+   {
+    "question": "Which channels does Deskavo work with: phone, website chat, WhatsApp?",
+    "answer": "Phone calls, your website chat and WhatsApp. Every inquiry lands in one list, each with an owner and a due time."
+   },
+   {
+    "question": "Does the assistant book appointments automatically?",
+    "answer": "No. Booking requests go to your team, who confirm each appointment based on availability."
+   },
+   {
+    "question": "How does the AI receptionist handle phone calls?",
+    "answer": "It answers common questions from your approved FAQs, takes callback details and sends your staff a summary of each call."
+   },
+   {
+    "question": "What does the website chat answer for visitors?",
+    "answer": "Only your approved FAQs. Prices, advice and anything new go to your team as a lead, with a contact form as a fallback."
+   },
+   {
+    "question": "Is the WhatsApp desk a chatbot?",
+    "answer": "No. WhatsApp Lead Desk gives your staff a greeting, an away message, saved replies and lead tracking. Your staff reply themselves."
+   },
+   {
+    "question": "How is my customer data kept safe and private?",
+    "answer": "Each business’s records are kept apart and checked on every request. No personal data goes in links or logs."
+   },
+   {
+    "question": "What happens when we reach the monthly usage limit or allowance?",
+    "answer": "Each plan has a clear monthly allowance. You get an alert at 80%, and nothing is charged automatically. The limits are listed on the pricing page."
+   },
+   {
+    "question": "Which businesses and industries is Deskavo for?",
+    "answer": "Realtors, dental clinics, trades and other service businesses that take calls, chats and messages from customers."
+   },
+   {
+    "question": "How do I get started and how does setup work?",
+    "answer": "Request a demo first. Then we set up your channels, approved answers and routing with you, and your team starts following up leads."
+   },
+   {
+    "question": "What happens in the demo call?",
+    "answer": "A free 30-minute demo of how Deskavo answers your calls, chats and forms, and keeps your leads organized for follow-up. No pitch deck and no pressure."
+   },
+   {
+    "question": "Can I manage more than one business or location?",
+    "answer": "Yes. The dashboard shows leads, calls, chats and usage for each business you run, side by side."
+   },
+   {
+    "question": "Can I try a sample call or see the product working?",
+    "answer": "Yes. The Solutions pages have working demos of the AI receptionist, the website chat and the WhatsApp desk, with sample data."
+   }
+  ]
+ },
+ "SOLUTIONS": [
+  {
+   "slug": "ai-receptionist",
+   "planCode": "ai_receptionist"
+  },
+  {
+   "slug": "website-lead-desk",
+   "planCode": "website_lead_desk"
+  },
+  {
+   "slug": "whatsapp-lead-desk",
+   "planCode": "whatsapp_lead_desk_care"
+  }
+ ],
+ "SPECIFIC_ERROR_CODES": {
+  "accountSuspended": "account_suspended",
+  "csrfFailed": "csrf_failed",
+  "mfaSetupRequired": "mfa_setup_required"
+ },
+ "SUBSCRIBER_ROLES": [
+  "owner",
+  "business_staff"
+ ],
+ "TENANT_ACTIONS": [
+  "activate",
+  "suspend",
+  "cancel"
+ ],
+ "TENANT_STATUSES": [
+  "active",
+  "suspended",
+  "cancelled",
+  "onboarding"
+ ],
+ "USAGE_KINDS": [
+  "voice_minutes",
+  "chat_session",
+  "ai_reply",
+  "wa_conversation"
+ ],
+ "USAGE_WARN_RATIO": 0.8,
+ "USER_ROLES": [
+  "admin",
+  "lead_staff",
+  "owner",
+  "business_staff"
+ ],
+ "USER_STATUSES": [
+  "active",
+  "suspended",
+  "removed"
+ ],
+ "VOICE_EVENT_TYPES": [
+  "call.started",
+  "call.input",
+  "call.ended",
+  "session.failed",
+  "usage.reported"
+ ],
+ "VOICE_MAX_CALL_MINUTES": 10,
+ "VOICE_MENU_ATTEMPTS": 2,
+ "VOICE_NUMBER_ATTEMPTS": 2,
+ "VOICE_PROMPTS": {},
+ "VOICE_RECONCILE_TOLERANCE_SECONDS": 5,
+ "WA_CONVERSATION_GAP_HOURS": 24,
+ "WA_LINK_STATUSES": [
+  "connected",
+  "reconnecting",
+  "needs_relink"
+ ],
+ "WA_MAX_AI_REPLIES": 10,
+ "WA_TAKEOVER_MINUTES": 60,
+ "WA_VOICE_MAX_SECONDS": 120,
+ "WHATSAPP_PREFILL_MAX": 300,
+ "ASSISTANT_NAME": "Trisha",
+ "FREE_DEMOS": {
+  "tag": "Free · no sign-up",
+  "headline": "Talk to Deskavo. Right here.",
+  "sub": "Pick a voice and start a call, or chat with Deskavo on the website and on WhatsApp. Tell it about your business, or try booking an appointment.",
+  "voiceTitle": "AI Receptionist",
+  "endCall": "End call",
+  "inCall": "On a call",
+  "listening": "Listening…",
+  "speechNote": "Works best in Chrome or Edge. Your words are turned into text by your browser.",
+  "noSpeech": "Your browser can’t listen here. Tap an answer instead.",
+  "website": "Website Lead Desk",
+  "whatsapp": "WhatsApp Lead Desk",
+  "live": "Live chat",
+  "card": {
+   "title": "New appointment request",
+   "tag": "Demo",
+   "service": "Service",
+   "time": "Preferred time",
+   "name": "Name",
+   "contact": "Contact",
+   "status": "Status",
+   "waiting": "Waiting for staff to confirm",
+   "filling": "Being filled in",
+   "empty": "…",
+   "note": "Not booked · not saved"
+  },
+  "request": "Like it? Request a demo for your business"
+ },
+ "VOICES": [
+  {
+   "key": "helena",
+   "name": "Trisha",
+   "desc": "Caring, natural"
+  },
+  {
+   "key": "athena",
+   "name": "Rebecca",
+   "desc": "Calm, professional"
+  },
+  {
+   "key": "andromeda",
+   "name": "Sasha",
+   "desc": "Casual, expressive"
+  },
+  {
+   "key": "thalia",
+   "name": "Angle",
+   "desc": "Clear, upbeat"
+  }
+ ],
+ "SITE_KNOWLEDGE_ITEMS": [
+  {
+   "source": "pricing:overview",
+   "kind": "plan",
+   "title": "Plans and prices",
+   "text": "Deskavo's plans (prices in CAD, before tax): Reply Studio C$25/month (coming soon); Content Studio C$35/month (coming soon); WhatsApp Lead Desk C$39/month; Review Assistant C$49/month (coming soon); Booking Assistant C$59/month (coming soon); Website Lead Desk C$69/month; AI Receptionist C$79/month; Unified Lead Desk C$99/month.",
+   "url": "/pricing"
+  },
+  {
+   "source": "plan:reply_studio",
+   "kind": "plan",
+   "title": "Reply Studio",
+   "text": "Reply Studio: C$25/month, C$0 setup. Included: 1 user, 1 brand and 100 AI-generated reply drafts. Paste any customer message and get a ready reply in your brand’s tone. You check every reply before it goes. At the monthly limit: Drafting pauses until the next monthly cycle. Coming soon: it cannot be ordered yet.",
+   "url": "/pricing"
+  },
+  {
+   "source": "plan:content_studio",
+   "kind": "plan",
+   "title": "Content Studio",
+   "text": "Content Studio: C$35/month, C$0 setup. Included: 12 social media post drafts and 4 short-form video scripts. Monthly text post drafts and short-video scripts written for your business, ready for you to edit and publish. At the monthly limit: Drafting pauses until the next monthly cycle. Coming soon: it cannot be ordered yet.",
+   "url": "/pricing"
+  },
+  {
+   "source": "plan:whatsapp_lead_desk_care",
+   "kind": "plan",
+   "title": "WhatsApp Lead Desk",
+   "text": "WhatsApp Lead Desk: C$39/month, C$0 if ready; C$500 full setup. Included: 4 saved-reply updates and 1 greeting or away-message update. Sets up your own WhatsApp Business app: greeting and away messages, 8 saved replies, chat labels, a lead tracker and a click-to-chat link with QR code. It is not a chatbot: staff read and answer every chat, and there is no WhatsApp API connection. You keep your account, phone and codes. At the monthly limit: Further updates wait until the next monthly cycle.",
+   "url": "/solutions/whatsapp-lead-desk"
+  },
+  {
+   "source": "plan:review_reply_desk",
+   "kind": "plan",
+   "title": "Review Assistant",
+   "text": "Review Assistant: C$49/month, C$0 setup. Included: 1 business location, 40 review response drafts and 1 customer feedback summary. Draft replies for new reviews, plus a monthly summary of what customers mention most. Your team posts every reply. At the monthly limit: Drafting pauses until the next monthly cycle. Coming soon: it cannot be ordered yet.",
+   "url": "/pricing"
+  },
+  {
+   "source": "plan:booking_assist",
+   "kind": "plan",
+   "title": "Booking Assistant",
+   "text": "Booking Assistant: C$59/month, C$149 setup. Included: 1 booking page, 1 calendar, 3 appointment types and 100 booking requests. A booking page with up to 3 service types. Customers pick a service and a preferred time; the request lands in your calendar and your staff confirm it based on availability. At the monthly limit: Requests still reach your team; the assistant pauses until the next cycle. Coming soon: it cannot be ordered yet.",
+   "url": "/pricing"
+  },
+  {
+   "source": "plan:website_lead_desk",
+   "kind": "plan",
+   "title": "Website Lead Desk",
+   "text": "Website Lead Desk: C$69/month, C$199 setup. Included: 1 website, 25 approved FAQs and 200 chat sessions. A chat on your website that answers only from your approved FAQs, labels every reply as AI, captures the visitor’s details as a lead with a status, next action and due time, and shows a contact form when it can’t help. Price, availability and unknown questions go to your team. After 10 AI replies in one chat, the contact form takes over. At the monthly limit: Visitors see a contact form instead of AI replies.",
+   "url": "/solutions/website-lead-desk"
+  },
+  {
+   "source": "plan:ai_receptionist",
+   "kind": "plan",
+   "title": "AI Receptionist",
+   "text": "AI Receptionist: C$79/month, C$149 setup. Included: 1 telephone number, 200 call minutes and 15 approved FAQs. Answers inbound calls on one business number, says it is an AI at the start of every call, answers from your approved FAQs, takes the caller’s name, callback number and reason, and sends a callback summary to your inbox. It never books appointments, transfers calls live, quotes prices, gives advice or promises availability. At the monthly limit: Calls go to voicemail and the callback inbox.",
+   "url": "/solutions/ai-receptionist"
+  },
+  {
+   "source": "plan:phone_web_lead_desk",
+   "kind": "plan",
+   "title": "Unified Lead Desk",
+   "text": "Unified Lead Desk: C$99/month, C$299 setup. Included: 1 telephone number, 1 website, 200 call minutes and 150 chat sessions. The AI Receptionist and the Website Lead Desk together: phone and website inquiries land in one list, each with an owner and a due time, so your team can track every follow-up. At the monthly limit: Calls go to voicemail; website visitors see a contact form.",
+   "url": "/pricing"
+  },
+  {
+   "source": "about:1",
+   "kind": "about",
+   "title": "About Deskavo",
+   "text": "Deskavo sells AI front-desk subscriptions for service businesses such as realtors, dental clinics, trades and other businesses that take calls, chats and messages.",
+   "url": "/subscriptions"
+  },
+  {
+   "source": "about:2",
+   "kind": "about",
+   "title": "About Deskavo",
+   "text": "It captures website, phone and WhatsApp inquiries in one place, then the business’s team follows up and confirms. Every inquiry becomes a lead with an owner and a due time.",
+   "url": "/subscriptions"
+  },
+  {
+   "source": "about:3",
+   "kind": "about",
+   "title": "About Deskavo",
+   "text": "Customers’ assistants answer only from wording the business approves. Prices, advice and anything new go to the business’s team.",
+   "url": "/subscriptions"
+  },
+  {
+   "source": "about:4",
+   "kind": "about",
+   "title": "About Deskavo",
+   "text": "Your team stays in control: staff confirm appointments, callbacks and follow-ups.",
+   "url": "/subscriptions"
+  },
+  {
+   "source": "about:5",
+   "kind": "about",
+   "title": "About Deskavo",
+   "text": "Each business’s records are kept apart and checked on every request. No personal data goes in links or logs.",
+   "url": "/subscriptions"
+  },
+  {
+   "source": "about:6",
+   "kind": "about",
+   "title": "About Deskavo",
+   "text": "One dashboard shows leads, calls, chats and usage for each business a customer runs.",
+   "url": "/subscriptions"
+  },
+  {
+   "source": "about:7",
+   "kind": "about",
+   "title": "About Deskavo",
+   "text": "Each plan has a monthly allowance. Deskavo alerts the customer at 80%. Nothing is charged automatically, and unused allowance does not roll over.",
+   "url": "/subscriptions"
+  },
+  {
+   "source": "about:8",
+   "kind": "about",
+   "title": "About Deskavo",
+   "text": "Prices are in Canadian dollars (CAD), before tax. There is no online checkout: plans start after a demo.",
+   "url": "/subscriptions"
+  },
+  {
+   "source": "about:9",
+   "kind": "about",
+   "title": "About Deskavo",
+   "text": "Getting started: request a free 30-minute demo (no pitch deck, no pressure). Then Deskavo sets up the channels, approved answers and routing with the customer, and trains the team.",
+   "url": "/subscriptions"
+  },
+  {
+   "source": "about:10",
+   "kind": "about",
+   "title": "About Deskavo",
+   "text": "The Solutions pages have working demos with sample data: the AI Receptionist, the website chat and the WhatsApp desk.",
+   "url": "/subscriptions"
+  },
+  {
+   "source": "about:11",
+   "kind": "about",
+   "title": "About Deskavo",
+   "text": "How a request flows: it comes in by phone, website chat or WhatsApp; the AI answers from approved answers and records a lead; the lead is routed to an owner with a due time; staff approve any booking; the visit goes in the calendar and confirmation and review replies are drafted for the team to send.",
+   "url": "/subscriptions"
+  },
+  {
+   "source": "faq:1",
+   "kind": "faq",
+   "title": "What is Deskavo and what does it do?",
+   "text": "What is Deskavo and what does it do? Deskavo is a front desk for service businesses. It answers calls, website chats and WhatsApp messages, and puts every inquiry in one inbox for your team.",
+   "url": null
+  },
+  {
+   "source": "faq:2",
+   "kind": "faq",
+   "title": "Which channels does Deskavo work with: phone, website chat, WhatsApp?",
+   "text": "Which channels does Deskavo work with: phone, website chat, WhatsApp? Phone calls, your website chat and WhatsApp. Every inquiry lands in one list, each with an owner and a due time.",
+   "url": null
+  },
+  {
+   "source": "faq:3",
+   "kind": "faq",
+   "title": "Does the assistant book appointments automatically?",
+   "text": "Does the assistant book appointments automatically? No. Booking requests go to your team, who confirm each appointment based on availability.",
+   "url": null
+  },
+  {
+   "source": "faq:4",
+   "kind": "faq",
+   "title": "How does the AI receptionist handle phone calls?",
+   "text": "How does the AI receptionist handle phone calls? It answers common questions from your approved FAQs, takes callback details and sends your staff a summary of each call.",
+   "url": null
+  },
+  {
+   "source": "faq:5",
+   "kind": "faq",
+   "title": "What does the website chat answer for visitors?",
+   "text": "What does the website chat answer for visitors? Only your approved FAQs. Prices, advice and anything new go to your team as a lead, with a contact form as a fallback.",
+   "url": null
+  },
+  {
+   "source": "faq:6",
+   "kind": "faq",
+   "title": "Is the WhatsApp desk a chatbot?",
+   "text": "Is the WhatsApp desk a chatbot? No. WhatsApp Lead Desk gives your staff a greeting, an away message, saved replies and lead tracking. Your staff reply themselves.",
+   "url": null
+  },
+  {
+   "source": "faq:7",
+   "kind": "faq",
+   "title": "How is my customer data kept safe and private?",
+   "text": "How is my customer data kept safe and private? Each business’s records are kept apart and checked on every request. No personal data goes in links or logs.",
+   "url": null
+  },
+  {
+   "source": "faq:8",
+   "kind": "faq",
+   "title": "What happens when we reach the monthly usage limit or allowance?",
+   "text": "What happens when we reach the monthly usage limit or allowance? Each plan has a clear monthly allowance. You get an alert at 80%, and nothing is charged automatically. The limits are listed on the pricing page.",
+   "url": null
+  },
+  {
+   "source": "faq:9",
+   "kind": "faq",
+   "title": "Which businesses and industries is Deskavo for?",
+   "text": "Which businesses and industries is Deskavo for? Realtors, dental clinics, trades and other service businesses that take calls, chats and messages from customers.",
+   "url": null
+  },
+  {
+   "source": "faq:10",
+   "kind": "faq",
+   "title": "How do I get started and how does setup work?",
+   "text": "How do I get started and how does setup work? Request a demo first. Then we set up your channels, approved answers and routing with you, and your team starts following up leads.",
+   "url": null
+  },
+  {
+   "source": "faq:11",
+   "kind": "faq",
+   "title": "What happens in the demo call?",
+   "text": "What happens in the demo call? A free 30-minute demo of how Deskavo answers your calls, chats and forms, and keeps your leads organized for follow-up. No pitch deck and no pressure.",
+   "url": null
+  },
+  {
+   "source": "faq:12",
+   "kind": "faq",
+   "title": "Can I manage more than one business or location?",
+   "text": "Can I manage more than one business or location? Yes. The dashboard shows leads, calls, chats and usage for each business you run, side by side.",
+   "url": null
+  },
+  {
+   "source": "faq:13",
+   "kind": "faq",
+   "title": "Can I try a sample call or see the product working?",
+   "text": "Can I try a sample call or see the product working? Yes. The Solutions pages have working demos of the AI receptionist, the website chat and the WhatsApp desk, with sample data.",
+   "url": null
+  },
+  {
+   "source": "page:home",
+   "kind": "page",
+   "title": "What Deskavo does",
+   "text": "AI assistants for service businesses. Never miss a customer again. Capture customer calls, website chats and WhatsApp inquiries in one organized inbox. Eight intelligent assistants. One connected business platform. Simplify customer communication, capture leads, create content and automate routine tasks while keeping your team in control. Calls, chats and messages captured and organized, so your team spends the day with customers, not chasing leads. For realtors, dental clinics, trades and other service businesses.",
+   "url": "/subscriptions"
+  },
+  {
+   "source": "page:how",
+   "kind": "page",
+   "title": "How Deskavo works, step by step",
+   "text": "Agents that work as one team. Follow one request from the first message to the follow-up. Your team approves what matters. Step 1, A request comes in: A customer calls, chats on your website or messages you on WhatsApp, even at 9:40 p.m. (AI Receptionist, Website Lead Desk, WhatsApp Lead Desk) Step 2, AI answers and records it: The assistant answers common questions from your approved answers, and records the request as a lead. (AI Receptionist, Website Lead Desk) Step 3, Routed to your team: The lead lands in one inbox with an owner and a due time, so nothing slips. (Unified Lead Desk) Step 4, Your staff confirm: The customer asks for a time. Your staff check availability and confirm the appointment. (Booking Assistant) Step 5, Scheduled and followed up: The visit goes in your calendar. A confirmation and, later, a review reply are drafted for your team to send. (Booking Assistant, Reply Studio, Review Assistant)",
+   "url": "/subscriptions#how"
+  },
+  {
+   "source": "page:agents",
+   "kind": "page",
+   "title": "Deskavo’s eight assistants",
+   "text": "Eight intelligent assistants. One connected business platform. Website Lead Desk (available now): Turn website visitors into qualified leads. Engage visitors with an intelligent website assistant that answers common questions using your approved business information, captures customer inquiries and escalates complex requests to your team. AI Receptionist (available now): Your intelligent business receptionist. Reduce missed calls with an AI-powered receptionist that answers routine customer inquiries, captures callback details and delivers organized call summaries to your team, including outside normal business hours. Unified Lead Desk (available now): Every customer inquiry. One connected inbox. Bring telephone calls and website conversations into a centralized lead management dashboard. Assign inquiries to team members, monitor follow-up deadlines and track customer opportunities from initial contact to resolution. WhatsApp Lead Desk (available now): Turn WhatsApp conversations into business opportunities. Keep your business communication organized with professional greetings, saved replies, away messages and structured lead management. Help your team identify customer inquiries and follow up effectively. Reply Studio (coming soon): Professional replies. Your brand’s voice. Generate personalized, professional responses to customer inquiries in seconds. Review, edit and approve each response before sending. Content Studio (coming soon): Create consistent content. Grow your brand. Generate social media post drafts and short-form video scripts tailored to your business, audience and brand identity. Review and customize your content before publishing. Review Assistant (coming soon): Respond professionally. Build customer trust. Generate personalized responses to customer reviews and identify recurring feedback trends through monthly summaries. Review and approve responses before publishing. Booking Assistant (coming soon): Simplify appointment scheduling. Stay in control. Allow customers to select services and request their preferred appointment times through a dedicated booking page. Your team receives organized booking requests and confirms appointments based on availability.",
+   "url": "/subscriptions#agents"
+  },
+  {
+   "source": "page:dashboard",
+   "kind": "page",
+   "title": "One dashboard for every business",
+   "text": "Multiple businesses. One powerful dashboard. See customer inquiries and follow-ups across your businesses in one workspace. Each business’s information stays separate. Grow without missing a lead. Inquiries captured, organized and followed up by your team. 4 assistants available now, 4 more coming soon; 1 inbox for phone, website and WhatsApp; 80% usage alert, well before any limit; 1 dashboard for every business you run.",
+   "url": "/subscriptions#businesses"
+  },
+  {
+   "source": "page:why",
+   "kind": "page",
+   "title": "Why choose Deskavo",
+   "text": "The front desk with Full Context. Your data stays yours. Each business’s records are kept apart and checked on every request. No personal data in links or logs. Only answers you approved. The assistant replies from your approved FAQs. Prices, advice and anything new go to your team. Your team stays in control. Booking requests, callbacks and follow-ups go to your staff, who confirm them based on availability. Every channel, one inbox. Calls, website chats and WhatsApp land in one list, each with an owner and a due time. No surprise bills. A clear monthly allowance, an alert at 80%, and nothing charged automatically.",
+   "url": "/subscriptions#why"
+  },
+  {
+   "source": "page:industries",
+   "kind": "page",
+   "title": "Industries Deskavo works with",
+   "text": "Built for service businesses. Wherever customers call, chat or message to ask, book or get a quote. Real estate: viewing request captured → assigned to an agent; Cleaning: quote request captured → assigned for a callback; Automotive: service call answered → appointment request for staff; Dental: scheduling question captured → front desk confirms; Restaurants: opening hours answered → reservation request saved; Plumbing and HVAC: urgent call after hours → callback first thing; Travel: trip inquiry captured → consultation request for staff; Professional services: new client inquiry → intake details for staff; Beauty and wellness: booking request captured → staff confirms the time; Retail: product question answered from your approved faqs. Deskavo handles inquiries and requests. It does not give medical, legal or financial advice.",
+   "url": "/subscriptions#industries"
+  },
+  {
+   "source": "page:demos",
+   "kind": "page",
+   "title": "Try the demos",
+   "text": "Talk to Deskavo. Right here. Pick a voice and start a call, or chat with Deskavo on the website and on WhatsApp. Tell it about your business, or try booking an appointment. Voices: Trisha (caring, natural), Rebecca (calm, professional), Sasha (casual, expressive), Angle (clear, upbeat). No pitch deck and no pressure. A free 30-minute demo of how Deskavo answers your calls, chats and forms, and keeps your leads organized for follow-up.",
+   "url": "/demos"
+  },
+  {
+   "source": "page:compare",
+   "kind": "plan",
+   "title": "Which plan does what",
+   "text": "Prices, monthly allowances and what each plan does, side by side. Drafts replies to messages: Reply Studio. Social media post drafts and video scripts: Content Studio. WhatsApp saved replies and greetings: WhatsApp Lead Desk. Draft replies to reviews: Review Assistant. Booking page and calendar: Booking Assistant. Website chat from approved FAQs: Website Lead Desk and Unified Lead Desk. Answers phone calls: AI Receptionist and Unified Lead Desk. In every plan: your team checks or confirms before anything is final. Available now: WhatsApp Lead Desk, Website Lead Desk, AI Receptionist and Unified Lead Desk. Coming soon: Reply Studio, Content Studio, Review Assistant and Booking Assistant. Not sure which plan fits? Tell us about your business and we will suggest one.",
+   "url": "/pricing"
+  },
+  {
+   "source": "page:limits",
+   "kind": "plan",
+   "title": "Usage limits and what happens at the limit",
+   "text": "Each package includes a monthly allowance. We let you know at 80%. Nothing is charged automatically, and unused allowance does not roll over. Reply Studio: Drafting pauses until your next monthly cycle. Content Studio: Drafting pauses until your next monthly cycle. WhatsApp Lead Desk: Further updates wait until your next monthly cycle. Review Assistant: Drafting pauses until your next monthly cycle. Booking Assistant: Requests still reach your team; the assistant pauses until your next cycle. Website Lead Desk: Visitors see a contact form instead of AI replies. AI Receptionist: Calls go to voicemail and your callback inbox. Unified Lead Desk: Calls go to voicemail; website visitors see a contact form.",
+   "url": "/pricing"
+  },
+  {
+   "source": "policy:your-data",
+   "kind": "policy",
+   "title": "Privacy and your data",
+   "text": "Each business’s records are kept apart and checked on every request, so one business never sees another’s customers. We keep what your team needs to follow up: the customer’s name, contact details and request. We do not store call recordings, call transcripts, chat message text or WhatsApp messages. No personal data goes in links or logs. Deskavo’s own staff sign in with a 6-digit code as well as a password. The AI says it is an AI at the start of every call, and website chat replies are labelled as AI. We use the details you send only to reply to your request. We collect your name, contact details and request, and nothing else.",
+   "url": "/trust#your-data"
+  },
+  {
+   "source": "policy:support",
+   "kind": "policy",
+   "title": "Support",
+   "text": "Setup is done with you: your channels, approved answers and routing, and a walkthrough for your team. Customers reach support from the Support link at the foot of their dashboard. Before you subscribe, ask us anything through the demo request form. If something went wrong, send us a complaint. You get a reference number, and a person replies. To contact us, use the demo request form.",
+   "url": "/trust#support"
+  },
+  {
+   "source": "policy:billing",
+   "kind": "policy",
+   "title": "Plans and billing",
+   "text": "Monthly prices in Canadian dollars, before tax, plus a one-time setup fee where the plan has one. Each plan has a monthly allowance. We let you know at 80%, and unused allowance does not roll over. Nothing is charged automatically when you reach your allowance: each plan says what happens at its limit. You do not pay online. You request a plan, and we confirm the details with you before it starts. To change or cancel a plan, contact us. Cancellation terms are confirmed with you before your plan starts.",
+   "url": "/trust#billing"
+  },
+  {
+   "source": "page:demo-request",
+   "kind": "page",
+   "title": "Request a demo",
+   "text": "Request a demo: Tell us about your business and what you need. A member of the Deskavo team will contact you. No pitch deck and no pressure. A free 30-minute demo of how Deskavo answers your calls, chats and forms, and keeps your leads organized for follow-up.",
+   "url": "/demo"
+  },
+  {
+   "source": "faq:site:1",
+   "kind": "faq",
+   "title": "Which plans can I start today?",
+   "text": "Which plans can I start today? Available now: WhatsApp Lead Desk, Website Lead Desk, AI Receptionist and Unified Lead Desk. The other assistants are coming soon; you can request a demo of any of them.",
+   "url": "/subscriptions#faq"
+  },
+  {
+   "source": "faq:site:2",
+   "kind": "faq",
+   "title": "Will customers know they are talking to an AI?",
+   "text": "Will customers know they are talking to an AI? Yes. The AI Receptionist says it is an AI at the start of every call, and website chat replies are labelled as AI.",
+   "url": "/subscriptions#faq"
+  },
+  {
+   "source": "faq:site:3",
+   "kind": "faq",
+   "title": "What does the AI answer, and what goes to my team?",
+   "text": "What does the AI answer, and what goes to my team? It answers only from the information you approve. Prices, advice, availability and anything new go to your team as a lead with an owner and a due time.",
+   "url": "/subscriptions#faq"
+  },
+  {
+   "source": "faq:site:4",
+   "kind": "faq",
+   "title": "Does it book appointments by itself?",
+   "text": "Does it book appointments by itself? No. Booking requests go to your team, who confirm each appointment based on availability.",
+   "url": "/subscriptions#faq"
+  },
+  {
+   "source": "faq:site:5",
+   "kind": "faq",
+   "title": "What happens when I reach my monthly allowance?",
+   "text": "What happens when I reach my monthly allowance? We let you know at 80%. At the limit, each plan says what happens: for example, calls go to voicemail and your callback inbox, or website visitors see a contact form. Nothing is charged automatically.",
+   "url": "/subscriptions#faq"
+  },
+  {
+   "source": "faq:site:6",
+   "kind": "faq",
+   "title": "Can I manage more than one business?",
+   "text": "Can I manage more than one business? Yes. One dashboard shows the leads, calls, chats and usage of each business you run, and each business’s records are kept separate.",
+   "url": "/subscriptions#faq"
+  },
+  {
+   "source": "faq:site:7",
+   "kind": "faq",
+   "title": "Do you record calls or keep chat messages?",
+   "text": "Do you record calls or keep chat messages? No. We keep the details your team needs to follow up (name, contact details and request), not call recordings, transcripts or chat message text.",
+   "url": "/subscriptions#faq"
+  },
+  {
+   "source": "faq:site:8",
+   "kind": "faq",
+   "title": "How do I get started?",
+   "text": "How do I get started? Choose a plan or request a free 30-minute demo. We set up your channels, approved answers and routing with you, then walk your team through it.",
+   "url": "/subscriptions#faq"
+  },
+  {
+   "source": "faq:site:9",
+   "kind": "faq",
+   "title": "Is there a setup fee?",
+   "text": "Is there a setup fee? Some plans have a one-time setup fee. Each plan’s monthly price and setup fee are on the pricing page, in Canadian dollars before tax.",
+   "url": "/subscriptions#faq"
+  },
+  {
+   "source": "faq:site:10",
+   "kind": "faq",
+   "title": "How do I change or cancel my plan?",
+   "text": "How do I change or cancel my plan? Contact us. Cancellation terms are confirmed with you before your plan starts.",
+   "url": "/subscriptions#faq"
+  },
+  {
+   "source": "product:ai-receptionist:does",
+   "kind": "page",
+   "title": "AI Receptionist: what it does and never does",
+   "text": "AI Receptionist. Answers your calls when your team can’t, and turns each one into a callback request. What it does: Answers inbound calls on one business number; Says it is an AI assistant at the start of every call; Answers from your approved FAQs, such as hours and services; Takes the caller’s name, callback number and a short reason; Sends a callback summary to your inbox. What it never does: Books appointments on its own; Transfers calls live to your staff; Quotes prices or gives advice; Promises availability; Guesses: questions outside your FAQs become callback requests.",
+   "url": "/solutions/ai-receptionist"
+  },
+  {
+   "source": "product:ai-receptionist:how",
+   "kind": "page",
+   "title": "AI Receptionist: how it works",
+   "text": "1. A customer calls: If one number serves more than one business, a short keypad menu picks the business first. Nothing is collected before that. 2. The AI answers: It introduces itself as an AI and answers only from that business’s approved FAQs. 3. It takes callback details: Name, callback number and a short reason. Anything it can’t answer becomes a callback request. 4. Your team calls back: The summary lands in your inbox as a lead with a status, so nothing is missed.",
+   "url": "/solutions/ai-receptionist"
+  },
+  {
+   "source": "product:ai-receptionist:setup",
+   "kind": "page",
+   "title": "AI Receptionist: setup, integration and training",
+   "text": "AI Receptionist setup: C$149 setup. We set it up with you. You approve every word before it goes live. Consulting: We look at the calls you miss today and write up to 15 approved FAQs with you. Integration: We set up one number for your business and send callback summaries to your inbox and lead list. Training: A short walkthrough for your team: reading summaries, calling back and updating each request.",
+   "url": "/solutions/ai-receptionist"
+  },
+  {
+   "source": "product:ai-receptionist:faq:1",
+   "kind": "faq",
+   "title": "AI Receptionist: Do callers know they are talking to an AI?",
+   "text": "AI Receptionist: Do callers know they are talking to an AI? Yes. It says so at the start of every call.",
+   "url": "/solutions/ai-receptionist"
+  },
+  {
+   "source": "product:ai-receptionist:faq:2",
+   "kind": "faq",
+   "title": "AI Receptionist: Can it book appointments?",
+   "text": "AI Receptionist: Can it book appointments? No. It takes a callback request, and your team confirms any booking.",
+   "url": "/solutions/ai-receptionist"
+  },
+  {
+   "source": "product:ai-receptionist:faq:3",
+   "kind": "faq",
+   "title": "AI Receptionist: What if a caller asks something that isn’t in the FAQs?",
+   "text": "AI Receptionist: What if a caller asks something that isn’t in the FAQs? It doesn’t guess. It takes their details as a callback request for your team.",
+   "url": "/solutions/ai-receptionist"
+  },
+  {
+   "source": "product:ai-receptionist:faq:4",
+   "kind": "faq",
+   "title": "AI Receptionist: What happens when the monthly minutes run out?",
+   "text": "AI Receptionist: What happens when the monthly minutes run out? Calls go to voicemail and your callback inbox.",
+   "url": "/solutions/ai-receptionist"
+  },
+  {
+   "source": "product:ai-receptionist:faq:5",
+   "kind": "faq",
+   "title": "AI Receptionist: Can we change the answers later?",
+   "text": "AI Receptionist: Can we change the answers later? Yes. It answers only from FAQs you approve, up to 15 on this plan.",
+   "url": "/solutions/ai-receptionist"
+  },
+  {
+   "source": "product:website-lead-desk:does",
+   "kind": "page",
+   "title": "Website Lead Desk: what it does and never does",
+   "text": "Website Lead Desk. A chat on your website that answers from your approved FAQs and captures customer inquiries. What it does: Answers visitor questions from your approved FAQs; Labels every reply as AI; Captures the visitor’s name, contact details and request as a lead; Gives each lead a status, a next action and a due time; Shows a contact form when it can’t help. What it never does: Answers from outside your approved FAQs; Quotes prices or promises availability; Books appointments on its own; Keeps chatting after 10 AI replies in one session: the contact form takes over.",
+   "url": "/solutions/website-lead-desk"
+  },
+  {
+   "source": "product:website-lead-desk:how",
+   "kind": "page",
+   "title": "Website Lead Desk: how it works",
+   "text": "1. A visitor opens the chat: The chat sits on your website and is labelled as AI from the first message. 2. It answers from your FAQs: Only approved answers. Price, availability and unknown questions are handed to your team. 3. It captures the lead: The visitor leaves their details, or uses the contact form if the chat is unavailable. 4. Your team follows up: The lead appears in your tracker with a status, a next action and a due time.",
+   "url": "/solutions/website-lead-desk"
+  },
+  {
+   "source": "product:website-lead-desk:setup",
+   "kind": "page",
+   "title": "Website Lead Desk: setup, integration and training",
+   "text": "Website Lead Desk setup: C$199 setup. We set it up with you. You approve every word before it goes live. Consulting: We pick your most-asked questions and write up to 25 approved answers with you. Integration: We add the chat to one website and test it on phones and computers. Training: A short walkthrough for your team: working the lead list, owners and due times.",
+   "url": "/solutions/website-lead-desk"
+  },
+  {
+   "source": "product:website-lead-desk:faq:1",
+   "kind": "faq",
+   "title": "Website Lead Desk: What does the chat answer?",
+   "text": "Website Lead Desk: What does the chat answer? Only your approved FAQs, up to 25 on this plan.",
+   "url": "/solutions/website-lead-desk"
+  },
+  {
+   "source": "product:website-lead-desk:faq:2",
+   "kind": "faq",
+   "title": "Website Lead Desk: What happens with price or availability questions?",
+   "text": "Website Lead Desk: What happens with price or availability questions? The chat hands them to your team and asks for the visitor’s contact details.",
+   "url": "/solutions/website-lead-desk"
+  },
+  {
+   "source": "product:website-lead-desk:faq:3",
+   "kind": "faq",
+   "title": "Website Lead Desk: What if the chat is unavailable?",
+   "text": "Website Lead Desk: What if the chat is unavailable? Visitors see a contact form, so the lead still reaches you.",
+   "url": "/solutions/website-lead-desk"
+  },
+  {
+   "source": "product:website-lead-desk:faq:4",
+   "kind": "faq",
+   "title": "Website Lead Desk: What happens after 200 chats in a month?",
+   "text": "Website Lead Desk: What happens after 200 chats in a month? Visitors see a contact form instead of AI replies.",
+   "url": "/solutions/website-lead-desk"
+  },
+  {
+   "source": "product:website-lead-desk:faq:5",
+   "kind": "faq",
+   "title": "Website Lead Desk: Is it clear the replies are from an AI?",
+   "text": "Website Lead Desk: Is it clear the replies are from an AI? Yes. Every reply carries an AI label.",
+   "url": "/solutions/website-lead-desk"
+  },
+  {
+   "source": "product:whatsapp-lead-desk:does",
+   "kind": "page",
+   "title": "WhatsApp Lead Desk: what it does and never does",
+   "text": "WhatsApp Lead Desk. Your WhatsApp Business app, set up so your staff reply faster and no lead goes untracked. What it does: Greeting and away messages for your opening hours; 8 saved replies for your most common requests; Chat labels that show each lead’s stage; A lead tracker with a next action and a due date; A click-to-chat link and QR code for your website or print. What it never does: Replies on its own: this is not a WhatsApp chatbot; Reads or stores your WhatsApp messages; Books anything: only your staff do; Promises prices, availability or advice in saved replies.",
+   "url": "/solutions/whatsapp-lead-desk"
+  },
+  {
+   "source": "product:whatsapp-lead-desk:how",
+   "kind": "page",
+   "title": "WhatsApp Lead Desk: how it works",
+   "text": "1. We agree the wording: Your greeting, away message and 8 saved replies, approved by you before anything changes. 2. We set up your phone, with you: Profile, hours, labels and messages on your own WhatsApp Business app. 3. Customers reach you: Through your click-to-chat link or QR code, and get the right greeting for the time of day. 4. Your staff reply and follow up: They pick a saved reply, edit it, send it themselves and log the lead in the tracker.",
+   "url": "/solutions/whatsapp-lead-desk"
+  },
+  {
+   "source": "product:whatsapp-lead-desk:setup",
+   "kind": "page",
+   "title": "WhatsApp Lead Desk: setup, integration and training",
+   "text": "WhatsApp Lead Desk setup: C$0 if ready; C$500 full setup. We set it up with you. You approve every word before it goes live. Consulting: We write your greeting, away message and 8 saved replies with you, for your approval. Integration: We set up your profile, hours, labels and messages on your phone, with you present. You keep your codes and passwords. Training: A 30-minute walkthrough for your staff, then one round of changes.",
+   "url": "/solutions/whatsapp-lead-desk"
+  },
+  {
+   "source": "product:whatsapp-lead-desk:faq:1",
+   "kind": "faq",
+   "title": "WhatsApp Lead Desk: Is this a chatbot?",
+   "text": "WhatsApp Lead Desk: Is this a chatbot? No. Your staff read and answer every chat. Saved replies only make that faster.",
+   "url": "/solutions/whatsapp-lead-desk"
+  },
+  {
+   "source": "product:whatsapp-lead-desk:faq:2",
+   "kind": "faq",
+   "title": "WhatsApp Lead Desk: Do you need access to our WhatsApp account?",
+   "text": "WhatsApp Lead Desk: Do you need access to our WhatsApp account? No. You own the account and the phone. We set it up with you present and never ask for your codes.",
+   "url": "/solutions/whatsapp-lead-desk"
+  },
+  {
+   "source": "product:whatsapp-lead-desk:faq:3",
+   "kind": "faq",
+   "title": "WhatsApp Lead Desk: How much is setup?",
+   "text": "WhatsApp Lead Desk: How much is setup? Setup: C$0 if ready; C$500 full setup. The monthly plan covers 4 saved-reply updates and 1 greeting or away refresh a month.",
+   "url": "/solutions/whatsapp-lead-desk"
+  },
+  {
+   "source": "product:whatsapp-lead-desk:faq:4",
+   "kind": "faq",
+   "title": "WhatsApp Lead Desk: What happens when the monthly updates are used?",
+   "text": "WhatsApp Lead Desk: What happens when the monthly updates are used? Further updates wait until your next monthly cycle.",
+   "url": "/solutions/whatsapp-lead-desk"
+  },
+  {
+   "source": "product:whatsapp-lead-desk:faq:5",
+   "kind": "faq",
+   "title": "WhatsApp Lead Desk: Is anything sent through the WhatsApp API?",
+   "text": "WhatsApp Lead Desk: Is anything sent through the WhatsApp API? No. There is no API connection. Everything runs in your own WhatsApp Business app.",
+   "url": "/solutions/whatsapp-lead-desk"
+  }
+ ]
+}
