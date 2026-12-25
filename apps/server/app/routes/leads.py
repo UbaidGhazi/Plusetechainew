@@ -15,6 +15,7 @@ from ..forms import Contact, ContactEmail, ContactName, Day, Id, Phone, Status, 
 from ..forms import Request as RequestText
 from ..leads import FROM, OVERDUE, SELECT, lead_view
 from ..notifications import enqueue_notifications
+from ..sales import find_sales, sales_view
 from ..shared import DATA
 from ..spreadsheet import csv_file
 from ..when import today_in
@@ -69,6 +70,14 @@ class LeadChange(BaseModel):
     dueDate: Day | None = None
     contact: ContactChange | None = None
     request: RequestText | None = None
+
+
+class SalesChange(BaseModel):
+    version: Annotated[int, Field(ge=0)]  # 0: nothing was recorded yet
+    brand: choice(DATA["SALES_BRANDS"], "Choose a brand.") | None = None
+    stage: choice(DATA["SALES_STAGES"], "Choose a stage.") | None = None
+    evidence: optional(text(0, 500, long="Keep it under 500 characters.")) = None
+    isTest: bool | None = None
 
 
 class NewNote(BaseModel):
@@ -309,6 +318,49 @@ async def history(request: Request, lead_id: Id, caller: SignedIn):
              from activity_log a left join users u on u.id = a.actor_id
             where a.entity_type = 'lead' and a.entity_id = $1 order by a.created_at, a.id""", [lead["id"]])
     return [activity_view(r) for r in rows]
+
+
+@router.get("/api/leads/{lead_id}/sales")
+async def sales(request: Request, lead_id: Id, caller: SignedIn):
+    """Brand, source, permission and stage of one of our own leads; null for a client's lead."""
+    db = request.app.state.db
+    lead = await _find(db, caller, lead_id)
+    return sales_view(await find_sales(db, lead)) if lead["business_id"] == request.app.state.settings.business_id else None
+
+
+@router.patch("/api/leads/{lead_id}/sales")
+async def change_sales(request: Request, lead_id: Id, body: SalesChange, caller: SignedIn):
+    async with request.app.state.db.transaction() as tx:
+        lead = await _find(tx, caller, lead_id, lock=True)  # the lock also covers a lead that has no sales row yet
+        if lead["business_id"] != request.app.state.settings.business_id:
+            raise ApiError(404)
+        old = await find_sales(tx, lead)
+        if old["version"] != body.version:
+            raise ApiError(409, current=sales_view(old))
+        new = {"brand": body.brand or old["brand"], "stage": body.stage or old["stage"],
+               "is_test": old["is_test"] if body.isTest is None else body.isTest}
+        changed = {k for k in new if new[k] != old[k]}
+        if not changed:
+            raise _invalid("_form", "Change at least one field.")
+        moved = "stage" in changed
+        if moved and new["stage"] != "new" and not body.evidence:
+            raise _invalid("evidence", f"Write this first: {DATA['SALES_STAGE_EVIDENCE'][new['stage']]}")
+        await tx.query(
+            """insert into lead_sales (lead_id, brand, stage, is_test) values ($1, $2, $3, $4)
+               on conflict (lead_id) do update set brand = $2, stage = $3, is_test = $4, version = lead_sales.version + 1,
+                   stage_at = case when lead_sales.stage = $3 then lead_sales.stage_at else now() end, updated_at = now()""",
+            [lead["id"], new["brand"], new["stage"], new["is_test"]])
+        if moved:
+            # What proves the stage is a note: people read it there, and the log holds no personal data.
+            if body.evidence:
+                await tx.query("insert into notes (lead_id, author_id, body) values ($1, $2, $3)",
+                               [lead["id"], caller.user["id"], f"{DATA['SALES_STAGE_LABELS'][new['stage']]}: {body.evidence}"])
+            await _log(tx, caller, lead, "lead.stage_changed", **{"from": old["stage"], "to": new["stage"]})
+        if "brand" in changed:
+            await _log(tx, caller, lead, "lead.brand_changed", **{"from": old["brand"], "to": new["brand"]})
+        if "is_test" in changed:
+            await _log(tx, caller, lead, "lead.test_marked", isTest=new["is_test"])
+        return sales_view(await find_sales(tx, lead))
 
 
 @router.get("/api/members")

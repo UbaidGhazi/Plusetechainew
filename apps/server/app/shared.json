@@ -533,6 +533,46 @@
   "owner": "Business owner",
   "business_staff": "Business staff"
  },
+ "SALES_BRANDS": [
+  "deskavo",
+  "pulse"
+ ],
+ "SALES_BRAND_LABELS": {
+  "deskavo": "Deskavo",
+  "pulse": "Pulse Tech AI"
+ },
+ "SALES_STAGES": [
+  "new",
+  "contacted",
+  "replied",
+  "qualified",
+  "discovery_booked",
+  "discovery_held",
+  "proposal",
+  "won",
+  "lost"
+ ],
+ "SALES_STAGE_EVIDENCE": {
+  "contacted": "How and when they were contacted.",
+  "replied": "What they replied. An automatic reply does not count.",
+  "qualified": "Their need, the fit, the urgency and who decides.",
+  "discovery_booked": "The confirmed date and time.",
+  "discovery_held": "Who attended and what was agreed.",
+  "proposal": "Which approved proposal was sent, and when.",
+  "won": "The signed contract: what and when.",
+  "lost": "Why it was lost."
+ },
+ "SALES_STAGE_LABELS": {
+  "new": "New enquiry",
+  "contacted": "Contacted",
+  "replied": "Replied",
+  "qualified": "Qualified",
+  "discovery_booked": "Discovery booked",
+  "discovery_held": "Discovery held",
+  "proposal": "Proposal sent",
+  "won": "Won",
+  "lost": "Lost"
+ },
  "SCREEN_AGENTS": {
   "calls": "voice",
   "chat_widget": "web_chat",

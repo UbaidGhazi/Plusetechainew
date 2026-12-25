@@ -3,7 +3,7 @@ Public. One submission makes one lead: the same key, or the same contact and req
 lead back with 200. A filled spam trap gets a dummy reference and stores nothing."""
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Request, Response
 from pydantic import Field
@@ -14,6 +14,7 @@ from ..errors import ApiError
 from ..forms import Consent, Contact, Id, choice, optional, spam_trap_filled, text, validated
 from ..forms import Request as RequestText
 from ..notifications import enqueue_notifications, staff_of
+from ..sales import record_enquiry
 from ..shared import DATA
 from ..when import next_business_day, today_in
 
@@ -29,6 +30,7 @@ class Inquiry(Contact):
     idempotencyKey: Id
     siteKey: Annotated[str, Field(min_length=8, max_length=64)] | None = None  # the chat widget's form: its business gets the lead
     complaintTopic: choice(DATA["COMPLAINT_TOPICS"], "Choose what it is about.") | None = None
+    origin: Any = None  # where the visitor came from (sales.clean_origin); never a reason to refuse
 
 
 def _request_text(body: Inquiry):
@@ -77,6 +79,8 @@ async def inquiry(request: Request, response: Response,
             first = made = await tx.query("select id, ref from leads where idempotency_key = $1", [body.idempotencyKey])
         [lead] = made
         if not first:
+            if business_id == own and not body.complaintTopic:  # a complaint is not a sale
+                await record_enquiry(tx, lead["id"], "deskavo", body.origin, channel)
             await log_activity(tx, "lead.created", business_id, entity_type="lead", entity_id=lead["id"], channel=channel,
                                package=body.package)
             await enqueue_notifications(tx, await staff_of(tx, business_id), "lead.new", lead["id"], business_id)

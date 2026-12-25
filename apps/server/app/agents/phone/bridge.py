@@ -27,6 +27,8 @@ import asyncio
 import base64
 import json
 import re
+import ssl
+from functools import cache
 
 from websockets.asyncio.client import connect
 
@@ -44,9 +46,22 @@ TIME_UP = "We have reached the time limit for this call. Thank you for calling D
 PRESSED_ZERO = "(The caller pressed 0 on the keypad: they want to talk to a person.)"
 
 
+@cache
+def _tls():
+    return ssl.create_default_context()  # reading the certificates takes a moment: once, not in every call
+
+
 async def open_deepgram(api_key):
-    """The socket to Deepgram's Voice Agent API. It is kept open with KeepAlive messages, not pings."""
-    return await connect(DEEPGRAM_AGENT_URL, additional_headers={"Authorization": f"Token {api_key}"}, compression=None, ping_interval=None)
+    """The socket to Deepgram's Voice Agent API. It is kept open with KeepAlive messages, not pings. When the line to
+    Deepgram is slow for a moment, sound waits in the buffer (1 MB is two minutes): sending never holds up the call."""
+    for wait in (4, 10):
+        try:
+            return await connect(DEEPGRAM_AGENT_URL, additional_headers={"Authorization": f"Token {api_key}"}, ssl=_tls(), compression=None,
+                                 ping_interval=None, open_timeout=wait, write_limit=2**20, max_queue=None)
+        except (OSError, TimeoutError) as err:
+            if wait == 10:
+                raise
+            log.warning("voice: connecting to the agent again (%s)", error_code(err))
 
 
 def _json(text):
