@@ -1,0 +1,169 @@
+"""Card payments with a stand-in for Stripe: nothing here reaches the real one."""
+
+import hashlib
+import hmac
+import json
+from urllib.parse import parse_qsl
+
+import httpx
+import pytest
+
+from app.auth.passwords import totp
+from app.clock import now_ms
+from app.main import Settings, build_app
+from app.payments import Payments, payments_from_env, signature_ok
+
+from .conftest import ORIGIN
+from .http_steps import T_HARBOUR
+
+NOW, SECRET, CODES = now_ms(), "whsec_test", "JBSWY3DPEHPK3PXP"
+
+
+class Stripe:
+    """Answers like Stripe, and remembers what it was asked."""
+
+    def __init__(self):
+        self.asked, self.down = [], False
+        self.subscription = {"status": "active", "latest_invoice": {"status": "paid"}}
+
+    def __call__(self, request):
+        path = request.url.path.removeprefix("/v1/")
+        self.asked.append((request.method, path, dict(parse_qsl(request.content.decode())), request.headers))
+        if self.down:
+            return httpx.Response(500, json={"error": {"code": "api_error"}})
+        if request.method == "GET":
+            return httpx.Response(200, json=self.subscription)
+        return httpx.Response(200, json={"url": f"https://stripe.test/{path}"})
+
+
+@pytest.fixture
+async def shop(db_copy):
+    stripe, db = Stripe(), db_copy
+    payments = Payments(db, httpx.AsyncClient(transport=httpx.MockTransport(stripe)), "sk_test_x", SECRET, ORIGIN)
+    app = build_app(Settings(db=db, now=lambda: NOW, payments=payments, demo_sign_in=("demo", CODES)))
+
+    class Shop:
+        pass
+
+    s = Shop()
+    s.db, s.stripe, s.app = db, stripe, app
+
+    async def sign_in(email):
+        http = httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url=ORIGIN)
+        r = await http.post("/api/auth/login", json={"email": email, "password": "demo"})
+        if "user" not in r.json():
+            r = await http.post("/api/auth/mfa", json={"code": totp(CODES, NOW)})
+        assert r.status_code == 200 and "user" in r.json(), r.text
+        http.headers["x-csrf-token"] = (await http.get("/api/auth/csrf")).json()["token"]
+        return http
+
+    async def event(kind, thing, secret=SECRET, at=NOW, **more):
+        body = json.dumps({"type": kind, "livemode": False, "data": {"object": thing}, **more}).encode()
+        sign = hmac.new(secret.encode(), f"{at // 1000}.".encode() + body, hashlib.sha256).hexdigest()
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app, raise_app_exceptions=False), base_url=ORIGIN) as http:
+            return await http.post("/api/stripe/events", content=body, headers={"stripe-signature": f"t={at // 1000},v1={'0' * 64},v1={sign}"})
+
+    async def account():
+        return (await db.query("""select setup_fee_received as setup, invoice_status as invoice, stripe_customer_id as customer,
+                                         stripe_subscription_id as subscription, status from tenants where id = $1""", [T_HARBOUR]))[0]
+
+    async def paid(subscription="sub_1", setup="1"):
+        return await event("checkout.session.completed", {
+            "mode": "subscription", "client_reference_id": T_HARBOUR, "customer": "cus_1", "subscription": subscription,
+            "payment_status": "paid", "metadata": {"setup": setup}})
+
+    s.sign_in, s.event, s.account, s.paid = sign_in, event, account, paid
+    await db.query("""update tenants set setup_fee_cents = 14900, monthly_rate_cents = 7900, setup_fee_received = false,
+                             invoice_status = 'not_sent' where id = $1""", [T_HARBOUR])
+    return s
+
+
+async def test_the_owner_pays_and_is_marked_paid(shop):
+    owner = await shop.sign_in("both@harbour.test")
+    account = (await owner.get("/api/app/billing")).json()["account"]
+    assert account["cardAvailable"] and not account["paysByCard"] and (account["setupCents"], account["monthlyCents"]) == (14900, 7900)
+    first = await owner.post("/api/app/billing/checkout")
+    assert first.json() == {"url": "https://stripe.test/checkout/sessions"}
+    await owner.post("/api/app/billing/checkout")
+    (_, _, form, headers), (_, _, _, again) = shop.stripe.asked
+    assert headers["idempotency-key"] == again["idempotency-key"] and headers["authorization"] == "Bearer sk_test_x"
+    assert form["client_reference_id"] == T_HARBOUR and form["customer_email"] == "both@harbour.test" and form["mode"] == "subscription"
+    assert (form["line_items[0][price_data][unit_amount]"], form["line_items[0][price_data][recurring][interval]"]) == ("7900", "month")
+    assert form["line_items[1][price_data][unit_amount]"] == "14900" and "line_items[1][price_data][recurring][interval]" not in form
+    assert (await owner.post("/api/app/billing/portal")).status_code == 409  # no card yet
+
+    assert (await shop.paid()).status_code == 200
+    assert (await shop.paid()).status_code == 200  # the same event twice
+    assert await shop.account() == {"setup": True, "invoice": "paid", "customer": "cus_1", "subscription": "sub_1", "status": "active"}
+    assert len(await shop.db.query("select 1 from activity_log where action = 'billing.updated' and details->>'by' = 'stripe'")) == 1
+    assert (await owner.get("/api/app/billing")).json()["account"]["paysByCard"]
+    assert (await owner.post("/api/app/billing/checkout")).status_code == 409  # never a second subscription
+    assert (await owner.post("/api/app/billing/portal")).json()["url"].endswith("billing_portal/sessions")
+
+
+async def test_what_stripe_says_now_counts_not_the_order_of_events(shop):
+    await shop.paid()
+    shop.stripe.subscription = {"status": "past_due", "latest_invoice": {"status": "open"}}
+    await shop.event("invoice.payment_failed", {"customer": "cus_1"})
+    assert (await shop.account())["invoice"] == "overdue"
+    shop.stripe.subscription = {"status": "active", "latest_invoice": {"status": "paid"}}
+    await shop.event("invoice.paid", {"customer": "cus_1"})
+    await shop.event("invoice.payment_failed", {"customer": "cus_1"})  # an old one, late
+    assert (await shop.account())["invoice"] == "paid"
+    shop.stripe.down = True
+    assert (await shop.event("invoice.paid", {"customer": "cus_1"})).status_code == 500  # Stripe sends it again later
+    shop.stripe.down, shop.stripe.subscription = False, {"status": "canceled"}
+    await shop.event("customer.subscription.deleted", {"customer": "cus_1"})
+    assert (await shop.account())["subscription"] is None
+    assert await shop.db.query("select 1 from activity_log where action = 'billing.card_stopped' and tenant_id = $1", [T_HARBOUR])
+
+
+async def test_a_second_subscription_is_reported_not_kept(shop):
+    await shop.paid()
+    await shop.paid("sub_2")
+    assert (await shop.account())["subscription"] == "sub_1"
+    assert await shop.db.query("select 1 from activity_log where action = 'billing.card_duplicate' and level = 'error'")
+
+
+async def test_events_must_be_signed_fresh_and_ours(shop):
+    done = {"mode": "subscription", "client_reference_id": T_HARBOUR, "customer": "cus_9", "subscription": "sub_9", "payment_status": "paid"}
+    kind = "checkout.session.completed"
+    assert (await shop.event(kind, done, secret="other")).status_code == 401
+    assert (await shop.event(kind, done, at=NOW - 301_000)).status_code == 401
+    assert (await shop.event(kind, done, livemode=True)).status_code == 200  # a live event at a test server: ignored
+    assert (await shop.event(kind, {**done, "client_reference_id": "someone else's"})).status_code == 200
+    assert (await shop.event(kind, {**done, "client_reference_id": "00000074-0000-4000-8000-000000000099"})).status_code == 200
+    assert (await shop.event("invoice.paid", {"customer": "cus_unknown"})).status_code == 200
+    assert (await shop.account())["subscription"] is None
+    assert not signature_ok(SECRET, b"{}", None, NOW) and not signature_ok(SECRET, b"{}", "t=x,v1=é", NOW)
+
+
+async def test_only_the_owner_pays_and_a_cancelled_account_is_not_charged(shop):
+    staff, admin = await shop.sign_in("a@harbour.test"), await shop.sign_in("admin@pulse.test")
+    for http in (staff, admin):
+        for page in ("checkout", "portal"):
+            assert (await http.post(f"/api/app/billing/{page}")).status_code in (403, 404)
+    await shop.paid()
+    shop.stripe.down = True
+    cancel = {"action": "cancel"}
+    assert (await admin.post(f"/api/admin/tenants/{T_HARBOUR}/status", json=cancel)).status_code == 503
+    assert (await shop.account())["status"] == "active"  # nothing changed: it would still be charged
+    shop.stripe.down = False
+    assert (await admin.get(f"/api/admin/tenants/{T_HARBOUR}")).json()["paysByCard"]
+    assert (await admin.post(f"/api/admin/tenants/{T_HARBOUR}/status", json=cancel)).json()["paysByCard"] is False
+    assert shop.stripe.asked[-1][:2] == ("DELETE", "subscriptions/sub_1")
+    assert (await shop.account())["subscription"] is None
+
+
+async def test_settings_and_when_stripe_is_away(shop):
+    owner = await shop.sign_in("both@harbour.test")
+    shop.stripe.down = True
+    r = await owner.post("/api/app/billing/checkout")
+    assert r.status_code == 503 and "not available right now" in r.json()["error"]["message"]
+    shop.app.state.payments = None
+    assert (await owner.post("/api/app/billing/checkout")).status_code == 503
+    assert not (await owner.get("/api/app/billing")).json()["account"]["cardAvailable"]
+    both = {"STRIPE_SECRET_KEY": "sk_live_x", "STRIPE_WEBHOOK_SECRET": "w"}
+    assert payments_from_env({}, None, None, "") is None and payments_from_env({"STRIPE_SECRET_KEY": "sk_test_x"}, None, None, "") is None
+    assert payments_from_env(both, None, None, "") is None  # a live key on a developer's computer
+    assert payments_from_env({**both, "NODE_ENV": "production"}, None, None, "").live

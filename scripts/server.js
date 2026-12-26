@@ -3,6 +3,7 @@
 //   node scripts/server.js             the server with the settings in .env; without a DATABASE_URL there: demo
 //   node scripts/server.js demo        a throwaway database with sample data, everyone's password is "demo"
 //   node scripts/server.js test [...]  its tests
+//   node scripts/server.js email       one test email to LEAD_ALERT_EMAIL, with the settings in .env
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -16,7 +17,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const settings = path.join(root, '.env')
 const hasDatabase = process.env.DATABASE_URL || (existsSync(settings) && /^DATABASE_URL=\S/m.test(readFileSync(settings, 'utf8')))
 const [task = hasDatabase ? 'live' : 'demo', ...rest] = process.argv.slice(2)
-const args = { live: ['-m', 'app', '--env-file', settings], demo: ['demo.py'], test: ['-m', 'pytest', '-q', ...rest] }[task]
+const args = { live: ['-m', 'app', '--env-file', settings], demo: ['demo.py'], email: ['-m', 'app', '--env-file', settings, '--test-email'], test: ['-m', 'pytest', '-q', ...rest] }[task]
 const env = { ...process.env, PY_API_PORT: process.env.PY_API_PORT || process.env.API_PORT || '3001' }
 const server = spawn(python, args, { cwd: path.join(root, 'apps/server'), stdio: 'inherit', env })
 server.on('error', (err) => {

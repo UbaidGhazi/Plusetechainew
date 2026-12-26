@@ -352,13 +352,17 @@ async def agents(request: Request, caller: _screen("agents")):
 async def billing(request: Request, caller: _screen("billing")):
     db, tenant = request.app.state.db, caller.user["tenantId"]
     [account], subscriptions = await db.together([
-        ("""select name, setup_fee_received as "setupFeeReceived", invoice_status as "invoiceStatus" from tenants where id = $1""", [tenant]),
+        ("""select name, setup_fee_received as "setupFeeReceived", invoice_status as "invoiceStatus", internal,
+                   setup_fee_cents as "setupCents", monthly_rate_cents as "monthlyCents",
+                   stripe_subscription_id is not null as "paysByCard" from tenants where id = $1""", [tenant]),
         (SUBSCRIPTIONS, [caller.business_ids])])
     usage = await usage_rows(db, request.app.state.settings.now(), caller.business_ids)
     items = []
     for s in subscriptions:
         used = _first(usage, s["businessId"])
         items.append({**{k: v for k, v in s.items() if k != "allowances"}, "cycleStart": used["cycleStart"], "cycleEnd": used["cycleEnd"]})
+    internal = account.pop("internal")
+    account["cardAvailable"] = bool(request.app.state.payments and account["monthlyCents"] and not internal)
     return {"account": account, "items": items,
             "plans": [{k: p[k] for k in ("code", "name", "monthlyCents", "setupCents")} for p in LIVE_PLANS],
             "requests": await _requests(db, tenant, ["plan_change", "cancellation"])}

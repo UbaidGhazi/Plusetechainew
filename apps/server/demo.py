@@ -1,5 +1,7 @@
 """python demo.py: the server on a throwaway Postgres with sample data, for trying things and for the browser tests
-(apps/web/playwright.config.js). Everyone signs in with the password "demo". No AI, phone or email service is called."""
+(apps/web/playwright.config.js). Everyone signs in with the password "demo". No phone or email service is called, and no AI
+either, unless DEMO_AI=1: then the chat and the browser's test call use the AI keys in .env (billed as usual), and card
+payments its Stripe test keys."""
 
 import json
 import os
@@ -10,15 +12,18 @@ from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+import httpx
 import pixeltable_pgserver
 
-from app.__main__ import run, serve, set_up_logs, settings_from_env
+from app.__main__ import read_env_file, run, serve, set_up_logs, settings_from_env
 from app.agents.site.knowledge import Knowledge, ensure_local_knowledge
 from app.db import migrate, open_db
 
 ROOT = Path(__file__).resolve().parents[2]
 PULSE = "00000062-0000-4000-8000-000000000001"  # Deskavo's own business in the sample data
 DEMO = ("demo", "JBSWY3DPEHPK3PXP")  # DEV_AUTH in packages/db/src/seed-data.js: made up, for sample data only
+AI_KEYS = ("DEEPGRAM_API_KEY", "GEMINI_API_KEY", "GEMINI_MODEL", "GROQ_API_KEY", "VOICE_WEBHOOK_SECRET",
+           "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET")
 LIMITS = {k: v for k, v in os.environ.items() if k.endswith("_RATE_LIMIT_MAX") or k in ("PY_API_PORT", "PATH")}
 
 
@@ -59,11 +64,16 @@ async def main():
     db = await open_db(database(uri, "demo"))
     try:
         await fill_with_samples(db)
-        settings = replace(settings_from_env({**LIMITS, "INQUIRY_BUSINESS_ID": PULSE}, db, None), demo_sign_in=DEMO)
-        if os.environ.get("CHAT_PROVIDER") == "broken":
-            settings.faq_answer = broken
-        await ensure_local_knowledge(Knowledge(db, settings.site_embeddings), PULSE)
-        await serve(LIMITS, settings)
+        env = {**LIMITS, "INQUIRY_BUSINESS_ID": PULSE}
+        if os.environ.get("DEMO_AI") == "1":
+            read_env_file(ROOT / ".env")
+            env |= {k: os.environ[k] for k in AI_KEYS if os.environ.get(k)} | {"SITE_AGENT_AI": "gemini", "DEV_SKIP_MFA": "true"}
+        async with httpx.AsyncClient() as http:
+            settings = replace(settings_from_env(env, db, http), demo_sign_in=DEMO)
+            if os.environ.get("CHAT_PROVIDER") == "broken":
+                settings.faq_answer = broken
+            await ensure_local_knowledge(Knowledge(db, settings.site_embeddings), PULSE)
+            await serve(LIMITS, settings)
     finally:
         await db.close()
 

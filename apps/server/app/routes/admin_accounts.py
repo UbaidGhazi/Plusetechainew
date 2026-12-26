@@ -10,6 +10,7 @@ from pydantic import BaseModel, BeforeValidator, Field
 from ..accounts import Faq, Hours, NewBusiness, PlanCode, add_business, invalid, publish_faqs, subscribe
 from ..activity import activity_view, log_activity
 from ..auth.guard import Caller, guard
+from ..background import error_code, log
 from ..errors import ApiError
 from ..forms import Day, Id, TimeZone, choice, optional, text
 from ..shared import DATA
@@ -22,7 +23,7 @@ PAGE_SIZE = 50
 TENANT = """select id, name, status, plan_code as "planCode", plan_version as "planVersion", setup_fee_cents as "setupFeeCents",
        monthly_rate_cents as "monthlyRateCents", allowances, private_exception as "privateException",
        activation_date::text as "activationDate", billing_day as "billingDay", setup_fee_received as "setupFeeReceived",
-       invoice_status as "invoiceStatus", internal from tenants where id = $1"""
+       invoice_status as "invoiceStatus", stripe_subscription_id is not null as "paysByCard", internal from tenants where id = $1"""
 BUSINESS = """select id, tenant_id as "tenantId", name, time_zone as "timeZone", hours, callback_inbox as "callbackInbox",
        fallback_destination as "fallbackDestination" from businesses"""
 CHANNEL = """select c.id, c.business_id as "businessId", c.kind, c.state, c.monthly_limit as "monthlyLimit",
@@ -117,6 +118,14 @@ async def tenant(request: Request, tenant_id: Id, _: Admin):
     return await _tenant(request.app.state.db, tenant_id)
 
 
+async def _stop_card(request, subscription):
+    try:
+        await request.app.state.payments.stop(subscription)
+    except Exception as err:  # also when card payments are switched off here
+        log.warning("payments: the card payments could not be stopped (%s)", error_code(err))
+        raise ApiError(503, message="We could not stop this account's card payments in Stripe, so nothing changed. Try again.") from err
+
+
 class StatusChange(BaseModel):
     action: Literal["activate", "suspend", "cancel"]
     reason: text(0, 500) | None = None
@@ -128,7 +137,7 @@ async def change_status(request: Request, tenant_id: Id, body: StatusChange, cal
     as they are, so an admin turns each back on on purpose."""
     to = {"activate": "active", "suspend": "suspended", "cancel": "cancelled"}[body.action]
     async with request.app.state.db.transaction() as tx:
-        rows = await tx.query("select status from tenants where id = $1 for update", [tenant_id])
+        rows = await tx.query("select status, stripe_subscription_id from tenants where id = $1 for update", [tenant_id])
         if not rows:
             raise ApiError(404)
         before = rows[0]["status"]
@@ -136,6 +145,9 @@ async def change_status(request: Request, tenant_id: Id, body: StatusChange, cal
             raise ApiError(409, message="The account is already in that state.")
         if before == "onboarding" and to != "cancelled":
             raise ApiError(409, message="This account is still setting up. Approve its activation request in Approvals, or cancel it.")
+        if to == "cancelled" and (subscription := rows[0]["stripe_subscription_id"]):
+            await _stop_card(request, subscription)  # first: a cancelled account must never be charged again
+            await tx.query("update tenants set stripe_subscription_id = null where id = $1", [tenant_id])
         # cancelled_at dates the end of the account's revenue; reactivating clears it.
         await tx.query(
             "update tenants set status = $2, cancelled_at = case when $2 = 'cancelled' then current_date end where id = $1", [tenant_id, to])

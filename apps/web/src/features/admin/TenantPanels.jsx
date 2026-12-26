@@ -431,7 +431,7 @@ export function UsagePanel({ tenant }) {
 
 // ---------- Account: package, billing and status ----------
 
-/** Billing status, kept by hand: setup fee received and the latest invoice (no card data). */
+/** Billing status: setup fee received and the latest invoice. Kept by hand, or by Stripe for an account that pays by card. */
 function BillingStatus({ tenant }) {
   const save = useBillingStatus(tenant.id)
   const toast = useToast()
@@ -454,6 +454,11 @@ function BillingStatus({ tenant }) {
       <h2 id="billing-status-title" className="font-display text-lg font-semibold text-text-strong">
         Billing status
       </h2>
+      {tenant.paysByCard && (
+        <p className="text-sm text-text-2">
+          Pays by card. Stripe keeps this up to date. After a plan change or an added business, change the monthly amount in Stripe too. Cancelling the account stops the card payments.
+        </p>
+      )}
       <label className="flex min-h-11 items-center gap-2 text-sm text-text">
         <input type="checkbox" checked={fee} onChange={(e) => setFee(e.target.checked)} className="size-4" />
         Setup fee received

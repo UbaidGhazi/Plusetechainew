@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import re
+import smtplib
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -21,8 +22,10 @@ from .auth.guard import Rate
 from .db import migrate, open_db
 from .lead_emails import LeadMailer, sender_from_env
 from .main import Settings, build_app
+from .payments import payments_from_env
 
 log = logging.getLogger("deskavo")
+
 MAIL_PREVIEW = Path(__file__).resolve().parents[3] / ".data" / "mail-preview"
 
 
@@ -104,6 +107,7 @@ def settings_from_env(env, db, http):
         transcriber=transcriber_from_env(env, http),
         lead_mailer=LeadMailer(db, mail, alerts, app_url) if mail and alerts else None,
         account_sender=mail,
+        payments=payments_from_env(env, db, http, app_url),
         app_url=app_url,
         skip_codes=env.get("DEV_SKIP_MFA") == "true" and not production,
     )
@@ -143,7 +147,8 @@ async def serve(env, settings):
         "website agent": "Gemini" if settings.site_chat else "no AI calls",
         "whatsapp agent": "Gemini" if settings.whatsapp_chat else "no AI calls",
         "phone agent": phone and (phone.phone.name if phone.phone and phone.public_url else "browser test phone only"),
-        "lead emails": bool(settings.lead_mailer), "jobs": with_jobs}))
+        "lead emails": bool(settings.lead_mailer),
+        "card payments": ("live" if settings.payments.live else "test") if settings.payments else "off", "jobs": with_jobs}))
     # No access log: it would hold visitors' addresses. Web sockets carry call audio: small, uncompressed frames.
     config = uvicorn.Config(app, host=env.get("API_HOST", "127.0.0.1"), port=int(env.get("PY_API_PORT") or 3002),
                             access_log=False, proxy_headers=False, server_header=False, log_config=None,
@@ -153,11 +158,24 @@ async def serve(env, settings):
         await uvicorn.Server(config).serve()
 
 
+async def send_test_email(env):
+    if missing := [k for k in ("SMTP_USER", "SMTP_PASS", "LEAD_ALERT_EMAIL") if not env.get(k)]:
+        sys.exit(f"Not set: {', '.join(missing)}.")
+    text = "Emails from Deskavo work. Lead alerts, invitations and password resets are sent the same way."
+    try:
+        await sender_from_env(env, MAIL_PREVIEW).send(env["LEAD_ALERT_EMAIL"], "Deskavo: test email", text, f"<p>{text}</p>")
+    except smtplib.SMTPAuthenticationError:
+        sys.exit("Gmail refused the address or the app password. Use a 16-character app password, not the normal one.")
+    print("Sent. Look in the inbox of LEAD_ALERT_EMAIL, and in its spam folder.")
+
+
 async def main():
     if "--env-file" in sys.argv:
         read_env_file(sys.argv[sys.argv.index("--env-file") + 1])
     env = os.environ
     set_up_logs()
+    if "--test-email" in sys.argv:  # one email to the team's own inbox; no database needed
+        return await send_test_email(env)
     if missing := [k for k in ("DATABASE_URL", "INQUIRY_BUSINESS_ID") if not env.get(k)]:
         sys.exit(f"Not set: {', '.join(missing)}.")
     db = await open_db(env["DATABASE_URL"], env.get("DATABASE_CA_FILE") or None)

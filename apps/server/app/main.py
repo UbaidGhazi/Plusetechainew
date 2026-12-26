@@ -39,6 +39,7 @@ from .routes import (
     inquiries,
     keypad_line,
     leads,
+    payments,
     plan_requests,
     voice_agent,
     whatsapp,
@@ -67,6 +68,7 @@ class Settings:
     notification_sender: Any = None
     lead_mailer: Any = None
     account_sender: Any = None  # sends invitations and password resets (lead_emails.SmtpSender or PreviewSender)
+    payments: Any = None  # payments.Payments; None: no card payments, invoices by hand
     app_url: str = "http://localhost:5173"  # the website, for links in emails
     demo_sign_in: tuple | None = None  # (password, authenticator secret) for people without their own; local development only
     skip_codes: bool = False  # no code step at this computer; local development only
@@ -142,13 +144,14 @@ def build_app(settings: Settings | None = None) -> FastAPI:
     state.rates.setdefault("agent_heavy", Rate(min(10, state.rates["agent"].max), state.rates["agent"].seconds))
     state.notifier = Notifier(settings.db, settings.notification_sender, settings.now)
     state.lead_mailer = settings.lead_mailer
+    state.payments = settings.payments
     state.knowledge = Knowledge(settings.db, settings.site_embeddings)
     state.agent_outbox = AgentOutbox(settings.db, state.notifier, state.lead_mailer, settings.now)
     register_error_handlers(app, lambda response, name: clear_cookie(response, name, settings.secure_cookies))
     state.site_agent = None
     state.keypad_line = KeypadLine(settings.db, state.notifier, settings.faq_answer, settings.now)
     for routes in (auth, account, leads, inquiries, business, plan_requests, admin_accounts, admin_panel, admin_users, admin_agents, widget,
-                   keypad_line):
+                   keypad_line, payments):
         app.include_router(routes.router)
     app.include_router(base)
     if settings.business_id:

@@ -140,6 +140,8 @@ class Replay:
             self.saved[raw["save"]] = result.get("body")
         return result
 
+NEW = {"setupCents", "monthlyCents", "paysByCard", "cardAvailable"}  # added since, for paying by card
+
 
 class Same:
     """Compares the two answers and lists what differs."""
@@ -162,7 +164,7 @@ class Same:
     def check(self, where, a, b):
         if isinstance(a, dict) and isinstance(b, dict):
             for k in [*a, *(k for k in b if k not in a)]:
-                if k in ("token", "secret", "uri", "provider"):
+                if k in ("token", "secret", "uri", "provider") or (k in NEW and k not in a):
                     continue
                 if k not in a or k not in b:
                     self.found.append(f"{where}.{k}: only {'new' if k in b else 'old'}: {(b if k in b else a)[k]!r:.200}")

@@ -1,14 +1,16 @@
 import { INVOICE_STATUS_LABELS, formatCad } from '@pulse/shared'
-import { Field, useToast } from '../../components/ui/index.js'
+import { useSearchParams } from 'react-router'
+import { Button, Field, useToast } from '../../components/ui/index.js'
 import { IconTile } from '../../features/admin/AgentStat.jsx'
-import { useBilling, useChangeRequest } from '../../features/app/api.js'
+import { useBilling, useCardPage, useChangeRequest } from '../../features/app/api.js'
 import { Card, FormDialog, QueryState, RequestList } from '../../features/app/parts.jsx'
 import { formatDate } from '../../features/leads/labels.js'
+import { ApiError } from '../../lib/apiClient.js'
 import { PageHeader } from '../../layouts/PageHeader.jsx'
 import { useTitle } from '../../lib/useTitle.js'
 
 // /app/billing (owners): the current plan and version, setup fee and invoice status. Upgrades and
-// cancellations are requests to Deskavo: no automatic upgrades, no overage charges, no card form.
+// cancellations are requests to Deskavo: no automatic upgrades, no overage charges. Cards are paid on Stripe's own page.
 
 function ChangePlan({ item, plans }) {
   const request = useChangeRequest()
@@ -60,12 +62,46 @@ function Cancel({ item }) {
   )
 }
 
+/** Paying by card, when Deskavo has it switched on. */
+function CardPayment({ account, paid }) {
+  const page = useCardPage()
+  const toast = useToast()
+  if (!account.paysByCard && !account.cardAvailable) return null
+  const open = (name) =>
+    page.mutate(name, { onError: (err) => toast({ title: err instanceof ApiError && err.status < 600 ? err.message : 'Card payments are not available right now. Try again.', variant: 'error' }) })
+  const setup = account.setupFeeReceived ? 0 : account.setupCents
+  return (
+    <div className="mt-4 border-t border-line-1 pt-4 text-sm">
+      {account.paysByCard ? (
+        <>
+          <p className="text-text">You pay by card: {formatCad(account.monthlyCents)} a month, before tax.</p>
+          <Button className="mt-3" variant="secondary" loading={page.isPending} onClick={() => open('portal')}>
+            Change card or see invoices
+          </Button>
+        </>
+      ) : paid ? (
+        <p role="status" className="text-text">Thank you. We are confirming your payment; this takes a moment.</p>
+      ) : (
+        <>
+          <p className="text-text">
+            Pay by card: {formatCad(account.monthlyCents)} a month{setup ? ` and ${formatCad(setup)} setup, once` : ''}, before tax. You pay on Stripe’s secure page; Deskavo never sees your card number.
+          </p>
+          <Button className="mt-3" loading={page.isPending} onClick={() => open('checkout')}>
+            Pay by card
+          </Button>
+        </>
+      )}
+    </div>
+  )
+}
+
 export default function Billing() {
   useTitle('Plan and billing')
-  const billing = useBilling()
+  const paid = useSearchParams()[0].get('card') === 'done'
+  const billing = useBilling(paid)
   return (
     <section aria-labelledby="billing-title" className="glass-stage space-y-6">
-      <PageHeader id="billing-title" title="Plan and billing" description="Prices in CAD, before tax. Deskavo invoices you by hand. There are no automatic upgrades or overage charges." />
+      <PageHeader id="billing-title" title="Plan and billing" description="Prices in CAD, before tax. There are no automatic upgrades or overage charges." />
       <QueryState query={billing} label="plan and billing">
         {(data) => (
           <>
@@ -80,6 +116,7 @@ export default function Billing() {
                   <dd className="text-text-2">{INVOICE_STATUS_LABELS[data.account.invoiceStatus]}</dd>
                 </div>
               </dl>
+              <CardPayment account={data.account} paid={paid} />
             </Card>
             <div className="grid gap-4 lg:grid-cols-2">
               {data.items.map((item) => (

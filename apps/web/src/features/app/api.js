@@ -20,7 +20,11 @@ export const useChatWidget = () => useQuery({ queryKey: [KEY, 'chat-widget'], qu
 export const useBusinesses = () => useQuery({ queryKey: [KEY, 'businesses'], queryFn: () => api('/app/businesses') })
 export const useBusiness = (id) => useQuery({ queryKey: [KEY, 'business', id], queryFn: () => api(`/app/businesses/${id}`) })
 export const useAgents = () => useQuery({ queryKey: [KEY, 'agents'], queryFn: () => api('/app/agents') })
-export const useBilling = () => useQuery({ queryKey: [KEY, 'billing'], queryFn: () => api('/app/billing') })
+/** Just back from Stripe's page (paid): Stripe tells the server a moment later, so look again until it has. */
+export const useBilling = (paid = false) =>
+  useQuery({ queryKey: [KEY, 'billing'], queryFn: () => api('/app/billing'), refetchInterval: (query) => (paid && query.state.data && !query.state.data.account.paysByCard ? 3_000 : false) })
+/** page: 'checkout' (pay by card) or 'portal' (the card and invoices). Leaves for Stripe's page. */
+export const useCardPage = () => useMutation({ mutationFn: (page) => api(`/app/billing/${page}`, { method: 'POST', body: {} }), onSuccess: ({ url }) => window.location.assign(url) })
 export const useTeam = () => useQuery({ queryKey: [KEY, 'team'], queryFn: () => api('/app/team') })
 export const useSettings = () => useQuery({ queryKey: [KEY, 'settings'], queryFn: () => api('/app/settings') })
 /** While a number is not linked, check every few seconds: a new QR code, or the link coming up. */
