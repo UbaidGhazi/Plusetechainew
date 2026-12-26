@@ -77,7 +77,7 @@ The public launch build:
 $env:VITE_APP_ENV = "production"; npm run build -w @pulse/web
 ```
 
-Every build also pre-renders the landing page, so it shows before any JavaScript runs: it becomes `dist/index.html`, and the plain app shell moves to `dist/app.html`. Serve `/` from `index.html`, every other route from `app.html`, and redirect the old address `/subscriptions` to `/`.
+Every build also pre-renders the public pages (`apps/web/scripts/publicPaths.js`), so they show before any JavaScript runs: the landing page becomes `dist/index.html`, the others `dist/<page>/index.html`, and the plain app shell moves to `dist/app.html`. Serve those pages from their files, every other route from `app.html`, and redirect the old address `/subscriptions` to `/`.
 
 The handoff package (admin guide, runbook, service list, launch gate, retention, known issues, test results) is in [docs/handoff](docs/handoff/README.md). A demo video of the main flows: `npm run demo:record -w @pulse/web` (saved to `apps/web/demo-output/`).
 

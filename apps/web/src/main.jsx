@@ -1,6 +1,7 @@
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import { createBrowserRouter } from 'react-router'
 import { App } from './app.jsx'
+import { routerReady } from './lib/routerReady.js'
 import { routes } from './router.jsx'
 import './styles/index.css'
 
@@ -14,10 +15,15 @@ const router = createBrowserRouter(routes)
 
 const root = document.getElementById('root')
 const app = <App router={router} />
-// The landing page arrives ready-made (scripts/prerender.js): React takes it over instead of drawing it again.
-document.getElementById('first-paint')?.remove()
-if (root.dataset.prerendered === window.location.pathname) hydrateRoot(root, app)
-else {
+// The public pages arrive ready-made (scripts/prerender.js): React takes them over instead of drawing them again.
+if (root.dataset.prerendered === window.location.pathname) {
+  // The page stays as it is while its code loads. Not `await`: that code imports this file, and each would wait for the other.
+  routerReady(router).then(() => {
+    document.getElementById('first-paint')?.remove()
+    hydrateRoot(root, app)
+  })
+} else {
+  document.getElementById('first-paint')?.remove()
   root.replaceChildren()
   createRoot(root).render(app)
 }

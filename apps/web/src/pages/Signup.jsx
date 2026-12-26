@@ -12,6 +12,7 @@ import { Footer } from '../features/landing/Footer.jsx'
 import { BRAND } from '../features/landing/content.js'
 import { TIME_ZONES, zoneLabel } from '../features/admin/labels.js'
 import { usePageMeta } from '../lib/seo.js'
+import { useHydrated } from '../lib/useHydrated.js'
 
 // /signup (step 6): a visitor asks for a plan. This creates a request, not an account: Deskavo
 // reviews it, then creates the account and emails the owner an invite. ?plan=<code> (from
@@ -54,7 +55,8 @@ function NextSteps() {
 export default function Signup() {
   const [params] = useSearchParams()
   const planParam = params.get('plan')
-  const paidRef = params.get('paid')
+  const hydrated = useHydrated() // the ready-made page knows no address: it always shows the form first
+  const paidRef = hydrated ? params.get('paid') : null
   const [key, setKey] = useState(null)
   const [banner, setBanner] = useState(null)
   const doneRef = useRef(null)

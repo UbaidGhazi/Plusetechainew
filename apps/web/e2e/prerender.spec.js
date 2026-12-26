@@ -3,7 +3,7 @@ import { cp, mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { prerenderLanding } from '../scripts/prerender.js'
+import { prerenderPages } from '../scripts/prerender.js'
 
 // The landing-page prerender (plan Section 11), run on a copy of the build the other tests use.
 
@@ -13,7 +13,8 @@ const PRIVATE_OFFER = /C\$50(?![0-9])/
 test('writes the landing page as ready-made HTML and leaves the app shell alone', async ({ browser }) => {
   const copy = await mkdtemp(path.join(tmpdir(), 'pulse-prerender-'))
   await cp(DIST, copy, { recursive: true })
-  const { file, shellFile, html } = await prerenderLanding({ distDir: copy })
+  const { file, shellFile, pages } = await prerenderPages({ distDir: copy })
+  const html = pages['/']
 
   expect(path.relative(copy, file)).toBe('index.html')
   expect(html).toContain('<div id="root" data-prerendered="/">')
@@ -26,6 +27,14 @@ test('writes the landing page as ready-made HTML and leaves the app shell alone'
   expect(html).toMatch(/<meta property="og:url" content="https:\/\/deskavo\.ca\/"/)
   expect(html).toMatch(/<meta property="og:image" content="https:\/\/deskavo\.ca\/og-image\.png"/)
   expect(html.match(/<meta name="description"/g)).toHaveLength(1) // replaced, not added twice
+  // The other public pages too, each with its own title and address.
+  for (const [pagePath, page] of Object.entries(pages)) {
+    expect(page).toContain(`data-prerendered="${pagePath}"`)
+    expect(page).toContain(`rel="canonical" href="https://deskavo.ca${pagePath}"`)
+    expect(page).toMatch(/<h1/)
+    expect(page).not.toMatch(PRIVATE_OFFER)
+  }
+  expect(new Set(Object.values(pages).map((page) => page.match(/<title>[^<]*/)[0])).size).toBe(Object.keys(pages).length)
   // Every other route keeps the empty shell, so app pages never flash landing content.
   expect(await readFile(shellFile, 'utf8')).toContain('<div id="root"></div>')
 

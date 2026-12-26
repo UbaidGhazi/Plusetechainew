@@ -3,6 +3,7 @@ import { FREE_DEMOS } from '@pulse/shared/siteCopy/freeDemos.js'
 import { greeting, reply } from '@pulse/shared/siteCopy/demoAgent.js'
 import mark from '../../../assets/deskavo-mark.svg'
 import { cx } from '../../../lib/cx.js'
+import { useHydrated } from '../../../lib/useHydrated.js'
 import { BookingCard } from './BookingCard.jsx'
 
 // Chat with Deskavo's own assistant, as the website widget or on WhatsApp (drawn as a phone, the
@@ -149,6 +150,7 @@ const Tick = () => (
 
 /** WhatsApp on a phone: header, wallpaper, bubbles with times and ticks, the message bar. */
 export function WhatsAppChat() {
+  const hydrated = useHydrated() // the ready-made page does not know the visitor's time
   const { messages, typing, send, chips } = useChat()
   const list = useScrollToEnd(`${messages.length}${typing}${chips.length}`)
   return (
@@ -181,7 +183,7 @@ export function WhatsAppChat() {
                 <li key={i} className={cx('agent-in max-w-[82%] px-2.5 pt-1.5 pb-1 leading-snug shadow-[0_1px_0.5px_rgb(0_0_0/0.13)]', m.me ? 'wa-out self-end rounded-[9px] rounded-tr-[2px]' : 'self-start rounded-[9px] rounded-tl-[2px] bg-page')}>
                   {m.text}
                   <span className="ml-2 inline-flex translate-y-0.5 items-center gap-0.5 float-right pt-1 text-[10px] text-text-2">
-                    {m.at} {m.me && <Tick />}
+                    {hydrated && m.at} {m.me && <Tick />}
                   </span>
                 </li>
               ),

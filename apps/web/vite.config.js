@@ -3,18 +3,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { msw } from 'msw/vite'
 import Icons from 'unplugin-icons/vite'
-
-// Public pages listed in the production sitemap (the same pages have titles in src/lib/seo.js).
-const PUBLIC_PATHS = [
-  '/',
-  '/pricing',
-  '/assistants',
-  '/growthos',
-  '/demos',
-  '/complaint',
-  '/trust',
-  '/signup',
-]
+import { PUBLIC_PATHS } from './scripts/publicPaths.js'
 
 /**
  * Search visibility (spec 9): every build except VITE_APP_ENV=production keeps
