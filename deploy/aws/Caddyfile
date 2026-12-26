@@ -31,7 +31,7 @@ __DOMAIN__ {
 		root * /opt/deskavo/current/apps/web/dist
 		header Cache-Control no-cache
 		header Content-Security-Policy "frame-ancestors 'self'"
-		try_files {path} /app.html /index.html
+		try_files {path} {path}/index.html /app.html /index.html
 		file_server
 	}
 }
