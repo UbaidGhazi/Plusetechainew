@@ -164,8 +164,24 @@ class Payments:
             case "checkout.session.completed" if thing.get("mode") == "subscription":
                 asked = (thing.get("metadata") or {}).get("kind") == "plan_request"
                 await (self._paid_request if asked else self._paid_first)(thing)
+                await self.note_payment(thing.get("invoice"))
             case "invoice.paid" | "invoice.payment_failed" | "customer.subscription.updated" | "customer.subscription.deleted":
                 await self._refresh("stripe_customer_id = $1", thing.get("customer"))
+                if event["type"] == "invoice.paid":
+                    await self.note_payment(thing.get("id"))
+
+    async def note_payment(self, invoice_id):
+        """Keeps what a paid invoice brought in, once, as Stripe has it now. For the revenue on the admin overview."""
+        if not invoice_id:
+            return
+        invoice = await self._call("GET", f"invoices/{invoice_id}")
+        if invoice.get("status") != "paid" or not invoice.get("amount_paid"):
+            return
+        setup = sum(line["amount"] for line in invoice["lines"]["data"] if (line.get("parent") or {}).get("type") == "invoice_item_details")
+        await self.db.query(
+            """insert into card_payments (invoice_id, customer_id, amount_cents, setup_cents, paid_at, test)
+               values ($1, $2, $3, $4, to_timestamp($5), $6) on conflict (invoice_id) do nothing""",
+            [invoice["id"], invoice["customer"], invoice["amount_paid"], max(setup, 0), invoice["status_transitions"]["paid_at"], not self.live])
 
     async def _paid_first(self, session):
         tenant = session.get("client_reference_id")

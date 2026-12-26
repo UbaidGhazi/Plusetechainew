@@ -40,6 +40,13 @@ class Stripe:
     def __init__(self):
         self.asked, self.down = [], False
         self.subscription = {"status": "active", "latest_invoice": {"status": "paid"}}
+        self.invoices = {}
+
+    def bill(self, id, customer, amount, setup=0, status="paid"):
+        lines = [{"amount": amount - setup, "parent": {"type": "subscription_item_details"}},
+                 *([{"amount": setup, "parent": {"type": "invoice_item_details"}}] if setup else [])]
+        self.invoices[id] = {"id": id, "customer": customer, "status": status, "amount_paid": amount if status == "paid" else 0,
+                             "status_transitions": {"paid_at": NOW // 1000}, "lines": {"data": lines}}
 
     def __call__(self, request):
         path = request.url.path.removeprefix("/v1/")
@@ -48,6 +55,8 @@ class Stripe:
             return httpx.Response(500, json={"error": {"code": "api_error"}})
         if path == "billing_portal/configurations":
             return httpx.Response(200, json={"data": []} if request.method == "GET" else {"id": "bpc_1"})
+        if path.startswith("invoices/"):
+            return httpx.Response(200, json=self.invoices[path.split("/")[1]])
         if request.method == "GET":
             return httpx.Response(200, json=self.subscription)
         return httpx.Response(200, json={"url": f"https://stripe.test/{path}"})
@@ -292,3 +301,48 @@ async def test_an_email_that_fails_is_sent_later(shop):
     mailer.now = lambda: NOW + 3600_000
     assert await mailer.deliver_pending() == 2 and len(shop.mail.sent) == 2
     assert await mailer.deliver_pending() == 0
+
+
+async def test_the_overview_shows_what_was_paid_by_card(shop):
+    http, sent = await ask(shop)
+    admin = await shop.sign_in("admin@pulse.test")
+
+    async def revenue():
+        return (await admin.get("/api/admin/overview")).json()["revenue"]
+
+    before = await revenue()
+    assert before["byCard"] == {"thisMonthCents": 0, "setupThisMonthCents": 0, "totalCents": 0, "test": True}
+    shop.stripe.bill("in_1", "cus_9", 22800, setup=14900)
+    shop.stripe.bill("in_2", "cus_9", 7900)
+    shop.stripe.bill("in_3", "cus_9", 7900, status="open")
+    shop.stripe.bill("in_4", "cus_stranger", 5000)
+    paid = {"mode": "subscription", "client_reference_id": sent["pay"], "customer": "cus_9", "subscription": "sub_9", "invoice": "in_1",
+            "payment_status": "paid", "metadata": {"kind": "plan_request", "setup": "1"}}
+    await shop.event("invoice.paid", {"id": "in_1", "customer": "cus_9"})  # Stripe may send this one first
+    assert (await revenue())["byCard"]["totalCents"] == 0  # not known to be ours yet
+    await shop.event("checkout.session.completed", paid)
+    await shop.event("checkout.session.completed", paid)  # twice
+    assert (await revenue())["byCard"] == {"thisMonthCents": 22800, "setupThisMonthCents": 14900, "totalCents": 22800, "test": True}
+    for i in ("in_2", "in_2", "in_3", "in_4"):
+        await shop.event("invoice.paid", {"id": i, "customer": shop.stripe.invoices[i]["customer"]})
+    assert (await revenue())["byCard"]["totalCents"] == 30700
+
+    # Approved: the paying account counts while it is still setting up, and the admin hears if the invitation went out.
+    [asked] = [r for r in (await admin.get("/api/admin/plan-requests")).json()["items"] if r["ref"] == sent["reference"]]
+    body = {"decision": "approve", "planCode": asked["planCode"], "businessName": "Paid Shop", "timeZone": "America/Toronto",
+            "ownerName": "Pat", "ownerEmail": "pat-owner@new.test", "billingDay": 1}
+    done = await admin.post(f"/api/admin/plan-requests/{asked['id']}/decision", json=body)
+    assert done.status_code == 200 and done.json()["invite"] == "sent" and shop.mail.sent[-1]["to"] == "pat-owner@new.test"
+    after, [t] = await revenue(), await shop.db.query("select status, monthly_rate_cents as rate from tenants where name = 'Paid Shop'")
+    assert t["status"] == "onboarding" and after["mrrCents"] == before["mrrCents"] + t["rate"]
+    assert after["byCard"]["totalCents"] == 30700  # the account and the request share the customer: counted once
+
+
+async def test_the_admin_hears_when_the_invitation_did_not_go_out(shop):
+    _, sent = await ask(shop)
+    admin = await shop.sign_in("admin@pulse.test")
+    shop.mail.down = True
+    [asked] = [r for r in (await admin.get("/api/admin/plan-requests")).json()["items"] if r["ref"] == sent["reference"]]
+    body = {"decision": "approve", "planCode": asked["planCode"], "businessName": "Quiet Shop", "timeZone": "America/Toronto",
+            "ownerName": "Pat", "ownerEmail": "quiet@new.test", "billingDay": 1}
+    assert (await admin.post(f"/api/admin/plan-requests/{asked['id']}/decision", json=body)).json()["invite"] == "not_sent"

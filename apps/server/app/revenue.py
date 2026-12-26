@@ -1,13 +1,14 @@
-"""Revenue for the admin overview. No payments are recorded, so this is what the plans are worth: each account's monthly
-rate and setup fee, in C$ cents, as the admin set them. Deskavo's own account is left out. An account counts from its
-activation date until it is cancelled; suspended and onboarding accounts do not count."""
+"""Revenue for the admin overview, in C$ cents: what the plans are worth (each account's monthly rate and setup fee, as the
+admin set them) and what Stripe took by card. Deskavo's own account is left out. An account counts from its activation date
+until it is cancelled; one that is still setting up counts once it pays by card; a suspended one does not count."""
 
 import asyncio
 
 from .shared import plan_by_code
 
-PAYING = """not t.internal and t.activation_date <= $1::date
-  and (t.status = 'active' or (t.status = 'cancelled' and t.cancelled_at > $1::date))"""
+ON = "(t.status = 'active' or (t.status = 'onboarding' and t.stripe_subscription_id is not null))"
+PAYING = f"""not t.internal and t.activation_date <= $1::date
+  and ({ON} or (t.status = 'cancelled' and t.cancelled_at > $1::date))"""
 
 
 async def _series(db, today, unit):
@@ -20,10 +21,24 @@ async def _series(db, today, unit):
             select p.start::text as start,
                    coalesce((select sum(t.monthly_rate_cents) from tenants t
                               where not t.internal and t.activation_date <= p.last
-                                and (t.status = 'active' or (t.status = 'cancelled' and t.cancelled_at > p.last))), 0)::int as "mrrCents",
-                   (select count(*) from tenants t where not t.internal and t.status <> 'onboarding'
+                                and ({ON} or (t.status = 'cancelled' and t.cancelled_at > p.last))), 0)::int as "mrrCents",
+                   (select count(*) from tenants t where not t.internal and ({ON} or t.status <> 'onboarding')
                        and t.activation_date between p.start and p.last)::int as "newAccounts"
               from periods p order by p.start""", [today])
+
+
+async def card_revenue(db, today, time_zone, test):
+    """What customers paid by card: real payments, or the test ones while Stripe is in test mode."""
+    this_month = "date_trunc('month', (p.paid_at at time zone $2)::date) = date_trunc('month', $1::date)"
+    [r] = await db.query(
+        f"""select coalesce(sum(p.amount_cents) filter (where {this_month}), 0)::int as "thisMonthCents",
+                   coalesce(sum(p.setup_cents) filter (where {this_month}), 0)::int as "setupThisMonthCents",
+                   coalesce(sum(p.amount_cents), 0)::int as "totalCents"
+              from card_payments p
+             where p.test = $3 and (exists (select 1 from tenants t where t.stripe_customer_id = p.customer_id)
+                                 or exists (select 1 from plan_requests r where r.stripe_customer_id = p.customer_id))""",
+        [today, time_zone, test])
+    return {**r, "test": test}
 
 
 async def revenue_summary(db, today):

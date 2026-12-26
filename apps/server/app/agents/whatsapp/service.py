@@ -324,9 +324,8 @@ class WhatsApp:
 
     async def _apply_lead(self, chat, change):
         """Creates or updates the conversation's lead from what the agent collected. Returns the lead's id."""
-        if self.site and chat.business == self.site.business_id:
-            if joined := await self._join_known_lead(chat, change):
-                return joined
+        if joined := await self._join_known_lead(chat, change):
+            return joined
         q, c = chat.q, chat.conversation
         name = clip(change["name"].strip(), 100) if change.get("name") else None
         if not c["lead_id"]:
@@ -367,7 +366,7 @@ class WhatsApp:
         return lead["id"]
 
     async def _join_known_lead(self, chat, change):
-        """Deskavo's own number: a customer who already has an open lead (from a call, the website or a form) carries on
+        """A customer who already has an open lead with this business (from a call, the website or a form) carries on
         with that one. Returns its id, or None to go on with the conversation's own lead."""
         q, c = chat.q, chat.conversation
         await lock_customer(q, chat.business, digits(chat.customer))

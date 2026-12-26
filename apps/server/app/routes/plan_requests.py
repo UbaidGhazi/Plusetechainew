@@ -130,7 +130,7 @@ class Reject(BaseModel):
 @router.post("/api/admin/plan-requests/{request_id}/decision")
 async def decide(request: Request, request_id: Id, body: Annotated[Approve | Reject, Field(discriminator="decision")], caller: Admin):
     state, actor = request.app.state, caller.user["id"]
-    owner = None
+    owner = invite = None
     async with state.db.transaction() as tx:
         rows = await tx.query("""select plan_code, ref, status, paid_at, stripe_customer_id, stripe_subscription_id
                                    from plan_requests where id = $1 for update""", [request_id])
@@ -163,11 +163,11 @@ async def decide(request: Request, request_id: Id, body: Annotated[Approve | Rej
                                planVersion=plan["version"], **about)
             await log_activity(tx, "user.created", entity_type="user", entity_id=owner, role="owner", **about)
     if owner:
-        await state.account_mailer.invite(owner)
+        invite = await state.account_mailer.invite(owner)
         if r["paid_at"]:  # the card may have failed or been stopped while the request waited
             background.start(state.payments.refresh(tenant), "card payment status")
     [view] = await state.db.query(f"{SELECT} where r.id = $1", [request_id])
-    return view
+    return {**view, "invite": invite}  # "sent", "preview", "not_sent"; None when rejected
 
 
 async def _open_account(tx, body: Approve, now):

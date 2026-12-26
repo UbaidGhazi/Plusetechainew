@@ -24,7 +24,7 @@ from ..activity import log_activity
 from ..errors import ApiError
 from ..forms import Id, choice, text
 from ..leads import lead_stats
-from ..revenue import revenue_summary
+from ..revenue import card_revenue, revenue_summary
 from ..shared import APP_SCREENS, DATA, PLANS, plan_by_code, plan_screens
 from ..usage import near_limit, usage_rows
 from ..when import today_in
@@ -38,7 +38,7 @@ OUR_ZONE = "America/Toronto"  # Deskavo's own day, for "this month" and the char
 
 @router.get("/api/admin/overview")
 async def overview(request: Request, _: Admin):
-    db, now = request.app.state.db, request.app.state.settings.now()
+    db, now, payments = request.app.state.db, request.app.state.settings.now(), request.app.state.payments
     today = today_in(OUR_ZONE, now)
     figures, usage, revenue, stats = await asyncio.gather(db.together([
         ("""select count(*) filter (where status = 'active') as active, count(*) filter (where status = 'suspended') as suspended,
@@ -58,7 +58,7 @@ async def overview(request: Request, _: Admin):
         "accounts": accounts,
         "activeBusinesses": sum(b["status"] == "active" for b in businesses),
         "usageWarnings": [{**r, **account[r["businessId"]]} for r in usage if near_limit(r)],
-        "revenue": revenue,
+        "revenue": {**revenue, "byCard": await card_revenue(db, today, OUR_ZONE, not payments.live) if payments else None},
         **stats,
         "failedDeliveries": failed["n"],
         "recentWarnings": warnings,

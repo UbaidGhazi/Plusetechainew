@@ -1,5 +1,5 @@
-"""One customer, one open lead, whichever of Deskavo's agents they reach: a phone call, the website chat or
-Deskavo's WhatsApp number.
+"""One customer, one open lead for each business, however they come: a phone call, the website chat, a website form or
+WhatsApp.
 
 The same customer: the same email, or the same phone number (only the last 10 digits count, so +1 or not does
 not matter). The customer is never told that we know them: a number or an email typed in a chat does not prove
@@ -9,6 +9,7 @@ who they are.
 import re
 
 MAX_NOTE = 2000
+GIVEN_REF = "Reference given this time: "  # the note of a customer who sent one more form
 UNKNOWN = "Caller"  # the name of a lead whose caller left no details
 
 

@@ -4,8 +4,8 @@ import { Segmented } from '../../components/ui/index.js'
 import { ICONS } from '../../layouts/icons.js'
 import { Card } from '../app/parts.jsx'
 
-// Revenue on the admin overview (docs/leads-revenue-agents-plan.md, part 2). What the active
-// accounts' plans are worth in C$, not payments received: no card processor is connected yet.
+// Revenue on the admin overview (docs/leads-revenue-agents-plan.md, part 2). What the active and
+// paying accounts' plans are worth in C$, and above it what Stripe took by card.
 // One series, so one hue and no legend; a line or bars; hover or focus a period for its value; a table view for
 // screen readers and anyone who wants the numbers.
 
@@ -138,8 +138,17 @@ export function Revenue({ revenue, className }) {
     >
       <p className="mb-4 flex flex-wrap items-baseline gap-x-2.5">
         <span className="font-display text-[28px] font-bold text-text-strong">{formatCad(revenue.mrrCents)}</span>
-        <span className="text-[13px] text-text-2">Plan value from active accounts. Not payments received. Setup fees this month: {formatCad(revenue.setupFeesThisMonthCents)}.</span>
+        <span className="text-[13px] text-text-2">Plan value a month from active and paying accounts. Setup fees this month: {formatCad(revenue.setupFeesThisMonthCents)}.</span>
       </p>
+      {revenue.byCard && (
+        <p className="mb-4 flex flex-wrap items-baseline gap-x-2 text-sm text-text" data-testid="card-revenue">
+          <span>
+            Paid by card this month: <strong className="text-text-strong">{formatCad(revenue.byCard.thisMonthCents)}</strong>, of which setup fees{' '}
+            {formatCad(revenue.byCard.setupThisMonthCents)}. In total: {formatCad(revenue.byCard.totalCents)}.
+          </span>
+          {revenue.byCard.test && <span className="rounded-pill bg-due-bg px-2 py-0.5 text-xs font-medium text-due-ink">Test payments, no real money</span>}
+        </p>
+      )}
       <RevenueChart points={points} unit={unit} shape={shape} />
       <details className="mt-3 text-sm">
         <summary className="cursor-pointer text-text-2">Show as a table</summary>

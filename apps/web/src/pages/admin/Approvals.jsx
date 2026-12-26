@@ -124,8 +124,12 @@ function ApprovePlanRequest({ r }) {
       submitLabel="Create the account"
       onSubmit={async (form) => {
         const body = Object.fromEntries(['planCode', 'businessName', 'timeZone', 'ownerName', 'ownerEmail', 'billingDay', 'note'].map((k) => [k, form.get(k)]))
-        await decide.mutateAsync({ id: r.id, decision: 'approve', ...body, note: body.note || undefined })
-        toast({ title: 'Account created', description: `${body.ownerEmail} gets an invite email.`, variant: 'success' })
+        const { invite } = await decide.mutateAsync({ id: r.id, decision: 'approve', ...body, note: body.note || undefined })
+        toast(
+          invite === 'not_sent'
+            ? { title: 'Account created, but the invite email was not sent', description: `Open Users and send the invite to ${body.ownerEmail} again.`, variant: 'error' }
+            : { title: 'Account created', description: `The link to join was emailed to ${body.ownerEmail}.`, variant: 'success' },
+        )
       }}
     >
       {(errors) => (
@@ -146,7 +150,7 @@ function ApprovePlanRequest({ r }) {
             ))}
           </Field>
           <Field id={`${p}-owner`} name="ownerName" label="Owner name" required defaultValue={r.name} maxLength={120} error={errors.ownerName} />
-          <Field id={`${p}-email`} name="ownerEmail" label="Owner email" type="email" required defaultValue={r.email} help="The invite goes here. It becomes the owner’s sign-in." error={errors.ownerEmail} />
+          <Field id={`${p}-email`} name="ownerEmail" label="Owner email" type="email" required defaultValue={r.email} help="The link to join goes to this address only. It becomes the owner’s sign-in." error={errors.ownerEmail} />
           <Field id={`${p}-day`} name="billingDay" label="Billing day" type="number" min={1} max={28} required defaultValue={Math.min(new Date().getDate(), 28)} help="Day 1 to 28 of each month." error={errors.billingDay} />
           <Field id={`${p}-note`} name="note" label="Note (optional, kept with the request)" as="textarea" maxLength={500} error={errors.note} />
         </>

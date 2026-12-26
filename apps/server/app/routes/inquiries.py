@@ -10,6 +10,7 @@ from pydantic import Field
 
 from ..activity import log_activity
 from ..auth.guard import Caller, guard
+from ..customer_leads import GIVEN_REF, add_note, digits, join_lead, lock_customer, same_customer
 from ..errors import ApiError
 from ..forms import Consent, Contact, Id, choice, optional, spam_trap_filled, text, validated
 from ..forms import Request as RequestText
@@ -46,6 +47,17 @@ def _next_action(body: Inquiry, channel):
     return "Reply to chat request" if channel == "chat" else "Reply to inquiry"
 
 
+async def _join(tx, known, body: Inquiry, words, next_action, due, channel):
+    """One more request on the open lead of a customer we know. They get a new reference, so the answer does not tell a
+    stranger who typed this email that we know it; the lead's notes say which."""
+    [new] = await tx.query("select 'PL-' || lpad(nextval('lead_ref_seq')::text, 6, '0') as ref")
+    replaces = bool(body.complaintTopic) or known["next_action"] != DATA["COMPLAINT_NEXT_ACTION"]
+    await join_lead(tx, known, {"name": body.name, "phone": body.phone, "email": body.email}, words, next_action, due, replaces,
+                    "wrote again in the website chat" if channel == "chat" else "wrote again with the website form")
+    await add_note(tx, known["id"], GIVEN_REF + new["ref"])
+    return {"id": known["id"], "ref": new["ref"]}
+
+
 @router.post("/api/inquiries", status_code=201)
 async def inquiry(request: Request, response: Response,
                   _: Annotated[Caller, guard("visitor", cross_site=True, rate="inquiry", max_bytes=16 * 1024)]):
@@ -63,14 +75,17 @@ async def inquiry(request: Request, response: Response,
 
     words = _request_text(body)
     async with state.db.transaction() as tx:
+        await lock_customer(tx, business_id, digits(body.phone) or body.email)
         [business] = await tx.query("select time_zone from businesses where id = $1", [business_id])
         due = next_business_day(today_in(business["time_zone"], state.settings.now()))
         first = await tx.query("select id, ref from leads where idempotency_key = $1", [body.idempotencyKey]) or await tx.query(
-            """select id, ref from leads where business_id = $1 and channel = $2 and request = $3
-                  and ((contact_email is not null and contact_email = $4) or (contact_phone is not null and contact_phone = $5))
-                  and created_at >= now() - interval '24 hours' order by created_at limit 1""",
-            [business_id, channel, words, body.email, body.phone])
-        made = first or await tx.query(
+            """select id, ref from leads where business_id = $1 and request = $2
+                  and ((contact_email is not null and contact_email = $3) or (contact_phone is not null and contact_phone = $4))
+                  and updated_at >= now() - interval '24 hours' order by created_at limit 1""",
+            [business_id, words, body.email, body.phone])
+        known = None if first else await same_customer(tx, business_id, [body.phone], body.email)
+        again = bool(known and known["open"])
+        made = first or again and [await _join(tx, known, body, words, _next_action(body, channel), due, channel)] or await tx.query(
             """insert into leads (business_id, channel, contact_name, contact_email, contact_phone, request, status, next_action, due_date,
                                   idempotency_key)
                values ($1, $2, $3, $4, $5, $6, 'new', $7, $8, $9) on conflict (idempotency_key) do nothing returning id, ref""",
@@ -79,13 +94,15 @@ async def inquiry(request: Request, response: Response,
             first = made = await tx.query("select id, ref from leads where idempotency_key = $1", [body.idempotencyKey])
         [lead] = made
         if not first:
+            if known and not again:
+                await add_note(tx, lead["id"], f"This customer has an earlier lead: {known['ref']}.")
             if business_id == own and not body.complaintTopic:  # a complaint is not a sale
                 await record_enquiry(tx, lead["id"], "deskavo", body.origin, channel)
-            await log_activity(tx, "lead.created", business_id, entity_type="lead", entity_id=lead["id"], channel=channel,
-                               package=body.package)
+            await log_activity(tx, "lead.called_again" if again else "lead.created", business_id, entity_type="lead", entity_id=lead["id"],
+                               channel=channel, package=body.package)
             await enqueue_notifications(tx, await staff_of(tx, business_id), "lead.new", lead["id"], business_id)
             if state.lead_mailer and business_id == own:
-                await state.lead_mailer.enqueue(tx, lead["id"], business_id, "inquiry")
+                await state.lead_mailer.enqueue(tx, lead["id"], business_id, "inquiry", again)
     if first:
         response.status_code = 200
     else:

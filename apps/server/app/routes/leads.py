@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 from ..activity import activity_view, log_activity
 from ..auth.guard import Caller, guard
 from ..clock import iso
+from ..customer_leads import GIVEN_REF
 from ..errors import ApiError
 from ..forms import Contact, ContactEmail, ContactName, Day, Id, Phone, Status, choice, due_date_problem, optional, problem, text
 from ..forms import Request as RequestText
@@ -140,7 +141,10 @@ def _filters(caller, query: LeadQuery):
     if query.q:
         like = "%" + re.sub(r"([\\%_])", r"\\\1", query.q) + "%"
         columns = ("l.ref", "l.contact_name", "l.contact_email", "l.contact_phone", "l.request")
-        where.add("(" + " or ".join(f"{c} ilike ?" for c in columns) + ")", *[like] * len(columns))
+        # A customer who came back may quote the newer reference that inquiries.py kept in a note.
+        given = "exists (select 1 from notes n where n.lead_id = l.id and n.body = ?)"
+        where.add("(" + " or ".join([*(f"{c} ilike ?" for c in columns), given]) + ")", *[like] * len(columns),
+                  GIVEN_REF + query.q.strip().upper())
     return where
 
 

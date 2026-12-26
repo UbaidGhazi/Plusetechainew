@@ -113,3 +113,37 @@ async def test_only_our_own_staff_see_or_change_it(client_for, db):
     client = await staff(client_for, db)
     del client.headers["x-csrf-token"]
     assert (await client.patch(url, json={"version": 1, "isTest": True})).status_code == 403
+
+
+async def test_one_customer_keeps_one_open_lead(client_for, db):
+    """The form again, with the same email or the same number: one lead, nothing lost, and a stranger learns nothing."""
+    visitor, email = client_for(business_id=PULSE), f"{new_id()}@example.test"
+    first = (await visitor.post("/api/inquiries", json=form(email=email, phone="+1 416 555 0177", request="First words."))).json()
+    again = await visitor.post("/api/inquiries", json=form(email=email.upper(), request="Second words.", name="Dana E."))
+    by_phone = await visitor.post("/api/inquiries", json=form(phone="(416) 555-0177", request="Third words."))
+    assert (again.status_code, by_phone.status_code) == (201, 201)
+    assert {again.json()["leadId"], by_phone.json()["leadId"]} == {first["leadId"]}
+    assert len({first["reference"], again.json()["reference"], by_phone.json()["reference"]}) == 3
+    [lead] = await db.query("select request, contact_name, channel from leads where id = $1", [first["leadId"]])
+    assert lead == {"request": "Third words.", "contact_name": "Dana Example", "channel": "web_form"}
+    notes = "\n".join(n["body"] for n in await db.query("select body from notes where lead_id = $1", [first["leadId"]]))
+    assert "First words." in notes and "Second words." in notes and "Name given this time: Dana E." in notes
+    client = await staff(client_for, db)
+    found = (await client.get("/api/leads", params={"q": again.json()["reference"].lower()})).json()["items"]
+    assert [x["id"] for x in found] == [first["leadId"]]
+    # Another business never shares it, and after the lead is done a new one starts.
+    [channel] = await db.query("select site_key from channels where site_key is not null and business_id <> $1 limit 1", [PULSE])
+    assert await enquire(client_for, email=email, siteKey=channel["site_key"]) != first["leadId"]
+    await db.query("update leads set status = 'closed' where id = $1", [first["leadId"]])
+    later = await enquire(client_for, email=email, request="A year later.")
+    assert later != first["leadId"]
+    [note] = await db.query("select body from notes where lead_id = $1", [later])
+    assert note["body"] == f"This customer has an earlier lead: {first['reference']}."
+
+
+async def test_a_complaint_stays_on_top_of_a_later_request(client_for, db):
+    email = f"{new_id()}@example.test"
+    lead = await enquire(client_for, email=email, complaintTopic="Billing", request="Charged twice.")
+    assert await enquire(client_for, email=email, request="What does it cost?") == lead
+    [row] = await db.query("select request from leads where id = $1", [lead])
+    assert row["request"].startswith("Complaint (Billing)")
