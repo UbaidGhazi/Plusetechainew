@@ -80,6 +80,7 @@ class Payments:
             "mode": "subscription", "client_reference_id": tenant_id, "allowed_payment_method_types[0]": "card",
             # Plain card payments, Deskavo is the seller. Stripe's Managed Payments (Stripe sells, for a higher fee) stays off.
             "managed_payments[enabled]": "false",
+            "adaptive_pricing[enabled]": "false",  # always C$, also for a visitor from abroad
             "success_url": f"{self.app_url}/app/billing?card=done", "cancel_url": f"{self.app_url}/app/billing",
             "metadata[setup]": "1" if setup else "0", "subscription_data[metadata][account]": tenant_id,
             "subscription_data[description]": f"Deskavo for {t['name']}"[:200],
