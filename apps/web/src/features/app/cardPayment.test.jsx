@@ -58,7 +58,7 @@ describe('paying by card', () => {
 
   it('offers the card and invoices to who pays by card, and nothing when it is off', async () => {
     show({ paysByCard: true, setupFeeReceived: true })
-    expect(await screen.findByRole('button', { name: 'Change card or see invoices' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Card and invoices' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pay by card' })).toBeNull()
   })
 })

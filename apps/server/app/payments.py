@@ -62,8 +62,12 @@ class Payments:
         try:
             return {"url": (await self._call(*args, **more))["url"]}
         except (StripeError, httpx.HTTPError, KeyError, ValueError) as err:
-            log.warning("payments: Stripe did not open a page (%s)", err if isinstance(err, StripeError) else error_code(err))
-            raise ApiError(503, message=UNAVAILABLE) from err
+            raise self._unavailable(err) from err
+
+    @staticmethod
+    def _unavailable(err):
+        log.warning("payments: Stripe did not open a page (%s)", err if isinstance(err, StripeError) else error_code(err))
+        return ApiError(503, message=UNAVAILABLE)
 
     async def checkout(self, tenant_id, email, now):
         """Stripe's page where the owner pays: the setup fee, if it is still open, and the first month."""
@@ -105,8 +109,16 @@ class Payments:
         [t] = await self.db.query("select stripe_customer_id from tenants where id = $1", [tenant_id])
         if not t["stripe_customer_id"]:
             raise ApiError(409, message="This account does not pay by card yet.")
-        return await self._page("POST", "billing_portal/sessions",
-                                {"customer": t["stripe_customer_id"], "return_url": f"{self.app_url}/app/billing"})
+        # What the page offers: the card and the invoices. Plans and cancelling go through Deskavo.
+        offers = {"features[payment_method_update][enabled]": "true", "features[invoice_history][enabled]": "true", "metadata[deskavo]": "1"}
+        try:
+            made = (await self._call("GET", "billing_portal/configurations", {"active": "true", "limit": "100"}))["data"]
+            ours = next((c for c in made if (c.get("metadata") or {}).get("deskavo") == "1"), None)
+            ours = ours or await self._call("POST", "billing_portal/configurations", offers, once="deskavo-portal-1")
+        except (StripeError, httpx.HTTPError, KeyError, ValueError) as err:
+            raise self._unavailable(err) from err
+        return await self._page("POST", "billing_portal/sessions", {
+            "customer": t["stripe_customer_id"], "configuration": ours["id"], "return_url": f"{self.app_url}/app/billing"})
 
     async def stop(self, subscription_id):
         """No more charges, from now on. Nothing is refunded."""

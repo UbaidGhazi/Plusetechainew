@@ -31,6 +31,8 @@ class Stripe:
         self.asked.append((request.method, path, dict(parse_qsl(request.content.decode())), request.headers))
         if self.down:
             return httpx.Response(500, json={"error": {"code": "api_error"}})
+        if path == "billing_portal/configurations":
+            return httpx.Response(200, json={"data": []} if request.method == "GET" else {"id": "bpc_1"})
         if request.method == "GET":
             return httpx.Response(200, json=self.subscription)
         return httpx.Response(200, json={"url": f"https://stripe.test/{path}"})
@@ -99,6 +101,7 @@ async def test_the_owner_pays_and_is_marked_paid(shop):
     assert (await owner.get("/api/app/billing")).json()["account"]["paysByCard"]
     assert (await owner.post("/api/app/billing/checkout")).status_code == 409  # never a second subscription
     assert (await owner.post("/api/app/billing/portal")).json()["url"].endswith("billing_portal/sessions")
+    assert shop.stripe.asked[-1][2]["configuration"] == "bpc_1" and shop.stripe.asked[-1][2]["customer"] == "cus_1"
 
 
 async def test_what_stripe_says_now_counts_not_the_order_of_events(shop):

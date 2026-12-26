@@ -76,7 +76,7 @@ function CardPayment({ account, paid }) {
         <>
           <p className="text-text">You pay by card: {formatCad(account.monthlyCents)} a month, before tax.</p>
           <Button className="mt-3" variant="secondary" loading={page.isPending} onClick={() => open('portal')}>
-            Change card or see invoices
+            Card and invoices
           </Button>
         </>
       ) : paid ? (
