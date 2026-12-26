@@ -36,8 +36,11 @@ main() {
   systemctl reload caddy
 
   echo "$domain" > /etc/deskavo/domain
-  sed -i "s#^DASHBOARD_URL=.*#DASHBOARD_URL=https://$domain#" /etc/deskavo/api.env
-  grep -q '^DASHBOARD_URL=' /etc/deskavo/api.env || echo "DASHBOARD_URL=https://$domain" >> /etc/deskavo/api.env
+  # The links in emails, and the address the phone company calls back for the sound of each call.
+  for name in DASHBOARD_URL VOICE_PUBLIC_URL; do
+    sed -i "s#^$name=.*#$name=https://$domain#" /etc/deskavo/api.env
+    grep -q "^$name=" /etc/deskavo/api.env || echo "$name=https://$domain" >> /etc/deskavo/api.env
+  done
 
   for _ in $(seq 1 30); do
     if curl -fsS -m 5 -o /dev/null "https://$domain/api/health"; then

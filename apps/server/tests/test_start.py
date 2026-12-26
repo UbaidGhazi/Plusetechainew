@@ -73,6 +73,9 @@ async def test_it_starts_answers_and_stops(postgres):
     bad = {**env, "TELNYX_API_KEY": "t", "TELNYX_PUBLIC_KEY": "bad"}
     check = await asyncio.to_thread(subprocess.run, [sys.executable, "-m", "app", "--check"], env=bad, capture_output=True)
     assert check.returncode == 1 and b"phone line would be off" in check.stderr
+    lost = {**env, **PHONE, "TELNYX_API_KEY": "t", "TELNYX_PUBLIC_KEY": KEY, "VOICE_PUBLIC_URL": "https://app.deskavo.invalid"}
+    check = await asyncio.to_thread(subprocess.run, [sys.executable, "-m", "app", "--check"], env=lost, capture_output=True)
+    assert check.returncode == 1 and b"every phone call would fail" in check.stderr
     server = subprocess.Popen(  # noqa: ASYNC220
         [sys.executable, "-m", "app"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:

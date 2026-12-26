@@ -9,6 +9,7 @@ import smtplib
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 import uvicorn
@@ -170,6 +171,15 @@ async def send_test_email(env):
     print("Sent. Look in the inbox of LEAD_ALERT_EMAIL, and in its spam folder.")
 
 
+async def check_phone_address(url):
+    """The phone company calls this address back for the sound of every call: one that does not exist ends them all."""
+    host = urlsplit(url).hostname
+    try:
+        await asyncio.get_running_loop().getaddrinfo(host or "", 443)
+    except (OSError, UnicodeError):
+        sys.exit(f"VOICE_PUBLIC_URL ({host or 'empty'}) does not exist on the internet: every phone call would fail.")
+
+
 async def main():
     if "--env-file" in sys.argv:
         read_env_file(sys.argv[sys.argv.index("--env-file") + 1])
@@ -190,6 +200,8 @@ async def main():
                 await db.query("select 1")
                 if env.get("TELNYX_API_KEY") and not (settings.phone_agent and settings.phone_agent.phone):
                     sys.exit("The phone line would be off with these settings.")
+                if settings.phone_agent and settings.phone_agent.phone:
+                    await check_phone_address(settings.phone_agent.public_url)
                 print("The settings and the database are fine.")
                 return
             await migrate(db)
