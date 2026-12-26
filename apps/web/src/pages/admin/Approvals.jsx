@@ -162,7 +162,7 @@ function RejectPlanRequest({ r }) {
     <FormDialog
       trigger="Reject"
       title={`Reject plan request ${r.ref}`}
-      description="No account is created. Contact the visitor yourself if they should hear why."
+      description={r.paidAt ? 'They already paid by card. Rejecting stops further charges; refund the first payment in Stripe and tell them why.' : 'No account is created. Contact the visitor yourself if they should hear why.'}
       submitLabel="Reject request"
       onSubmit={async (form) => {
         await decide.mutateAsync({ id: r.id, decision: 'reject', note: form.get('note') || undefined })
@@ -194,6 +194,7 @@ function PlanRequests({ view }) {
             >
               <p className="mb-3 text-sm text-text-2">
                 {r.ref} · sent {formatDateTime(r.createdAt)}
+                {r.paidAt && <span className="font-medium text-booked-ink"> · Paid by card {formatDateTime(r.paidAt)}</span>}
               </p>
               <dl className="grid gap-2 text-sm sm:grid-cols-2">
                 {[

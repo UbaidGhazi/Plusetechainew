@@ -1,8 +1,9 @@
 """Card payments: an account's setup fee and monthly rate, through Stripe's own pages. Card details never reach Deskavo.
 
-The owner pays on Stripe's page (Checkout) and changes the card or finds invoices there too (the customer portal). Stripe
-then sends signed events. An event only says that something changed: what is true now is read from Stripe, so an event that
-comes twice, late or out of order does no harm.
+A visitor pays right after asking for a plan (/signup), or the owner pays later from the dashboard: both on Stripe's page
+(Checkout). The owner changes the card and finds invoices there too (the customer portal). Stripe then sends signed events.
+An event only says that something changed: what is true now is read from Stripe, so an event that comes twice, late or out of
+order does no harm.
 """
 
 import hashlib
@@ -12,9 +13,11 @@ import uuid
 
 import httpx
 
+from .accounts import latest_plan
 from .activity import log_activity
 from .background import error_code, log
 from .errors import ApiError
+from .shared import plan_by_code
 
 API = "https://api.stripe.com/v1"
 API_VERSION = "2026-12-16.endive"
@@ -72,33 +75,53 @@ class Payments:
     async def checkout(self, tenant_id, email, now):
         """Stripe's page where the owner pays: the setup fee, if it is still open, and the first month."""
         [t] = await self.db.query(
-            """select name, status, internal, setup_fee_cents, setup_fee_received, monthly_rate_cents, stripe_customer_id,
+            """select name, status, internal, plan_code, setup_fee_cents, setup_fee_received, monthly_rate_cents, stripe_customer_id,
                       stripe_subscription_id from tenants where id = $1""", [tenant_id])
         if t["stripe_subscription_id"]:
             raise ApiError(409, message="This account already pays by card.")
         if t["internal"] or t["status"] not in ("active", "onboarding") or not t["monthly_rate_cents"]:
             raise ApiError(409, message="This account cannot be paid by card. Contact Deskavo.")
-        setup = 0 if t["setup_fee_received"] else t["setup_fee_cents"]
-        lines = [("Deskavo monthly plan", t["monthly_rate_cents"], True), *([("Deskavo one-time setup", setup, False)] if setup else [])]
+        return await self._checkout(
+            now, tenant_id, t["name"], t["plan_code"], t["monthly_rate_cents"], 0 if t["setup_fee_received"] else t["setup_fee_cents"],
+            {"customer": t["stripe_customer_id"]} if t["stripe_customer_id"] else {"customer_email": email},
+            {"kind": "account"}, "/app/billing?card=done", "/app/billing")
+
+    async def checkout_request(self, request_id, now):
+        """The same for a visitor whose plan request waits for approval. The id is only known to who sent the request."""
+        rows = await self.db.query("select ref, status, plan_code, contact_email, business_name, paid_at from plan_requests where id = $1",
+                                   [request_id])
+        if not rows:
+            raise ApiError(404)
+        [r] = rows
+        if r["status"] != "pending" or r["paid_at"]:
+            raise ApiError(409, message="This request is already paid or decided. Contact Deskavo if you need help.")
+        plan = await latest_plan(self.db, r["plan_code"])
+        return await self._checkout(now, request_id, r["business_name"], r["plan_code"], plan["monthly_cents"], plan["setup_cents"],
+                                    {"customer_email": r["contact_email"]}, {"kind": "plan_request"},
+                                    f"/signup?paid={r['ref']}", f"/signup?plan={r['plan_code']}")
+
+    async def _checkout(self, now, reference, name, plan_code, monthly, setup, customer, metadata, done, back):
+        plan = (plan_by_code(plan_code) or {}).get("name", "plan")
+        lines = [(f"Deskavo {plan}, monthly", monthly, True), *([("Deskavo one-time setup", setup, False)] if setup else [])]
         form = {
-            "mode": "subscription", "client_reference_id": tenant_id, "allowed_payment_method_types[0]": "card",
+            "mode": "subscription", "client_reference_id": reference, "allowed_payment_method_types[0]": "card",
             # Plain card payments, Deskavo is the seller. Stripe's Managed Payments (Stripe sells, for a higher fee) stays off.
             "managed_payments[enabled]": "false",
             "adaptive_pricing[enabled]": "false",  # always C$, also for a visitor from abroad
-            "success_url": f"{self.app_url}/app/billing?card=done", "cancel_url": f"{self.app_url}/app/billing",
-            "metadata[setup]": "1" if setup else "0", "subscription_data[metadata][account]": tenant_id,
-            "subscription_data[description]": f"Deskavo for {t['name']}"[:200],
+            "success_url": self.app_url + done, "cancel_url": self.app_url + back,
+            "metadata[setup]": "1" if setup else "0", **{f"metadata[{k}]": v for k, v in metadata.items()},
+            "subscription_data[metadata][account]": reference, "subscription_data[description]": f"Deskavo for {name}"[:200],
         }
-        for i, (name, cents, monthly) in enumerate(lines):
+        for i, (item, cents, every_month) in enumerate(lines):
             price = f"line_items[{i}][price_data]"
             form |= {f"line_items[{i}][quantity]": "1", f"{price}[currency]": "cad", f"{price}[unit_amount]": str(cents),
-                     f"{price}[product_data][name]": name, f"{price}[tax_behavior]": "exclusive"}
-            if monthly:
+                     f"{price}[product_data][name]": item, f"{price}[tax_behavior]": "exclusive"}
+            if every_month:
                 form[f"{price}[recurring][interval]"] = "month"
-        form |= {"customer": t["stripe_customer_id"]} if t["stripe_customer_id"] else {"customer_email": email}
+        form |= customer
         if self.tax:
             form["automatic_tax[enabled]"] = "true"
-            if t["stripe_customer_id"]:
+            if "customer" in customer:
                 form["customer_update[address]"] = "auto"
         # Two clicks, or two tabs, within the hour open the same page: nobody pays twice.
         same = hashlib.sha256(repr(sorted(form.items())).encode()).hexdigest()[:32]
@@ -136,16 +159,42 @@ class Payments:
             return  # a test event at the live server, or the other way round
         match event.get("type"):
             case "checkout.session.completed" if thing.get("mode") == "subscription":
-                await self._paid_first(thing)
+                asked = (thing.get("metadata") or {}).get("kind") == "plan_request"
+                await (self._paid_request if asked else self._paid_first)(thing)
             case "invoice.paid" | "invoice.payment_failed" | "customer.subscription.updated" | "customer.subscription.deleted":
                 await self._refresh("stripe_customer_id = $1", thing.get("customer"))
 
     async def _paid_first(self, session):
-        tenant, subscription = session.get("client_reference_id"), session.get("subscription")
+        tenant = session.get("client_reference_id")
         try:
             uuid.UUID(tenant or "")
         except ValueError:
             return  # not made by Deskavo
+        await self._keep(tenant, session)
+
+    async def _paid_request(self, session):
+        """A visitor paid. The request keeps the card until an admin approves it; an account approved meanwhile gets it now."""
+        request, subscription = session.get("client_reference_id"), session.get("subscription")
+        async with self.db.transaction() as tx:
+            rows = await tx.query(
+                "select ref, status, tenant_id, stripe_subscription_id from plan_requests where id::text = $1 for update", [request])
+            if not rows:
+                return
+            [r] = rows
+            about = {"entity_type": "plan_request", "entity_id": request, "ref": r["ref"], "tenant_id": r["tenant_id"]}
+            if r["stripe_subscription_id"] and r["stripe_subscription_id"] != subscription or r["status"] == "rejected":
+                await log_activity(tx, "billing.card_duplicate", level="error", **about)
+                return
+            if not r["stripe_subscription_id"]:
+                await tx.query("update plan_requests set stripe_customer_id = $2, stripe_subscription_id = $3, paid_at = now() where id = $1",
+                               [request, session.get("customer"), subscription])
+                await log_activity(tx, "plan_request.paid", **about)
+        if r["tenant_id"]:
+            await self._keep(r["tenant_id"], session)
+
+    async def _keep(self, tenant, session):
+        """The account pays with this card from now on."""
+        subscription = session.get("subscription")
         async with self.db.transaction() as tx:
             rows = await tx.query("select stripe_subscription_id from tenants where id = $1 for update", [tenant])
             if not rows:
@@ -159,6 +208,9 @@ class Payments:
                            [tenant, session.get("customer"), subscription])
             if session.get("payment_status") == "paid" and (session.get("metadata") or {}).get("setup") == "1":
                 await tx.query("update tenants set setup_fee_received = true where id = $1", [tenant])
+        await self.refresh(tenant)
+
+    async def refresh(self, tenant):
         await self._refresh("id = $1", tenant)
 
     async def _refresh(self, which, value):
@@ -181,6 +233,14 @@ class Payments:
                 await tx.query("update tenants set invoice_status = $2 where id = $1", [t["id"], status])
                 await log_activity(tx, "billing.updated", level="warning" if status == "overdue" else "info",
                                    setupFeeReceived=t["setup_fee_received"], invoiceStatus=status, by="stripe", **about)
+
+
+async def stop_card(request, subscription):
+    try:
+        await request.app.state.payments.stop(subscription)
+    except Exception as err:  # also when card payments are switched off here
+        log.warning("payments: the card payments could not be stopped (%s)", error_code(err))
+        raise ApiError(503, message="We could not stop the card payments in Stripe, so nothing changed. Try again.") from err
 
 
 def payments_from_env(env, db, http, app_url):

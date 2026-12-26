@@ -8,6 +8,7 @@ from urllib.parse import parse_qsl
 import httpx
 import pytest
 
+from app import background
 from app.auth.passwords import totp
 from app.clock import now_ms
 from app.main import Settings, build_app
@@ -170,3 +171,77 @@ async def test_settings_and_when_stripe_is_away(shop):
     assert payments_from_env({}, None, None, "") is None and payments_from_env({"STRIPE_SECRET_KEY": "sk_test_x"}, None, None, "") is None
     assert payments_from_env(both, None, None, "") is None  # a live key on a developer's computer
     assert payments_from_env({**both, "NODE_ENV": "production"}, None, None, "").live
+
+
+ASK = {"planCode": "ai_receptionist", "name": "Ada Visitor", "email": "ada@shop.test", "businessName": "Ada's Shop",
+       "timeZone": "America/Toronto", "consent": True, "idempotencyKey": "7b0c1f0e-3a55-4b06-9f0e-0a8f5f3b1c11"}
+
+
+async def ask(shop, **more):
+    """A visitor sends a plan request. Gives their browser and the answer."""
+    http = httpx.AsyncClient(transport=httpx.ASGITransport(shop.app), base_url=ORIGIN)
+    return http, (await http.post("/api/plan-requests", json={**ASK, **more})).json()
+
+
+async def request_paid(shop, request, subscription="sub_r"):
+    return await shop.event("checkout.session.completed", {
+        "mode": "subscription", "client_reference_id": request, "customer": "cus_r", "subscription": subscription,
+        "payment_status": "paid", "metadata": {"setup": "1", "kind": "plan_request"}})
+
+
+async def test_a_visitor_pays_for_a_plan_and_gets_a_paid_account(shop):
+    http, sent = await ask(shop)
+    assert (await http.post(f"/api/plan-requests/{sent['pay']}/checkout")).json() == {"url": "https://stripe.test/checkout/sessions"}
+    form = shop.stripe.asked[-1][2]
+    assert (form["line_items[0][price_data][unit_amount]"], form["line_items[1][price_data][unit_amount]"]) == ("7900", "14900")
+    assert form["client_reference_id"] == sent["pay"] and form["metadata[kind]"] == "plan_request" and form["customer_email"] == ASK["email"]
+    assert form["success_url"] == f"{ORIGIN}/signup?paid={sent['reference']}"
+    assert (await http.post("/api/plan-requests/00000000-0000-4000-8000-000000000000/checkout")).status_code == 404
+
+    for _ in range(2):  # the same event twice
+        assert (await request_paid(shop, sent["pay"])).status_code == 200
+    assert (await http.post(f"/api/plan-requests/{sent['pay']}/checkout")).status_code == 409
+    assert "pay" not in (await http.post("/api/plan-requests", json=ASK)).json()  # sent again: nothing left to pay
+
+    admin = await shop.sign_in("admin@pulse.test")
+    [shown] = [r for r in (await admin.get("/api/admin/plan-requests")).json()["items"] if r["ref"] == sent["reference"]]
+    assert shown["paidAt"]
+    approve = {"decision": "approve", "planCode": "website_lead_desk", "businessName": "Ada's Shop", "timeZone": "America/Toronto",
+               "ownerName": "Ada Visitor", "ownerEmail": ASK["email"], "billingDay": 1}
+    where = f"/api/admin/plan-requests/{sent['pay']}/decision"
+    assert (await admin.post(where, json=approve)).status_code == 422  # another plan than the one paid for
+    done = (await admin.post(where, json={**approve, "planCode": "ai_receptionist"})).json()
+    await background.settle()
+    [t] = await shop.db.query("""select status, setup_fee_received, invoice_status, stripe_customer_id, stripe_subscription_id
+                                   from tenants where id = $1""", [done["tenantId"]])
+    assert t == {"status": "onboarding", "setup_fee_received": True, "invoice_status": "paid", "stripe_customer_id": "cus_r",
+                 "stripe_subscription_id": "sub_r"}
+
+
+async def test_a_rejected_request_is_not_charged_again(shop):
+    _, sent = await ask(shop)
+    await request_paid(shop, sent["pay"])
+    await request_paid(shop, sent["pay"], "sub_second")
+    assert await shop.db.query("select 1 from activity_log where action = 'billing.card_duplicate'")
+    admin = await shop.sign_in("admin@pulse.test")
+    where = f"/api/admin/plan-requests/{sent['pay']}/decision"
+    shop.stripe.down = True
+    assert (await admin.post(where, json={"decision": "reject"})).status_code == 503
+    assert (await shop.db.query("select status from plan_requests where id = $1", [sent["pay"]]))[0]["status"] == "pending"
+    shop.stripe.down = False
+    assert (await admin.post(where, json={"decision": "reject"})).json()["status"] == "rejected"
+    assert shop.stripe.asked[-1][:2] == ("DELETE", "subscriptions/sub_r")
+
+
+async def test_approved_first_and_paid_afterwards(shop):
+    _, sent = await ask(shop)
+    admin = await shop.sign_in("admin@pulse.test")
+    done = (await admin.post(f"/api/admin/plan-requests/{sent['pay']}/decision", json={
+        "decision": "approve", "planCode": "ai_receptionist", "businessName": "Ada's Shop", "timeZone": "America/Toronto",
+        "ownerName": "Ada Visitor", "ownerEmail": ASK["email"], "billingDay": 1})).json()
+    await request_paid(shop, sent["pay"])  # Stripe's page was still open
+    [t] = await shop.db.query("select setup_fee_received, stripe_subscription_id from tenants where id = $1", [done["tenantId"]])
+    assert t == {"setup_fee_received": True, "stripe_subscription_id": "sub_r"}
+    shop.app.state.payments = None
+    http, sent = await ask(shop, email="other@shop.test", idempotencyKey="7b0c1f0e-3a55-4b06-9f0e-0a8f5f3b1c12")
+    assert "pay" not in sent  # card payments are off: the request alone, as before

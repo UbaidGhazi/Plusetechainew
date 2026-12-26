@@ -140,7 +140,7 @@ class Replay:
             self.saved[raw["save"]] = result.get("body")
         return result
 
-NEW = {"setupCents", "monthlyCents", "paysByCard", "cardAvailable"}  # added since, for paying by card
+NEW = {"setupCents", "monthlyCents", "paysByCard", "cardAvailable", "paidAt"}  # added since, for paying by card
 
 
 class Same:

@@ -52,7 +52,7 @@ async function getCsrfToken() {
 
 export async function api(path, options = {}) {
   const method = (options.method ?? 'GET').toUpperCase()
-  const needsCsrf = UNSAFE.has(method) && !NO_CSRF.includes(path)
+  const needsCsrf = UNSAFE.has(method) && !NO_CSRF.includes(path) && !path.startsWith('/plan-requests/')
   try {
     if (!needsCsrf) return await send(path, { ...options, method })
     const attempt = async () => send(path, { ...options, method, headers: { ...options.headers, 'X-CSRF-Token': await getCsrfToken() } })

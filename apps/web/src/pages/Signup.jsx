@@ -15,7 +15,8 @@ import { usePageMeta } from '../lib/seo.js'
 
 // /signup (step 6): a visitor asks for a plan. This creates a request, not an account: Deskavo
 // reviews it, then creates the account and emails the owner an invite. ?plan=<code> (from
-// /pricing) preselects the plan. Only plans available now can be chosen.
+// /pricing) preselects the plan. Only plans available now can be chosen. Where card payments are on, the visitor then
+// pays on Stripe's page and comes back to ?paid=<reference>.
 
 const LIVE = PLANS.filter((p) => !p.comingSoon)
 const browserZone = () => {
@@ -37,9 +38,23 @@ const NEXT_STEPS = [
   'Deskavo checks the setup and switches your agent on.',
 ]
 
+function NextSteps() {
+  return (
+    <>
+      <h2 className="mt-10 text-lg font-semibold">What happens next</h2>
+      <ol className="mx-auto mt-3 max-w-xl list-decimal space-y-2 pl-5 text-left text-text">
+        {NEXT_STEPS.map((s) => (
+          <li key={s}>{s}</li>
+        ))}
+      </ol>
+    </>
+  )
+}
+
 export default function Signup() {
   const [params] = useSearchParams()
   const planParam = params.get('plan')
+  const paidRef = params.get('paid')
   const [key, setKey] = useState(null)
   const [banner, setBanner] = useState(null)
   const doneRef = useRef(null)
@@ -69,6 +84,13 @@ export default function Signup() {
     },
   })
 
+  const pay = useMutation({
+    mutationFn: (id) => api(`/plan-requests/${id}/checkout`, { method: 'POST', body: {} }),
+    retry: false,
+    onSuccess: ({ url }) => window.location.assign(url),
+  })
+  const toPay = send.data?.pay
+
   useEffect(() => {
     if (send.isSuccess) doneRef.current?.focus()
   }, [send.isSuccess])
@@ -88,21 +110,41 @@ export default function Signup() {
       </a>
       <Navbar />
       <main id="main" className="mx-auto max-w-3xl px-4 py-12 md:py-16">
-        {send.isSuccess ? (
+        {paidRef ? (
+          <section aria-labelledby="signup-paid" className="a-fade text-center">
+            <h1 id="signup-paid" className="text-3xl font-semibold tracking-[-0.03em] md:text-4xl">Thank you, your payment went through</h1>
+            <p className="mt-3 text-text-2">Please keep your reference:</p>
+            <p className="mt-2 font-mono text-lg font-semibold text-text-strong">{paidRef.slice(0, 20)}</p>
+            <NextSteps />
+          </section>
+        ) : send.isSuccess ? (
           <section aria-labelledby="signup-done" className="a-fade text-center">
             <h1 id="signup-done" ref={doneRef} tabIndex={-1} className="text-3xl font-semibold tracking-[-0.03em] focus:outline-none md:text-4xl">
-              Request received
+              {toPay ? 'Last step: payment' : 'Request received'}
             </h1>
-            <p className="mt-3 text-text-2">No account has been created yet. Your reference:</p>
+            <p className="mt-3 text-text-2">{toPay ? 'We have your request.' : 'No account has been created yet.'} Your reference:</p>
             <p className="mt-2 font-mono text-lg font-semibold text-text-strong" data-testid="plan-request-reference">
               {send.data.reference}
             </p>
-            <h2 className="mt-10 text-lg font-semibold">What happens next</h2>
-            <ol className="mx-auto mt-3 max-w-xl list-decimal space-y-2 pl-5 text-left text-text">
-              {NEXT_STEPS.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ol>
+            {toPay && (
+              <div className="mx-auto mt-6 max-w-xl">
+                {chosen && (
+                  <p className="text-text">
+                    {chosen.name}: {formatCad(chosen.monthlyCents)} a month{chosen.setupCents ? ` and ${formatCad(chosen.setupCents)} setup, once` : ''}, before tax.
+                  </p>
+                )}
+                <Button className="mt-4" loading={pay.isPending || pay.isSuccess} onClick={() => pay.mutate(toPay)}>
+                  Pay by card
+                </Button>
+                <p className="mt-3 text-sm text-text-2">You pay on Stripe’s secure page. Deskavo never sees your card number. Prefer to talk first? Close this page and we will contact you.</p>
+                {pay.isError && (
+                  <p role="alert" className="mt-3 text-sm text-danger">
+                    {pay.error instanceof ApiError && pay.error.body?.error?.message ? pay.error.body.error.message : 'We could not open the payment page. Try again.'}
+                  </p>
+                )}
+              </div>
+            )}
+            <NextSteps />
           </section>
         ) : (
           <section aria-labelledby="signup-title">
@@ -110,7 +152,7 @@ export default function Signup() {
               Choose a plan
             </h1>
             <p className="mt-3 text-text-2">
-              Tell us about your business. This sends a request to Deskavo; no account is created and nothing is charged until we review it with you.
+              Tell us about your business. This sends a request to Deskavo. Your account opens once we have reviewed it, and nothing is charged on this page.
             </p>
             <form noValidate onSubmit={handleSubmit(onSubmit)} className="mt-8 grid gap-4 sm:grid-cols-2 md:gap-5" aria-describedby={banner ? 'signup-banner' : undefined}>
               <Field id="su-plan" label="Plan" as="select" required error={errors.planCode?.message} shakeKey={submitCount} className="sm:col-span-2" {...register('planCode')}>

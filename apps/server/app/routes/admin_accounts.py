@@ -10,9 +10,9 @@ from pydantic import BaseModel, BeforeValidator, Field
 from ..accounts import Faq, Hours, NewBusiness, PlanCode, add_business, invalid, publish_faqs, subscribe
 from ..activity import activity_view, log_activity
 from ..auth.guard import Caller, guard
-from ..background import error_code, log
 from ..errors import ApiError
 from ..forms import Day, Id, TimeZone, choice, optional, text
+from ..payments import stop_card
 from ..shared import DATA
 from ..usage import near_limit, usage_rows
 from .business import Routing
@@ -118,14 +118,6 @@ async def tenant(request: Request, tenant_id: Id, _: Admin):
     return await _tenant(request.app.state.db, tenant_id)
 
 
-async def _stop_card(request, subscription):
-    try:
-        await request.app.state.payments.stop(subscription)
-    except Exception as err:  # also when card payments are switched off here
-        log.warning("payments: the card payments could not be stopped (%s)", error_code(err))
-        raise ApiError(503, message="We could not stop this account's card payments in Stripe, so nothing changed. Try again.") from err
-
-
 class StatusChange(BaseModel):
     action: Literal["activate", "suspend", "cancel"]
     reason: text(0, 500) | None = None
@@ -146,7 +138,7 @@ async def change_status(request: Request, tenant_id: Id, body: StatusChange, cal
         if before == "onboarding" and to != "cancelled":
             raise ApiError(409, message="This account is still setting up. Approve its activation request in Approvals, or cancel it.")
         if to == "cancelled" and (subscription := rows[0]["stripe_subscription_id"]):
-            await _stop_card(request, subscription)  # first: a cancelled account must never be charged again
+            await stop_card(request, subscription)  # first: a cancelled account must never be charged again
             await tx.query("update tenants set stripe_subscription_id = null where id = $1", [tenant_id])
         # cancelled_at dates the end of the account's revenue; reactivating clears it.
         await tx.query(

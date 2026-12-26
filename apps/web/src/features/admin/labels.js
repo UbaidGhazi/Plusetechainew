@@ -112,6 +112,8 @@ export function describeAdminActivity(entry) {
     }
     case 'billing.updated':
       return `Billing status: setup fee ${d.setupFeeReceived ? 'received' : 'not received'}, invoice ${INVOICE_STATUS_LABELS[d.invoiceStatus]?.toLowerCase() ?? d.invoiceStatus}`
+    case 'plan_request.paid':
+      return `Plan request paid by card${d.ref ? `: ${d.ref}` : ''}`
     case 'billing.card_stopped':
       return 'Card payments ended in Stripe: invoice this account by hand or cancel it'
     case 'billing.card_duplicate':

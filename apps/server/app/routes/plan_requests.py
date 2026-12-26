@@ -1,6 +1,6 @@
 """From a visitor's plan request to a live account (docs/dashboards-plan.md, step 6):
 
-1. A visitor sends a request from /signup. No account is made.
+1. A visitor sends a request from /signup, and may pay for it by card at once (payments.py). No account is made.
 2. An admin approves it: the account ("onboarding"), its business on the newest version of the plan, its channels
    (off) and the owner are made, and the owner is invited.
 3. The owner sets up each business and submits it for activation (a change request).
@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
+from .. import background
 from ..accounts import (
     LIVE_CODES,
     NOT_LIVE,
@@ -31,6 +32,7 @@ from ..activity import log_activity
 from ..auth.guard import Caller, guard
 from ..errors import ApiError
 from ..forms import Consent, ContactName, Id, Phone, TimeZone, choice, email, optional, spam_trap_filled, text, validated
+from ..payments import UNAVAILABLE, stop_card
 from ..shared import DATA, plan_by_code
 from ..when import today_in
 from .business import Note, Routing
@@ -38,6 +40,7 @@ from .business import Note, Routing
 router = APIRouter()
 Admin = Annotated[Caller, guard("admin")]
 Owner = Annotated[Caller, guard("owner")]
+SENT = "select id, ref, status, paid_at from plan_requests"
 DECIDED = "Someone already decided this request. Refresh to see the latest."
 
 
@@ -61,26 +64,38 @@ async def plan_request(request: Request, response: Response, _: Annotated[Caller
     body = validated(PlanRequest, raw)
     async with request.app.state.db.transaction() as tx:
         # The same key, or the same person asking for the same plan again within a day, gets the first request back.
-        first = await tx.query("select ref from plan_requests where idempotency_key = $1", [body.idempotencyKey]) or await tx.query(
-            """select ref from plan_requests where contact_email = $1 and plan_code = $2 and status = 'pending'
+        first = await tx.query(f"{SENT} where idempotency_key = $1", [body.idempotencyKey]) or await tx.query(
+            f"""{SENT} where contact_email = $1 and plan_code = $2 and status = 'pending'
                   and created_at >= now() - interval '24 hours' order by created_at limit 1""", [body.email, body.planCode])
         made = first or await tx.query(
             """insert into plan_requests (plan_code, contact_name, contact_email, contact_phone, business_name, time_zone, note, idempotency_key)
-               values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (idempotency_key) do nothing returning id, ref""",
+               values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (idempotency_key) do nothing
+               returning id, ref, status, paid_at""",
             [body.planCode, body.name, body.email, body.phone, body.businessName, body.timeZone, body.note, body.idempotencyKey])
         if not made:  # the same key arrived twice at the same moment
-            first = made = await tx.query("select ref from plan_requests where idempotency_key = $1", [body.idempotencyKey])
+            first = made = await tx.query(f"{SENT} where idempotency_key = $1", [body.idempotencyKey])
         if not first:  # no contact details in the log
             await log_activity(tx, "plan_request.created", entity_type="plan_request", entity_id=made[0]["id"], planCode=body.planCode,
                                ref=made[0]["ref"])
     if first:
         response.status_code = 200
-    return {"reference": made[0]["ref"]}
+    [r] = made
+    # pay: opens Stripe's page below. Only where card payments are on, and while there is something to pay.
+    can_pay = request.app.state.payments and r["status"] == "pending" and not r["paid_at"]
+    return {"reference": r["ref"], **({"pay": r["id"]} if can_pay else {})}
+
+
+@router.post("/api/plan-requests/{request_id}/checkout")
+async def pay(request: Request, request_id: Id, _: Annotated[Caller, guard("visitor", rate="inquiry")]):
+    if not request.app.state.payments:
+        raise ApiError(503, message=UNAVAILABLE)
+    return await request.app.state.payments.checkout_request(request_id, request.app.state.settings.now())
 
 
 SELECT = """select r.id, r.ref, r.plan_code as "planCode", r.contact_name as "name", r.contact_email as "email", r.contact_phone as "phone",
        r.business_name as "businessName", r.time_zone as "timeZone", r.note, r.status, r.created_at as "createdAt",
-       r.tenant_id as "tenantId", d.name as "decidedBy", r.decided_at as "decidedAt", r.decision_note as "decisionNote"
+       r.tenant_id as "tenantId", d.name as "decidedBy", r.decided_at as "decidedAt", r.decision_note as "decisionNote",
+       r.paid_at as "paidAt"
   from plan_requests r left join users d on d.id = r.decided_by"""
 Show = Literal["pending", "decided", "all"]
 
@@ -117,7 +132,8 @@ async def decide(request: Request, request_id: Id, body: Annotated[Approve | Rej
     state, actor = request.app.state, caller.user["id"]
     owner = None
     async with state.db.transaction() as tx:
-        rows = await tx.query("select plan_code, ref, status from plan_requests where id = $1 for update", [request_id])
+        rows = await tx.query("""select plan_code, ref, status, paid_at, stripe_customer_id, stripe_subscription_id
+                                   from plan_requests where id = $1 for update""", [request_id])
         if not rows:
             raise ApiError(404)
         [r] = rows
@@ -126,7 +142,15 @@ async def decide(request: Request, request_id: Id, body: Annotated[Approve | Rej
         tenant = None
         if body.decision == "approve":
             await check_email_free(tx, body.ownerEmail, 422, "ownerEmail")
+            if r["paid_at"] and body.planCode != r["plan_code"]:
+                raise invalid("planCode", "They already paid for the plan they asked for. Approve that one; it can be changed later.")
             tenant, owner, plan = await _open_account(tx, body, state.settings.now())
+            if r["paid_at"]:
+                await tx.query(
+                    """update tenants set stripe_customer_id = $2, stripe_subscription_id = $3, setup_fee_received = true, invoice_status = 'paid'
+                        where id = $1""", [tenant, r["stripe_customer_id"], r["stripe_subscription_id"]])
+        elif r["paid_at"]:
+            await stop_card(request, r["stripe_subscription_id"])  # a refund is made in Stripe
         status = "approved" if tenant else "rejected"
         await tx.query(
             "update plan_requests set status = $2, decided_by = $3, decided_at = now(), decision_note = $4, tenant_id = $5 where id = $1",
@@ -140,6 +164,8 @@ async def decide(request: Request, request_id: Id, body: Annotated[Approve | Rej
             await log_activity(tx, "user.created", entity_type="user", entity_id=owner, role="owner", **about)
     if owner:
         await state.account_mailer.invite(owner)
+        if r["paid_at"]:  # the card may have failed or been stopped while the request waited
+            background.start(state.payments.refresh(tenant), "card payment status")
     [view] = await state.db.query(f"{SELECT} where r.id = $1", [request_id])
     return view
 
