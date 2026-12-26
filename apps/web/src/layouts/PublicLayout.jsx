@@ -10,11 +10,11 @@ export function PublicLayout() {
     <div className={cx('flex min-h-dvh flex-col', onLogin ? 'login-page' : 'bg-soft')}>
       <header className={cx('border-b border-line-1', onLogin ? 'dash-header' : 'bg-page')}>
         <nav aria-label="Main" className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2">
-          <Link to="/subscriptions" aria-label={BRAND_NAME} className="inline-flex min-h-11 items-center">
+          <Link to="/" aria-label={BRAND_NAME} className="inline-flex min-h-11 items-center">
             <BrandLogo />
           </Link>
           {onLogin ? (
-            <Link to="/subscriptions" className="inline-flex min-h-11 items-center text-sm font-medium text-text underline-offset-4 hover:underline">
+            <Link to="/" className="inline-flex min-h-11 items-center text-sm font-medium text-text underline-offset-4 hover:underline">
               ← Back to website
             </Link>
           ) : (

@@ -281,7 +281,7 @@ describe('landing content', () => {
     expect(within(footer).getByRole('link', { name: 'Support' })).toHaveAttribute('href', '/trust#support')
     expect(within(footer).getByRole('link', { name: 'Billing and cancellation' })).toHaveAttribute('href', '/trust#billing')
     expect(within(footer).getByRole('link', { name: 'Demos' })).toHaveAttribute('href', '/demos')
-    expect(within(footer).getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/subscriptions#faq')
+    expect(within(footer).getByRole('link', { name: 'FAQ' })).toHaveAttribute('href', '/#faq')
   })
 
   it('walks one request through the agents in five cards, and staff confirm the booking', async () => {

@@ -1448,7 +1448,7 @@
       "text": "Does it book appointments by itself? No. Booking requests go to your team, who confirm each appointment based on availability.\nWhat kind of business do you run?",
       "action": null,
       "link": {
-       "href": "/subscriptions#faq",
+       "href": "/#faq",
        "title": "Does it book appointments by itself?"
       },
       "sources": [
@@ -1853,7 +1853,7 @@
       "text": "The front desk with Full Context. Your data stays yours. Each business’s records are kept apart and checked on every request. No personal data in links or logs. Only answers you approved. The assistant replies from your approved FAQs. Prices, advice and anything new go to your team. Your team stays in control. Booking requests, callbacks and follow-ups go to your staff, who confirm them based on availability. Every channel, one inbox. Calls, website chats and WhatsApp land in one list, each with an owner and a due time. No surprise bills. A clear monthly allowance, an alert at 80%, and nothing charged automatically.\nWhat kind of business do you run?",
       "action": null,
       "link": {
-       "href": "/subscriptions#why",
+       "href": "/#why",
        "title": "Why choose Deskavo"
       },
       "sources": [
@@ -1913,7 +1913,7 @@
       "text": "Can I manage more than one business? Yes. One dashboard shows the leads, calls, chats and usage of each business you run, and each business’s records are kept separate.\nWhat kind of business do you run?",
       "action": null,
       "link": {
-       "href": "/subscriptions#faq",
+       "href": "/#faq",
        "title": "Can I manage more than one business?"
       },
       "sources": [
@@ -1973,7 +1973,7 @@
       "text": "Do you record calls or keep chat messages? No. We keep the details your team needs to follow up (name, contact details and request), not call recordings, transcripts or chat message text.\nWhat kind of business do you run?",
       "action": null,
       "link": {
-       "href": "/subscriptions#faq",
+       "href": "/#faq",
        "title": "Do you record calls or keep chat messages?"
       },
       "sources": [
@@ -2033,7 +2033,7 @@
       "text": "Contact us. Cancellation terms are confirmed with you before your plan starts.\nWhat kind of business do you run?",
       "action": null,
       "link": {
-       "href": "/subscriptions#faq",
+       "href": "/#faq",
        "title": "How do I change or cancel my plan?"
       },
       "sources": [
@@ -2093,7 +2093,7 @@
       "text": "Prices are in Canadian dollars (CAD), before tax. There is no online checkout: plans start after a demo.\nWhat kind of business do you run?",
       "action": null,
       "link": {
-       "href": "/subscriptions",
+       "href": "/",
        "title": "About Deskavo"
       },
       "sources": [
@@ -2453,7 +2453,7 @@
       "text": "Available now: WhatsApp Lead Desk, Website Lead Desk, AI Receptionist and Unified Lead Desk. The other assistants are coming soon; you can request a demo of any of them.\nWhat kind of business do you run?",
       "action": null,
       "link": {
-       "href": "/subscriptions#faq",
+       "href": "/#faq",
        "title": "Which plans can I start today?"
       },
       "sources": [
@@ -12568,7 +12568,7 @@
       "text": "Does it book appointments by itself? No. Booking requests go to your team, who confirm each appointment based on availability.",
       "action": null,
       "link": {
-       "href": "/subscriptions#faq",
+       "href": "/#faq",
        "title": "Does it book appointments by itself?"
       },
       "sources": [

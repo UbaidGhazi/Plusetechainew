@@ -1,18 +1,17 @@
 // Pre-renders the landing page, as the last step of every build (npm run build -w @pulse/web).
 //
-// Renders /subscriptions with React on the server side (src/prerender.jsx, no browser needed) and writes
-// dist/subscriptions.html (and dist/subscriptions/index.html), so visitors and search engines get the
-// content before any JavaScript runs. In the browser the app takes that page over (src/main.jsx).
-// Every other route keeps the plain app shell (dist/index.html), so app pages never show landing content.
-// Hosting: serve /subscriptions from subscriptions.html, everything else from index.html, and redirect
-// / to /subscriptions (vercel.json, deploy/aws/Caddyfile).
+// Renders / with React on the server side (src/prerender.jsx, no browser needed) and writes it as
+// dist/index.html, so visitors and search engines get the content before any JavaScript runs. In the
+// browser the app takes that page over (src/main.jsx). The plain app shell moves to dist/app.html: hosts
+// serve it for every other route, so app pages never show landing content (vercel.json, deploy/aws/Caddyfile).
+import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { build } from 'vite'
 
 const WEB_DIR = fileURLToPath(new URL('../', import.meta.url))
-export const LANDING_PATH = '/subscriptions'
+export const LANDING_PATH = '/'
 const escapeHtml = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /** Builds src/prerender.jsx for Node (the same files and asset names as the site) and renders one page with it. */
@@ -28,9 +27,12 @@ async function renderPage(pagePath) {
   }
 }
 
-/** Writes <outDir>/subscriptions.html and <outDir>/subscriptions/index.html from the build in distDir. */
-export async function prerenderLanding({ distDir, outDir = distDir }) {
-  const template = await readFile(path.join(distDir, 'index.html'), 'utf8')
+/** Writes the landing page to <distDir>/index.html and the app shell to <distDir>/app.html. Running it again is fine. */
+export async function prerenderLanding({ distDir }) {
+  const file = path.join(distDir, 'index.html')
+  const shellFile = path.join(distDir, 'app.html')
+  let template = await readFile(file, 'utf8')
+  if (template.includes('data-prerendered') && existsSync(shellFile)) template = await readFile(shellFile, 'utf8')
   if (!template.includes('<div id="root"></div>')) throw new Error('dist/index.html has no empty <div id="root"></div>: build first.')
   const { markup, title, tags } = await renderPage(LANDING_PATH)
   let html = template.replace('<div id="root"></div>', () => `<div id="root" data-prerendered="${LANDING_PATH}">${markup}</div>`)
@@ -43,14 +45,9 @@ export async function prerenderLanding({ distDir, outDir = distDir }) {
   html = html.replace('<script type="module"', '<script type="module" fetchpriority="low"')
   // The first screen is drawn before the sections below it. src/main.jsx removes this when the app starts.
   html = html.replace('</head>', '  <style id="first-paint">#main > :nth-child(n + 2), .foot-navy { content-visibility: auto; contain-intrinsic-size: auto 900px }</style>\n  </head>')
-  // Both forms, so /subscriptions works on hosts with "clean URLs" (subscriptions.html, also what
-  // vite preview serves) and on hosts that serve folder indexes (subscriptions/index.html).
-  const file = path.join(outDir, `${LANDING_PATH.slice(1)}.html`)
-  const folderFile = path.join(outDir, LANDING_PATH.slice(1), 'index.html')
-  await mkdir(path.dirname(folderFile), { recursive: true })
+  await writeFile(shellFile, template)
   await writeFile(file, html)
-  await writeFile(folderFile, html)
-  return { file, folderFile, html }
+  return { file, shellFile, html }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

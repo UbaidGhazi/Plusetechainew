@@ -4,7 +4,7 @@ import { COMPLAINT_PAGE, DEMO_PAGE } from '../features/landing/content.js'
 
 // /demo: the demo request form on its own page (website review, 16 Dec 2026), with what happens
 // after sending it. Every "Request a demo" button links here; /demo?package=<code> picks the plan.
-// The old /subscriptions#demo links forward here (Subscriptions.jsx).
+// The old /#demo links forward here (Subscriptions.jsx).
 // complaint: the same page as /complaint, for customers when something went wrong (24 Dec 2026).
 export default function DemoRequest({ complaint = false }) {
   const page = complaint ? COMPLAINT_PAGE : DEMO_PAGE

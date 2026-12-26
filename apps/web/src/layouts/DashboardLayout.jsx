@@ -161,7 +161,7 @@ function NavGroups({ groups, counts = {}, iconsOnly = false, onNavigate }) {
 function BackToSite({ iconsOnly }) {
   return (
     <a
-      href="/subscriptions"
+      href="/"
       title={iconsOnly ? 'Back to website' : undefined}
       className={cx('nav-item a-colors flex items-center gap-3 rounded-[9px] px-2.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue', iconsOnly && 'justify-center')}
     >

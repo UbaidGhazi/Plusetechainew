@@ -6,7 +6,7 @@ import Icons from 'unplugin-icons/vite'
 
 // Public pages listed in the production sitemap (the same pages have titles in src/lib/seo.js).
 const PUBLIC_PATHS = [
-  '/subscriptions',
+  '/',
   '/pricing',
   '/assistants',
   '/growthos',

@@ -12,7 +12,7 @@ const launcher = (page) => page.getByRole('button', { name: 'Chat with the Deska
 
 test('answers from Deskavo’s approved answers, points pricing to /pricing and takes a demo request in the chat', async ({ page }) => {
   test.setTimeout(60_000)
-  await page.goto('/subscriptions')
+  await page.goto('/')
   await launcher(page).click()
   const panel = page.getByRole('dialog', { name: 'Trisha' })
   await expect(panel.getByText('What kind of business do you run?', { exact: false })).toBeVisible()
@@ -51,7 +51,7 @@ test('answers from Deskavo’s approved answers, points pricing to /pricing and 
 })
 
 test('shows on the public pages, not on the demo pages or sign-in', async ({ page }) => {
-  for (const path of ['/subscriptions', '/pricing', '/assistants', '/growthos']) {
+  for (const path of ['/', '/pricing', '/assistants', '/growthos']) {
     await page.goto(path)
     await expect(launcher(page), path).toBeVisible()
   }

@@ -4,9 +4,9 @@
   "installCommand": "cd ../.. && npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "redirects": [{ "source": "/", "destination": "/subscriptions", "permanent": false }],
+  "redirects": [{ "source": "/subscriptions", "destination": "/", "permanent": true }],
   "rewrites": [
-    { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }
+    { "source": "/((?!api/|assets/).+)", "destination": "/app.html" }
   ],
   "headers": [
     {

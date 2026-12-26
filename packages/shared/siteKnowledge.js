@@ -56,7 +56,7 @@ export function siteKnowledgeItems() {
     text: `Deskavo's plans (prices in CAD, before tax): ${PLANS.map((p) => `${p.name} ${formatCad(p.monthlyCents)}/month${p.comingSoon ? ' (coming soon)' : ''}`).join('; ')}.`,
     url: '/pricing',
   }
-  const general = GENERAL.map((text, i) => ({ source: `about:${i + 1}`, kind: 'about', title: 'About Deskavo', text, url: '/subscriptions' }))
+  const general = GENERAL.map((text, i) => ({ source: `about:${i + 1}`, kind: 'about', title: 'About Deskavo', text, url: '/' }))
   const faqs = SITE_ASSISTANT.faqs.map((f, i) => ({ source: `faq:${i + 1}`, kind: 'faq', title: f.question, text: `${f.question} ${f.answer}`, url: null }))
   return [overview, ...plans, ...general, ...faqs, ...pageItems()]
 }
@@ -87,18 +87,18 @@ function pageItems() {
   const soon = listText(PLANS.filter((p) => p.comingSoon).map((p) => p.name))
 
   const items = [
-    item('page:home', 'page', 'What Deskavo does', `${L.HERO.eyebrow}. ${L.HERO.headline} ${L.HERO.offer} ${L.AGENTS_INTRO.headline} ${L.AGENTS_INTRO.sub} ${L.PROMISE.text} ${L.PROMISE.fade} ${L.PROMISE.for}.`, '/subscriptions'),
-    item('page:how', 'page', 'How Deskavo works, step by step', `${L.HOW.headline} ${L.HOW.sub} ${L.HOW.steps.map((s, i) => `Step ${i + 1}, ${s.title}: ${sentence(s.text)} (${s.agents.map((c) => planBy[c]?.name).filter(Boolean).join(', ')})`).join(' ')}`, '/subscriptions#how'),
-    item('page:agents', 'page', 'Deskavo’s eight assistants', `${L.AGENTS_INTRO.headline} ${L.AGENTS.map((a) => `${planBy[a.code].name}${planBy[a.code].comingSoon ? ' (coming soon)' : ' (available now)'}: ${a.lead} ${a.text}`).join(' ')}`, '/subscriptions#agents'),
-    item('page:dashboard', 'page', 'One dashboard for every business', `${L.BUSINESSES_INTRO.headline} ${L.BUSINESSES_INTRO.sub} ${L.GROWTH.headline} ${L.GROWTH.sub} ${L.GROWTH.stats.map((s) => `${s.value} ${s.label}`).join('; ')}.`, '/subscriptions#businesses'),
-    item('page:why', 'page', 'Why choose Deskavo', `${L.WHY_INTRO.lead} ${L.WHY_INTRO.headline}. ${L.WHY_POINTS.map((w) => `${w.lead} ${w.text}`).join(' ')}`, '/subscriptions#why'),
-    item('page:industries', 'page', 'Industries Deskavo works with', `${L.INDUSTRIES.headline} ${L.INDUSTRIES.sub} ${L.INDUSTRIES.items.map((i) => `${i.name}: ${i.use.toLowerCase()}`).join('; ')}. ${L.INDUSTRIES.note}`, '/subscriptions#industries'),
+    item('page:home', 'page', 'What Deskavo does', `${L.HERO.eyebrow}. ${L.HERO.headline} ${L.HERO.offer} ${L.AGENTS_INTRO.headline} ${L.AGENTS_INTRO.sub} ${L.PROMISE.text} ${L.PROMISE.fade} ${L.PROMISE.for}.`, '/'),
+    item('page:how', 'page', 'How Deskavo works, step by step', `${L.HOW.headline} ${L.HOW.sub} ${L.HOW.steps.map((s, i) => `Step ${i + 1}, ${s.title}: ${sentence(s.text)} (${s.agents.map((c) => planBy[c]?.name).filter(Boolean).join(', ')})`).join(' ')}`, '/#how'),
+    item('page:agents', 'page', 'Deskavo’s eight assistants', `${L.AGENTS_INTRO.headline} ${L.AGENTS.map((a) => `${planBy[a.code].name}${planBy[a.code].comingSoon ? ' (coming soon)' : ' (available now)'}: ${a.lead} ${a.text}`).join(' ')}`, '/#agents'),
+    item('page:dashboard', 'page', 'One dashboard for every business', `${L.BUSINESSES_INTRO.headline} ${L.BUSINESSES_INTRO.sub} ${L.GROWTH.headline} ${L.GROWTH.sub} ${L.GROWTH.stats.map((s) => `${s.value} ${s.label}`).join('; ')}.`, '/#businesses'),
+    item('page:why', 'page', 'Why choose Deskavo', `${L.WHY_INTRO.lead} ${L.WHY_INTRO.headline}. ${L.WHY_POINTS.map((w) => `${w.lead} ${w.text}`).join(' ')}`, '/#why'),
+    item('page:industries', 'page', 'Industries Deskavo works with', `${L.INDUSTRIES.headline} ${L.INDUSTRIES.sub} ${L.INDUSTRIES.items.map((i) => `${i.name}: ${i.use.toLowerCase()}`).join('; ')}. ${L.INDUSTRIES.note}`, '/#industries'),
     item('page:demos', 'page', 'Try the demos', `${FREE_DEMOS.headline} ${FREE_DEMOS.sub} Voices: ${VOICES.map((v) => `${v.name} (${v.desc.toLowerCase()})`).join(', ')}. ${L.DEMO_CTA.text}`, '/demos'),
     item('page:compare', 'plan', 'Which plan does what', `${L.COMPARE.text} ${L.COMPARE.features.map(([what, codes]) => `${what}: ${listText(codes.map((c) => planBy[c].name))}`).join('. ')}. In every plan: ${L.COMPARE.every.toLowerCase()}. Available now: ${live}. Coming soon: ${soon}. ${L.PRICING_CTA.title} ${L.PRICING_CTA.text}`, '/pricing'),
     item('page:limits', 'plan', 'Usage limits and what happens at the limit', `${L.LIMITS_INTRO.text} ${PLANS.map((pl) => `${pl.name}: ${L.AT_LIMIT[pl.code]}`).join(' ')}`, '/pricing'),
     ...L.TRUST.groups.map((g) => item(`policy:${g.id}`, 'policy', g.title, `${g.points.join(' ')}${g.id === 'your-data' ? ` ${L.FOOTER.privacy}` : ''}${g.id === 'support' ? ` ${L.FOOTER.contact}` : ''}`, `/trust#${g.id}`)),
     item('page:demo-request', 'page', 'Request a demo', `${L.FORM_COPY.title}: ${L.FORM_COPY.text} ${L.DEMO_CTA.text}`, '/demo'),
-    ...L.FAQ.items.map((f, i) => item(`faq:site:${i + 1}`, 'faq', f.q, `${f.q} ${f.a.replace('{live}', live)}`, '/subscriptions#faq')),
+    ...L.FAQ.items.map((f, i) => item(`faq:site:${i + 1}`, 'faq', f.q, `${f.q} ${f.a.replace('{live}', live)}`, '/#faq')),
   ]
 
   for (const s of SOLUTIONS) {

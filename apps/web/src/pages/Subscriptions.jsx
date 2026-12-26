@@ -14,10 +14,10 @@ import { WhySection } from '../features/landing/WhySection.jsx'
 import { GrowthSection } from '../features/landing/GrowthSection.jsx'
 import { usePageMeta } from '../lib/seo.js'
 
-/** /subscriptions: the public landing page (spec 6, 9). Staging only until Pulse approves launch. */
+/** The public landing page at the site's own address, / (spec 6, 9). */
 export default function Subscriptions() {
-  usePageMeta('/subscriptions')
-  // Arriving from another page with a section in the link (/subscriptions#how from /pricing):
+  usePageMeta('/')
+  // Arriving from another page with a section in the link (/#how from /pricing):
   // jump there once the page has rendered. Links shared before the demo form, the demos and
   // Trust and support had their own pages forward there.
   useEffect(() => {

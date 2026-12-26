@@ -78,8 +78,8 @@ function NavButton({ href, children, className, onClick, secondary = false }) {
 // other page (pricing, demos, request a demo, trust, products) it opens the landing page.
 export function Logo({ className, href }) {
   const hydrated = useHydrated()
-  const onLanding = hydrated && window.location.pathname === '/subscriptions'
-  href ??= onLanding ? '#top' : '/subscriptions'
+  const onLanding = hydrated && window.location.pathname === '/'
+  href ??= onLanding ? '#top' : '/'
   return (
     <a href={href} aria-label={BRAND_NAME} className={cx('inline-flex min-h-11 shrink-0 items-center', className)}>
       <BrandLogo tile />

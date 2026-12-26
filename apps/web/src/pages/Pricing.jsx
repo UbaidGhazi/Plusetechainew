@@ -84,7 +84,7 @@ export default function Pricing() {
             <p className="mt-3 text-text-2">{PRICING_CTA.text}</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <a href="/demo" className={buttonClasses({ variant: 'brand' })}>{PRICING_CTA.primary} ↗</a>
-              <a href="/subscriptions#how" className={buttonClasses({ variant: 'secondary' })}>{PRICING_CTA.secondary}</a>
+              <a href="/#how" className={buttonClasses({ variant: 'secondary' })}>{PRICING_CTA.secondary}</a>
             </div>
           </div>
         </section>

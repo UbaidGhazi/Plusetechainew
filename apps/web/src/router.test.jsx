@@ -36,10 +36,10 @@ const heading = (name) => screen.findByRole('heading', { level: 1, name })
 Element.prototype.scrollIntoView ??= () => {}
 
 describe('routes', () => {
-  it('redirects / to /subscriptions', async () => {
-    const router = renderAt('/')
+  it('shows the landing page at /, also for its old address /subscriptions', async () => {
+    const router = renderAt('/subscriptions?utm_source=x#faq')
     expect(await heading(/Never miss a customer/)).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/subscriptions')
+    expect(router.state.location).toMatchObject({ pathname: '/', search: '?utm_source=x', hash: '#faq' })
   })
 
   it('shows the Not found page for unknown paths', async () => {

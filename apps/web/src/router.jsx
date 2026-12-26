@@ -4,6 +4,7 @@ import { SUBSCRIBER_ROLES, USER_ROLES, solutionBySlug } from '@pulse/shared'
 import { RequireOnboarding, RequireRole, RequireScreen, RedirectIfSignedIn } from './lib/guards.jsx'
 import { APP_SCREEN_PATHS } from './lib/screens.js'
 import Subscriptions from './pages/Subscriptions.jsx'
+import OldLanding from './pages/OldLanding.jsx'
 import NotFound from './pages/NotFound.jsx'
 import { PageLoading } from './components/ui/PageLoading.jsx'
 
@@ -33,7 +34,8 @@ export const routes = [
     ? [{ path: '/styleguide', ...page(() => import('./pages/Styleguide.jsx')) }]
     : []),
   // Landing page brings its own navbar and footer (spec 6).
-  { path: '/subscriptions', element: <Subscriptions /> },
+  { path: '/', element: <Subscriptions /> },
+  { path: '/subscriptions', element: <OldLanding /> },
   // Pricing: its own page with the landing navbar and footer, loaded on demand.
   { path: '/pricing', ...page(() => import('./pages/Pricing.jsx')) },
   // Plan request (step 6): no account is created until Deskavo approves it.
@@ -60,7 +62,6 @@ export const routes = [
   {
     element: <PublicLayout />,
     children: [
-      { path: '/', element: <Navigate to="/subscriptions" replace /> },
       ...(showDemo
         ? [{ path: '/demo/client-site', ...page(() => import('./pages/DemoClientSite.jsx')) }]
         : []),

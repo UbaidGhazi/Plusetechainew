@@ -6539,7 +6539,7 @@
       "actions": [
        {
         "type": "send",
-        "text": "Available now: WhatsApp Lead Desk, Website Lead Desk, AI Receptionist and Unified Lead Desk. The other assistants are coming soon; you can request a demo of any of them.\nWhich plans can I start today?: https://deskavo.ca/subscriptions#faq"
+        "text": "Available now: WhatsApp Lead Desk, Website Lead Desk, AI Receptionist and Unified Lead Desk. The other assistants are coming soon; you can request a demo of any of them.\nWhich plans can I start today?: https://deskavo.ca/#faq"
        }
       ]
      }
@@ -6877,7 +6877,7 @@
       "direction": "out",
       "sender": "agent",
       "kind": "text",
-      "body": "Available now: WhatsApp Lead Desk, Website Lead Desk, AI Receptionist and Unified Lead Desk. The other assistants are coming soon; you can request a demo of any of them.\nWhich plans can I start today?: https://deskavo.ca/subscriptions#faq",
+      "body": "Available now: WhatsApp Lead Desk, Website Lead Desk, AI Receptionist and Unified Lead Desk. The other assistants are coming soon; you can request a demo of any of them.\nWhich plans can I start today?: https://deskavo.ca/#faq",
       "source": "answer",
       "created_at": "2026-12-20T13:22:00.000Z"
      },

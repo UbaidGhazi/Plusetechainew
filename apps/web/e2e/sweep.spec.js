@@ -102,7 +102,7 @@ async function check(page, label) {
 }
 
 test('visitor pages', async ({ page }) => {
-  await page.goto('/subscriptions')
+  await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await check(page, 'landing page')
 
@@ -277,7 +277,7 @@ test('client site with the chat widget', async ({ page }) => {
 test('landing page: largest content within 2.5 s on a throttled phone', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium' || page.viewportSize().width > 400, 'Throttling needs Chromium; measured at 360 px')
   // The test build is pre-rendered like a launch build; make sure that is what is measured.
-  expect(await (await page.request.get('/subscriptions')).text()).toContain('data-prerendered')
+  expect(await (await page.request.get('/')).text()).toContain('data-prerendered')
   const cdp = await page.context().newCDPSession(page)
   // Slow 4G and a 2x slower CPU. Lighthouse uses 4x on a calibrated desktop; this test machine is
   // already slower than that, and 4x here measured 2 s+ even with no JavaScript or fonts. The
@@ -286,7 +286,7 @@ test('landing page: largest content within 2.5 s on a throttled phone', async ({
   await cdp.send('Network.enable')
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 })
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 2 })
-  await page.goto('/subscriptions', { waitUntil: 'load' })
+  await page.goto('/', { waitUntil: 'load' })
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await page.waitForTimeout(1000)
   const lcp = await page.evaluate(

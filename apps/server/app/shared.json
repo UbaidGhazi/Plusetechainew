@@ -841,77 +841,77 @@
    "kind": "about",
    "title": "About Deskavo",
    "text": "Deskavo sells AI front-desk subscriptions for service businesses such as realtors, dental clinics, trades and other businesses that take calls, chats and messages.",
-   "url": "/subscriptions"
+   "url": "/"
   },
   {
    "source": "about:2",
    "kind": "about",
    "title": "About Deskavo",
    "text": "It captures website, phone and WhatsApp inquiries in one place, then the business’s team follows up and confirms. Every inquiry becomes a lead with an owner and a due time.",
-   "url": "/subscriptions"
+   "url": "/"
   },
   {
    "source": "about:3",
    "kind": "about",
    "title": "About Deskavo",
    "text": "Customers’ assistants answer only from wording the business approves. Prices, advice and anything new go to the business’s team.",
-   "url": "/subscriptions"
+   "url": "/"
   },
   {
    "source": "about:4",
    "kind": "about",
    "title": "About Deskavo",
    "text": "Your team stays in control: staff confirm appointments, callbacks and follow-ups.",
-   "url": "/subscriptions"
+   "url": "/"
   },
   {
    "source": "about:5",
    "kind": "about",
    "title": "About Deskavo",
    "text": "Each business’s records are kept apart and checked on every request. No personal data goes in links or logs.",
-   "url": "/subscriptions"
+   "url": "/"
   },
   {
    "source": "about:6",
    "kind": "about",
    "title": "About Deskavo",
    "text": "One dashboard shows leads, calls, chats and usage for each business a customer runs.",
-   "url": "/subscriptions"
+   "url": "/"
   },
   {
    "source": "about:7",
    "kind": "about",
    "title": "About Deskavo",
    "text": "Each plan has a monthly allowance. Deskavo alerts the customer at 80%. Nothing is charged automatically, and unused allowance does not roll over.",
-   "url": "/subscriptions"
+   "url": "/"
   },
   {
    "source": "about:8",
    "kind": "about",
    "title": "About Deskavo",
    "text": "Prices are in Canadian dollars (CAD), before tax. There is no online checkout: plans start after a demo.",
-   "url": "/subscriptions"
+   "url": "/"
   },
   {
    "source": "about:9",
    "kind": "about",
    "title": "About Deskavo",
    "text": "Getting started: request a free 30-minute demo (no pitch deck, no pressure). Then Deskavo sets up the channels, approved answers and routing with the customer, and trains the team.",
-   "url": "/subscriptions"
+   "url": "/"
   },
   {
    "source": "about:10",
    "kind": "about",
    "title": "About Deskavo",
    "text": "The Solutions pages have working demos with sample data: the AI Receptionist, the website chat and the WhatsApp desk.",
-   "url": "/subscriptions"
+   "url": "/"
   },
   {
    "source": "about:11",
    "kind": "about",
    "title": "About Deskavo",
    "text": "How a request flows: it comes in by phone, website chat or WhatsApp; the AI answers from approved answers and records a lead; the lead is routed to an owner with a due time; staff approve any booking; the visit goes in the calendar and confirmation and review replies are drafted for the team to send.",
-   "url": "/subscriptions"
+   "url": "/"
   },
   {
    "source": "faq:1",
@@ -1009,42 +1009,42 @@
    "kind": "page",
    "title": "What Deskavo does",
    "text": "AI assistants for service businesses. Never miss a customer again. Capture customer calls, website chats and WhatsApp inquiries in one organized inbox. Eight intelligent assistants. One connected business platform. Simplify customer communication, capture leads, create content and automate routine tasks while keeping your team in control. Calls, chats and messages captured and organized, so your team spends the day with customers, not chasing leads. For realtors, dental clinics, trades and other service businesses.",
-   "url": "/subscriptions"
+   "url": "/"
   },
   {
    "source": "page:how",
    "kind": "page",
    "title": "How Deskavo works, step by step",
    "text": "Agents that work as one team. Follow one request from the first message to the follow-up. Your team approves what matters. Step 1, A request comes in: A customer calls, chats on your website or messages you on WhatsApp, even at 9:40 p.m. (AI Receptionist, Website Lead Desk, WhatsApp Lead Desk) Step 2, AI answers and records it: The assistant answers common questions from your approved answers, and records the request as a lead. (AI Receptionist, Website Lead Desk) Step 3, Routed to your team: The lead lands in one inbox with an owner and a due time, so nothing slips. (Unified Lead Desk) Step 4, Your staff confirm: The customer asks for a time. Your staff check availability and confirm the appointment. (Booking Assistant) Step 5, Scheduled and followed up: The visit goes in your calendar. A confirmation and, later, a review reply are drafted for your team to send. (Booking Assistant, Reply Studio, Review Assistant)",
-   "url": "/subscriptions#how"
+   "url": "/#how"
   },
   {
    "source": "page:agents",
    "kind": "page",
    "title": "Deskavo’s eight assistants",
    "text": "Eight intelligent assistants. One connected business platform. Website Lead Desk (available now): Turn website visitors into qualified leads. Engage visitors with an intelligent website assistant that answers common questions using your approved business information, captures customer inquiries and escalates complex requests to your team. AI Receptionist (available now): Your intelligent business receptionist. Reduce missed calls with an AI-powered receptionist that answers routine customer inquiries, captures callback details and delivers organized call summaries to your team, including outside normal business hours. Unified Lead Desk (available now): Every customer inquiry. One connected inbox. Bring telephone calls and website conversations into a centralized lead management dashboard. Assign inquiries to team members, monitor follow-up deadlines and track customer opportunities from initial contact to resolution. WhatsApp Lead Desk (available now): Turn WhatsApp conversations into business opportunities. Keep your business communication organized with professional greetings, saved replies, away messages and structured lead management. Help your team identify customer inquiries and follow up effectively. Reply Studio (coming soon): Professional replies. Your brand’s voice. Generate personalized, professional responses to customer inquiries in seconds. Review, edit and approve each response before sending. Content Studio (coming soon): Create consistent content. Grow your brand. Generate social media post drafts and short-form video scripts tailored to your business, audience and brand identity. Review and customize your content before publishing. Review Assistant (coming soon): Respond professionally. Build customer trust. Generate personalized responses to customer reviews and identify recurring feedback trends through monthly summaries. Review and approve responses before publishing. Booking Assistant (coming soon): Simplify appointment scheduling. Stay in control. Allow customers to select services and request their preferred appointment times through a dedicated booking page. Your team receives organized booking requests and confirms appointments based on availability.",
-   "url": "/subscriptions#agents"
+   "url": "/#agents"
   },
   {
    "source": "page:dashboard",
    "kind": "page",
    "title": "One dashboard for every business",
    "text": "Multiple businesses. One powerful dashboard. See customer inquiries and follow-ups across your businesses in one workspace. Each business’s information stays separate. Grow without missing a lead. Inquiries captured, organized and followed up by your team. 4 assistants available now, 4 more coming soon; 1 inbox for phone, website and WhatsApp; 80% usage alert, well before any limit; 1 dashboard for every business you run.",
-   "url": "/subscriptions#businesses"
+   "url": "/#businesses"
   },
   {
    "source": "page:why",
    "kind": "page",
    "title": "Why choose Deskavo",
    "text": "The front desk with Full Context. Your data stays yours. Each business’s records are kept apart and checked on every request. No personal data in links or logs. Only answers you approved. The assistant replies from your approved FAQs. Prices, advice and anything new go to your team. Your team stays in control. Booking requests, callbacks and follow-ups go to your staff, who confirm them based on availability. Every channel, one inbox. Calls, website chats and WhatsApp land in one list, each with an owner and a due time. No surprise bills. A clear monthly allowance, an alert at 80%, and nothing charged automatically.",
-   "url": "/subscriptions#why"
+   "url": "/#why"
   },
   {
    "source": "page:industries",
    "kind": "page",
    "title": "Industries Deskavo works with",
    "text": "Built for service businesses. Wherever customers call, chat or message to ask, book or get a quote. Real estate: viewing request captured → assigned to an agent; Cleaning: quote request captured → assigned for a callback; Automotive: service call answered → appointment request for staff; Dental: scheduling question captured → front desk confirms; Restaurants: opening hours answered → reservation request saved; Plumbing and HVAC: urgent call after hours → callback first thing; Travel: trip inquiry captured → consultation request for staff; Professional services: new client inquiry → intake details for staff; Beauty and wellness: booking request captured → staff confirms the time; Retail: product question answered from your approved faqs. Deskavo handles inquiries and requests. It does not give medical, legal or financial advice.",
-   "url": "/subscriptions#industries"
+   "url": "/#industries"
   },
   {
    "source": "page:demos",
@@ -1100,70 +1100,70 @@
    "kind": "faq",
    "title": "Which plans can I start today?",
    "text": "Which plans can I start today? Available now: WhatsApp Lead Desk, Website Lead Desk, AI Receptionist and Unified Lead Desk. The other assistants are coming soon; you can request a demo of any of them.",
-   "url": "/subscriptions#faq"
+   "url": "/#faq"
   },
   {
    "source": "faq:site:2",
    "kind": "faq",
    "title": "Will customers know they are talking to an AI?",
    "text": "Will customers know they are talking to an AI? Yes. The AI Receptionist says it is an AI at the start of every call, and website chat replies are labelled as AI.",
-   "url": "/subscriptions#faq"
+   "url": "/#faq"
   },
   {
    "source": "faq:site:3",
    "kind": "faq",
    "title": "What does the AI answer, and what goes to my team?",
    "text": "What does the AI answer, and what goes to my team? It answers only from the information you approve. Prices, advice, availability and anything new go to your team as a lead with an owner and a due time.",
-   "url": "/subscriptions#faq"
+   "url": "/#faq"
   },
   {
    "source": "faq:site:4",
    "kind": "faq",
    "title": "Does it book appointments by itself?",
    "text": "Does it book appointments by itself? No. Booking requests go to your team, who confirm each appointment based on availability.",
-   "url": "/subscriptions#faq"
+   "url": "/#faq"
   },
   {
    "source": "faq:site:5",
    "kind": "faq",
    "title": "What happens when I reach my monthly allowance?",
    "text": "What happens when I reach my monthly allowance? We let you know at 80%. At the limit, each plan says what happens: for example, calls go to voicemail and your callback inbox, or website visitors see a contact form. Nothing is charged automatically.",
-   "url": "/subscriptions#faq"
+   "url": "/#faq"
   },
   {
    "source": "faq:site:6",
    "kind": "faq",
    "title": "Can I manage more than one business?",
    "text": "Can I manage more than one business? Yes. One dashboard shows the leads, calls, chats and usage of each business you run, and each business’s records are kept separate.",
-   "url": "/subscriptions#faq"
+   "url": "/#faq"
   },
   {
    "source": "faq:site:7",
    "kind": "faq",
    "title": "Do you record calls or keep chat messages?",
    "text": "Do you record calls or keep chat messages? No. We keep the details your team needs to follow up (name, contact details and request), not call recordings, transcripts or chat message text.",
-   "url": "/subscriptions#faq"
+   "url": "/#faq"
   },
   {
    "source": "faq:site:8",
    "kind": "faq",
    "title": "How do I get started?",
    "text": "How do I get started? Choose a plan or request a free 30-minute demo. We set up your channels, approved answers and routing with you, then walk your team through it.",
-   "url": "/subscriptions#faq"
+   "url": "/#faq"
   },
   {
    "source": "faq:site:9",
    "kind": "faq",
    "title": "Is there a setup fee?",
    "text": "Is there a setup fee? Some plans have a one-time setup fee. Each plan’s monthly price and setup fee are on the pricing page, in Canadian dollars before tax.",
-   "url": "/subscriptions#faq"
+   "url": "/#faq"
   },
   {
    "source": "faq:site:10",
    "kind": "faq",
    "title": "How do I change or cancel my plan?",
    "text": "How do I change or cancel my plan? Contact us. Cancellation terms are confirmed with you before your plan starts.",
-   "url": "/subscriptions#faq"
+   "url": "/#faq"
   },
   {
    "source": "product:ai-receptionist:does",

@@ -7,7 +7,7 @@ import { useEffect } from 'react'
 export const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://deskavo.ca').replace(/\/$/, '')
 
 export const PAGE_META = {
-  '/subscriptions': {
+  '/': {
     title: 'Deskavo · AI for service businesses',
     description: 'Capture customer inquiries across phone, website and WhatsApp, organize leads and help your team turn more inquiries into customers.',
   },

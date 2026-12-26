@@ -13,22 +13,21 @@ const PRIVATE_OFFER = /C\$50(?![0-9])/
 test('writes the landing page as ready-made HTML and leaves the app shell alone', async ({ browser }) => {
   const copy = await mkdtemp(path.join(tmpdir(), 'pulse-prerender-'))
   await cp(DIST, copy, { recursive: true })
-  const { file, folderFile, html } = await prerenderLanding({ distDir: copy })
+  const { file, shellFile, html } = await prerenderLanding({ distDir: copy })
 
-  expect(path.relative(copy, file)).toBe('subscriptions.html')
-  expect(await readFile(folderFile, 'utf8')).toBe(html) // same page for hosts that serve folder indexes
-  expect(html).toContain('<div id="root" data-prerendered="/subscriptions">')
+  expect(path.relative(copy, file)).toBe('index.html')
+  expect(html).toContain('<div id="root" data-prerendered="/">')
   expect(html).toMatch(/<h1[^>]*>[^<]*Never miss a customer/)
   expect(html).not.toMatch(PRIVATE_OFFER)
   expect(html).toMatch(/<script type="module"[^>]*src="\/assets\/index-/) // the app still loads and takes over
   // Search and link previews read the head without JavaScript (src/lib/seo.js, website review step 9).
   expect(html).toContain('<title>Deskavo · AI for service businesses</title>')
-  expect(html).toMatch(/<link rel="canonical" href="https:\/\/deskavo\.ca\/subscriptions"/)
-  expect(html).toMatch(/<meta property="og:url" content="https:\/\/deskavo\.ca\/subscriptions"/)
+  expect(html).toMatch(/<link rel="canonical" href="https:\/\/deskavo\.ca\/"/)
+  expect(html).toMatch(/<meta property="og:url" content="https:\/\/deskavo\.ca\/"/)
   expect(html).toMatch(/<meta property="og:image" content="https:\/\/deskavo\.ca\/og-image\.png"/)
   expect(html.match(/<meta name="description"/g)).toHaveLength(1) // replaced, not added twice
   // Every other route keeps the empty shell, so app pages never flash landing content.
-  expect(await readFile(path.join(copy, 'index.html'), 'utf8')).toContain('<div id="root"></div>')
+  expect(await readFile(shellFile, 'utf8')).toContain('<div id="root"></div>')
 
   // Without JavaScript, the content is already there, with the link to the pricing page.
   const context = await browser.newContext({ javaScriptEnabled: false })
@@ -49,7 +48,7 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
       await page.evaluate(() => (globalThis.document.querySelector('h1').readyMade = true)) // marked before the app starts
       await route.continue()
     })
-    await page.goto('/subscriptions')
+    await page.goto('/')
     await expect(page.locator('#first-paint')).toHaveCount(0) // the app has started
     await page.waitForTimeout(500)
     expect(await page.evaluate(() => globalThis.document.querySelector('h1').readyMade)).toBe(true)

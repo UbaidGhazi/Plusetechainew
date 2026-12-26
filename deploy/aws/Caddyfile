@@ -23,14 +23,15 @@ __DOMAIN__ {
 		file_server
 	}
 
-	redir / /subscriptions 302
+	# The landing page's address until 26 Dec 2026.
+	redir /subscriptions /{?query} 301
 
-	# Every other address is a page of the web app; the landing page is ready-made (subscriptions.html).
+	# The landing page is ready-made (index.html); every other address is a page of the web app (app.html).
 	handle {
 		root * /opt/deskavo/current/apps/web/dist
 		header Cache-Control no-cache
 		header Content-Security-Policy "frame-ancestors 'self'"
-		try_files {path} {path}.html /index.html
+		try_files {path} /app.html /index.html
 		file_server
 	}
 }

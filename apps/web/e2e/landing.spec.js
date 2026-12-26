@@ -11,7 +11,7 @@ const isNarrow = (page) => page.viewportSize().width < 1024
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/subscriptions')
+  await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: /Never miss a customer/ })).toBeVisible()
 })
 

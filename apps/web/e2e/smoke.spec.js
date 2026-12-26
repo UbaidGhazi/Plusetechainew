@@ -2,9 +2,15 @@ import { test, expect } from '@playwright/test'
 
 test('landing page loads and is hidden from search engines', async ({ page }) => {
   await page.goto('/')
-  await expect(page).toHaveURL(/\/subscriptions$/)
+  await expect(page).toHaveURL(/^[^/]*\/\/[^/]*\/$/)
   await expect(page.getByRole('heading', { level: 1, name: /Never miss a customer/ })).toBeVisible()
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+})
+
+test('the old landing address leads home, with its section', async ({ page }) => {
+  await page.goto('/subscriptions#faq')
+  await expect(page).toHaveURL(/^[^/]*\/\/[^/]*\/#faq$/)
+  await expect(page.getByRole('heading', { level: 1, name: /Never miss a customer/ })).toBeVisible()
 })
 
 test('unknown route shows Not found', async ({ page }) => {
