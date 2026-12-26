@@ -110,8 +110,8 @@ export default function VoiceAgent() {
     setError(null)
     try {
       setState('connecting')
-      const { token, path } = await api('/admin/voice/test-call', { method: 'POST', body: {} })
-      call.current = await startTestCall({ token, path, onState: setState, onLevel: setLevel })
+      const { token, path, rate } = await api('/admin/voice/test-call', { method: 'POST', body: {} })
+      call.current = await startTestCall({ token, path, rate, onState: setState, onLevel: setLevel })
     } catch (err) {
       setState('idle')
       setError(
@@ -147,6 +147,7 @@ export default function VoiceAgent() {
           <p role="status" className="text-sm text-text-2">
             {STATES[state]}
           </p>
+          <p className="w-full text-[13px] text-text-2">Use headphones: through speakers the agent can hear itself and stop talking.</p>
         </div>
         {error && (
           <p role="alert" className="mt-3 text-sm text-danger">

@@ -20,6 +20,20 @@ from .http_steps import T_HARBOUR
 NOW, SECRET, CODES = now_ms(), "whsec_test", "JBSWY3DPEHPK3PXP"
 
 
+class Mail:
+    """Keeps the emails instead of sending them."""
+
+    name = "smtp"
+
+    def __init__(self):
+        self.sent, self.down = [], False
+
+    async def send(self, **email):
+        if self.down:
+            raise ConnectionError
+        self.sent.append(email)
+
+
 class Stripe:
     """Answers like Stripe, and remembers what it was asked."""
 
@@ -41,15 +55,16 @@ class Stripe:
 
 @pytest.fixture
 async def shop(db_copy):
-    stripe, db = Stripe(), db_copy
+    stripe, db, mail = Stripe(), db_copy, Mail()
     payments = Payments(db, httpx.AsyncClient(transport=httpx.MockTransport(stripe)), "sk_test_x", SECRET, ORIGIN)
-    app = build_app(Settings(db=db, now=lambda: NOW, payments=payments, demo_sign_in=("demo", CODES)))
+    app = build_app(Settings(db=db, now=lambda: NOW, payments=payments, account_sender=mail, team_email="team@deskavo.test",
+                              app_url=ORIGIN, demo_sign_in=("demo", CODES)))
 
     class Shop:
         pass
 
     s = Shop()
-    s.db, s.stripe, s.app = db, stripe, app
+    s.db, s.stripe, s.app, s.mail = db, stripe, app, mail
 
     async def sign_in(email):
         http = httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url=ORIGIN)
@@ -186,7 +201,7 @@ async def ask(shop, **more):
 async def request_paid(shop, request, subscription="sub_r"):
     return await shop.event("checkout.session.completed", {
         "mode": "subscription", "client_reference_id": request, "customer": "cus_r", "subscription": subscription,
-        "payment_status": "paid", "metadata": {"setup": "1", "kind": "plan_request"}})
+        "payment_status": "paid", "amount_total": 22800, "metadata": {"setup": "1", "kind": "plan_request"}})
 
 
 async def test_a_visitor_pays_for_a_plan_and_gets_a_paid_account(shop):
@@ -195,7 +210,7 @@ async def test_a_visitor_pays_for_a_plan_and_gets_a_paid_account(shop):
     form = shop.stripe.asked[-1][2]
     assert (form["line_items[0][price_data][unit_amount]"], form["line_items[1][price_data][unit_amount]"]) == ("7900", "14900")
     assert form["client_reference_id"] == sent["pay"] and form["metadata[kind]"] == "plan_request" and form["customer_email"] == ASK["email"]
-    assert form["success_url"] == f"{ORIGIN}/signup?paid={sent['reference']}"
+    assert form["success_url"] == f"{ORIGIN}/signup?paid={sent['reference']}&email=1&test=1" and sent["test"] is True
     assert (await http.post("/api/plan-requests/00000000-0000-4000-8000-000000000000/checkout")).status_code == 404
 
     for _ in range(2):  # the same event twice
@@ -245,3 +260,35 @@ async def test_approved_first_and_paid_afterwards(shop):
     shop.app.state.payments = None
     http, sent = await ask(shop, email="other@shop.test", idempotencyKey="7b0c1f0e-3a55-4b06-9f0e-0a8f5f3b1c12")
     assert "pay" not in sent  # card payments are off: the request alone, as before
+
+
+async def test_the_customer_and_the_team_are_emailed_once_after_paying(shop):
+    _, sent = await ask(shop, businessName="Ada <b>Shop</b>", phone="416 555 0142", note="Call after 5")
+    await background.settle()
+    assert shop.mail.sent == []  # nothing before the payment
+    for _ in range(2):  # the same event twice
+        await request_paid(shop, sent["pay"])
+    await background.settle()
+    [customer, team] = shop.mail.sent
+    ref = sent["reference"]
+    assert (customer["to"], team["to"]) == (ASK["email"], "team@deskavo.test") and ref in customer["subject"] and ref in team["subject"]
+    for part in ("Dear Ada Visitor,", f"Reference number: {ref}", "Business: Ada <b>Shop</b>", "Phone: 416 555 0142", "Plan: AI Receptionist",
+                 "Monthly price: C$79, before tax", "Paid today: C$228.00", "within 24 business hours", "test payment: no money was taken"):
+        assert part in customer["text"], part
+    assert "Ada &lt;b&gt;Shop&lt;/b&gt;" in customer["html"] and "<b>Shop" not in customer["html"]  # what a visitor types stays text
+    assert f"{ORIGIN}/admin/approvals" in team["text"] and team["subject"].startswith("TEST: ")
+
+
+async def test_an_email_that_fails_is_sent_later(shop):
+    shop.mail.down = True
+    _, sent = await ask(shop)
+    await request_paid(shop, sent["pay"])
+    await background.settle()
+    rows = await shop.db.query("select kind, status, attempts, last_error from plan_request_emails order by kind")
+    assert [(r["status"], r["attempts"], r["last_error"]) for r in rows] == [("pending", 1, "ConnectionError")] * 2
+    shop.mail.down = False
+    mailer = shop.app.state.plan_mailer
+    assert await mailer.deliver_pending() == 0  # not yet: it waits a minute
+    mailer.now = lambda: NOW + 3600_000
+    assert await mailer.deliver_pending() == 2 and len(shop.mail.sent) == 2
+    assert await mailer.deliver_pending() == 0

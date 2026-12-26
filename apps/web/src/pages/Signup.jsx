@@ -11,6 +11,7 @@ import { Navbar } from '../features/landing/Navbar.jsx'
 import { Footer } from '../features/landing/Footer.jsx'
 import { BRAND } from '../features/landing/content.js'
 import { TIME_ZONES, zoneLabel } from '../features/admin/labels.js'
+import { cx } from '../lib/cx.js'
 import { usePageMeta } from '../lib/seo.js'
 import { useHydrated } from '../lib/useHydrated.js'
 
@@ -33,11 +34,20 @@ const FIELDS = new Set(Object.keys(EMPTY))
 const NETWORK = 'We could not send your request. Check your connection and try again.'
 
 const NEXT_STEPS = [
-  'Deskavo reviews your request, usually within one business day.',
+  'A member of our team contacts you within 24 business hours.',
   'Once approved, the owner gets an email invite to sign in.',
   'You add your hours, answers to common questions and where callbacks go, then submit for activation.',
   'Deskavo checks the setup and switches your agent on.',
 ]
+
+/** Stripe's test mode: said wherever a card is asked for, so nobody thinks they paid. */
+function TestMode({ children, className }) {
+  return (
+    <p className={cx('rounded-control bg-due-bg px-4 py-2.5 text-sm text-due-ink', className)}>
+      <strong>Test mode.</strong> {children}
+    </p>
+  )
+}
 
 function NextSteps() {
   return (
@@ -57,6 +67,7 @@ export default function Signup() {
   const planParam = params.get('plan')
   const hydrated = useHydrated() // the ready-made page knows no address: it always shows the form first
   const paidRef = hydrated ? params.get('paid') : null
+  const emailed = params.get('email') === '1'
   const [key, setKey] = useState(null)
   const [banner, setBanner] = useState(null)
   const doneRef = useRef(null)
@@ -115,6 +126,8 @@ export default function Signup() {
         {paidRef ? (
           <section aria-labelledby="signup-paid" className="a-fade text-center">
             <h1 id="signup-paid" className="text-3xl font-semibold tracking-[-0.03em] md:text-4xl">Thank you, your payment went through</h1>
+            {params.get('test') === '1' && <TestMode className="mt-4">No money was taken.</TestMode>}
+            <p className="mt-3 text-text">We will contact you within 24 business hours.{emailed ? ' A confirmation with your details is on its way to your email.' : ''}</p>
             <p className="mt-3 text-text-2">Please keep your reference:</p>
             <p className="mt-2 font-mono text-lg font-semibold text-text-strong">{paidRef.slice(0, 20)}</p>
             <NextSteps />
@@ -135,6 +148,7 @@ export default function Signup() {
                     {chosen.name}: {formatCad(chosen.monthlyCents)} a month{chosen.setupCents ? ` and ${formatCad(chosen.setupCents)} setup, once` : ''}, before tax.
                   </p>
                 )}
+                {send.data.test && <TestMode className="mt-4">No real money is taken. Use card 4242 4242 4242 4242, any future date and any 3 numbers.</TestMode>}
                 <Button className="mt-4" loading={pay.isPending || pay.isSuccess} onClick={() => pay.mutate(toPay)}>
                   Pay by card
                 </Button>

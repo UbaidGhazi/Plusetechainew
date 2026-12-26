@@ -730,8 +730,8 @@
   "endCall": "End call",
   "inCall": "On a call",
   "listening": "Listening…",
-  "speechNote": "Works best in Chrome or Edge. Your words are turned into text by your browser.",
-  "noSpeech": "Your browser can’t listen here. Tap an answer instead.",
+  "speechNote": "Just talk, like on a normal call. Works best in Chrome or Edge, where your browser turns your words into text. The answers are recorded.",
+  "noSpeech": "Your browser can’t listen here, so tap your answers. To talk instead, open this page in Chrome or Edge.",
   "website": "Website Lead Desk",
   "whatsapp": "WhatsApp Lead Desk",
   "live": "Live chat",
@@ -1085,7 +1085,7 @@
    "source": "policy:billing",
    "kind": "policy",
    "title": "Plans and billing",
-   "text": "Monthly prices in Canadian dollars, before tax, plus a one-time setup fee where the plan has one. Each plan has a monthly allowance. We let you know at 80%, and unused allowance does not roll over. Nothing is charged automatically when you reach your allowance: each plan says what happens at its limit. You do not pay online. You request a plan, and we confirm the details with you before it starts. To change or cancel a plan, contact us. Cancellation terms are confirmed with you before your plan starts.",
+   "text": "Monthly prices in Canadian dollars, before tax, plus a one-time setup fee where the plan has one. Each plan has a monthly allowance. We let you know at 80%, and unused allowance does not roll over. Nothing is charged automatically when you reach your allowance: each plan says what happens at its limit. You pay online, on Stripe’s page. You request a plan, and we confirm the details with you before it starts. To change or cancel a plan, contact us. Cancellation terms are confirmed with you before your plan starts.",
    "url": "/trust#billing"
   },
   {

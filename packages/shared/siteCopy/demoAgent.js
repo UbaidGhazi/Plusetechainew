@@ -45,7 +45,10 @@ trials urgent viewing viewings voicemail
 const KEEP = new Set(`salam salaam assalam walaikum alaikum hiii hiiii heyy heyyy haan nahi acha theek shukriya faida fayda kitne kitna karta mera meri hamara hai
 date sale show shows tell sure some sell what want have does much more time take make like know need next name here there they them then this that with from your also
 change changed companies mostly only just very good nice case call give gave look looks send seen come comes when where which while will would could should shall about above after again
-said says same such than thing things think those want ways well were what whom whose wish yours`.split(/\s+/))
+said says same such than thing things think those want ways well were what whom whose wish yours
+hear heard joke jokes weather sleep tired hotel hotels motel resort hostel wedding weddings events school schools college tutor tutoring lessons course courses
+photography photographer repeat again slow slowly loud understand interested interesting fine great amazing awesome boring stupid human sorry pardon wait hold hang
+furniture freelancer software bread flowers florist teach moment second minute`.split(/\s+/))
 
 function distance(a, b) {
   // Optimal string alignment: insert, delete, substitute or swap two neighbours (catlaog → catalog).
@@ -151,12 +154,30 @@ const INDUSTRIES = [
     solve: 'So a new client reaches someone while you’re in a meeting, and you call back knowing who they are and what they need.',
     example: 'Say a new client calls while you’re in a meeting. I take their name, number and what it’s about in a sentence, give no advice, and you get it as a lead with a time to call back.',
     idea: 'appointment reminders, or an intake form for new clients', book: 'For example, a first consultation.' },
-  { key: 'sports', re: w('academy', 'academies', 'sports (club|centre|center|school|business)', 'football (club|school)', 'soccer (club|school)', 'gym', 'gyms', 'fitness', 'karate', 'martial arts', 'dance (school|studio)', 'swim school', 'tutoring'), label: (t) => (/gym|fitness/.test(t) ? 'gym' : /dance/.test(t) ? 'dance school' : 'academy'), a: 'a sports academy',
+  { key: 'sports', re: w('academy', 'academies', 'sports (club|centre|center|school|business)', 'football (club|school)', 'soccer (club|school)', 'gym', 'gyms', 'fitness', 'karate', 'martial arts', 'dance (school|studio)', 'swim school'), label: (t) => (/gym|fitness/.test(t) ? 'gym' : /dance/.test(t) ? 'dance school' : 'academy'), a: 'a sports academy',
     body: 'I answer common programme questions from your approved answers, and pass registration and trial enquiries to your staff.',
     ask: 'What do people ask about most: programmes, registration, or trials?', options: ['Programmes', 'Registration', 'Trials'],
     solve: 'So parents and players get an answer while you’re coaching, and your staff gets every registration and trial enquiry in one list.',
     example: 'Say a parent calls during practice about a trial for their child. I answer from your approved programme details, take the parent’s name and number, and your staff confirms the trial.',
     idea: 'renewal reminders, or tracking trials from first call to sign-up', book: 'For example, a trial session.' },
+  { key: 'education', re: w('school', 'schools', 'college', 'tutor', 'tutors', 'tutoring', 'tuition', 'daycare', 'training (center|centre)', 'learning (center|centre)', 'coaching (center|centre)', 'lessons'), label: () => 'school', a: 'a school or training center',
+    body: 'I answer questions about your courses from your approved answers, and pass enrolment enquiries to your staff.',
+    ask: 'What do people ask about most: courses, fees, or enrolment?', options: ['Courses', 'Fees', 'Enrolment'],
+    solve: 'So parents and students get an answer while you’re teaching, and your staff gets every enrolment enquiry in one list.',
+    example: 'Say a parent calls during class about maths lessons. I answer from your approved course details, take the parent’s name and number, and your staff calls back.',
+    idea: 'class reminders, or following up with families who asked but haven’t enrolled yet', book: 'For example, a trial lesson.' },
+  { key: 'hotel', re: w('hotel', 'hotels', 'motel', 'guest ?house', 'hostel', 'resort', 'bed and breakfast', 'airbnb'), label: () => 'hotel', a: 'a hotel',
+    body: 'I answer guests’ questions from your approved information, and take room requests with the dates and the number of guests for your staff to confirm.',
+    ask: 'Is it mostly room requests, or questions from guests?', options: ['Room requests', 'Guest questions'],
+    solve: 'So guests get an answer while your front desk is with someone else, and every room request waits for your staff with the dates already in it.',
+    example: 'Say a family calls at 11 pm for a room next weekend. I take the dates, how many people, their name and number, and your staff confirms the room in the morning.',
+    idea: 'a message before arrival, or a follow-up after checkout for guests who agreed to be contacted', book: 'For example, a room for two nights.' },
+  { key: 'events', re: w('photography', 'photographer', 'photographers', 'videography', 'videographer', 'weddings?', 'event (planning|planner|management|company)', 'events company', 'party planner', 'florist', 'flowers'), label: () => 'events business', a: 'an events or photography business',
+    body: 'I answer calls and messages while you’re at an event, and take enquiries with the date, the place and what people need.',
+    ask: 'Is it mostly questions about dates, or quote requests?', options: ['Questions about dates', 'Quote requests'],
+    solve: 'So people planning an event get an answer while you’re working, and you call back with the date and the details already written down.',
+    example: 'Say a couple messages on Saturday night about their wedding. I take the date, the place, their names and number, and you call them back on Monday with a quote.',
+    idea: 'event reminders, or following up on quotes you’ve already sent', book: 'For example, a photo session.' },
   { key: 'retail', re: w('retail', 'store', 'stores', 'shop', 'boutique', 'ecommerce', 'e commerce', 'online store', 'pharmacy', 'grocery'), label: () => 'store', a: 'a store',
     body: 'I answer product and opening-hour questions from your approved answers, and pass order questions to your team.',
     ask: 'What do customers ask about most: products, orders, or opening hours?', options: ['Products', 'Orders', 'Opening hours'],
@@ -251,7 +272,7 @@ export const LINES = {
   cancel: { text: 'Plans are month to month, with no long contract. Cancellation terms are confirmed with you before your plan starts.' },
   limit: { text: 'We let you know at 80 percent. At the limit, calls go to voicemail and your callback inbox, and website visitors see a contact form. Nothing is charged automatically.' },
 
-  ai: { text: 'Yes, I’m an AI assistant. On real calls I say so at the start of every call.', chat: () => 'Yes, I’m an AI assistant. On every real chat, replies are labelled as AI.' },
+  ai: { text: 'I’m an AI assistant, not a person. On real calls I say so at the start of every call.', chat: () => 'I’m an AI assistant, not a person. On every real chat, replies are labelled as AI.' },
   hours: { text: 'I answer around the clock, nights and weekends included. Outside your hours I take a message or a callback request for your team.' },
   number: { text: 'The AI Receptionist answers on a dedicated business phone number we set up for you.' },
   language: { text: 'I speak English and French.' },
@@ -271,15 +292,39 @@ export const LINES = {
   demo: { text: 'Happy to set that up. Tap Request a demo on this page, and the team will contact you to pick a time.' },
   person: { text: 'Of course. This demo doesn’t transfer calls, but tap Request a demo and a person from our team will contact you.', chat: () => 'Of course. Tap Request a demo on this page, and a person from the team will contact you.' },
 
-  hi: { text: 'Hi there! Ask me anything about Deskavo, or tell me about your business.' },
-  hello: { text: 'I’m doing well, thanks for asking! What would you like to know about Deskavo?' },
+  hi: { text: 'Hi there! It’s good to hear from you. How can I help you today?' },
+  hello: { text: 'I’m doing great, thank you for asking! How are you today?' },
+  // Small talk, answered the way a friendly person at a front desk would (27 Dec 2026).
+  fine: { text: 'Glad to hear that! So, tell me a little about yourself. What kind of business do you run?' },
+  'fine-more': { text: 'Glad to hear that! What else would you like to know?' },
+  notfine: { text: 'I’m sorry to hear that. I hope your day gets better. Take your time, and tell me how I can help.' },
+  meet: { text: 'Nice to meet you too! What would you like to know about Deskavo?' },
+  hear: { text: 'Yes, I can hear you clearly. Go ahead, I’m listening.', chat: () => 'Yes, I’m here. Go ahead!' },
+  wait: { text: 'Sure, take your time. I’m right here.' },
+  repeat: { text: 'No problem, here it is again.' },
+  compliment: { text: 'That’s very kind of you, thank you! What else would you like to know?' },
+  bad: { text: 'I’m sorry about that. Tell me what you need, and I’ll do my best to help.' },
+  glad: { text: 'I’m glad you like it! Is there anything else you’d like to know?' },
+  age: { text: 'I’m quite new, so I’m still very young! But I answer day and night, and I never need a break.' },
+  joke: { text: 'Here’s one. My phone went to school, because it wanted to be a smartphone! Now, what would you like to know about Deskavo?' },
+  weather: { text: 'I can’t check the weather from here, but I hope it’s nice where you are. What can I help you with today?' },
+  from: { text: 'I’m an AI, so I don’t have a home town. I work for Deskavo, made by Pulse Tech AI. And you, what kind of business do you run?' },
+  askme: { text: 'Sure, go ahead. You can ask me what Deskavo does, what it costs, or how it would help your business.' },
+  nobiz: { text: 'That’s fine! Deskavo is made for businesses that get calls and messages from customers, but I’m happy to answer anything you’d like to know about it.' },
+  notinterested: { text: 'No problem at all. If you change your mind, I’m here day and night.' },
+  simple: { text: 'Let me say it more simply. When you can’t answer a call or a message, Deskavo answers it for you, writes down what the customer needs, and tells your team.' },
+  slow: { text: 'Of course. Take your time, and if anything isn’t clear, just ask me to say it again.' },
+  sendinfo: { text: 'I can’t send anything from this demo. The plans are on our pricing page, and the team can send you more once you request a demo.' },
+  // The visitor on a call has gone quiet.
+  'still-there': { text: 'Are you still there? Take your time. You can ask me anything, or tell me about your business.' },
+  'still-bye': { text: 'It seems you’ve stepped away, so I’ll let you go. Call back anytime. Goodbye!' },
   thanks: { text: 'You’re welcome! Anything else you’d like to know?' },
   bye: { text: 'Thanks for talking with Deskavo. Have a great day!' },
 
-  unclear: { text: 'Sorry, I didn’t quite get that. I can help with what Deskavo does for your business, prices, bookings, or WhatsApp and website chat. Which would you like?', chat: (ctx) => (ctx.biz ? `Sorry, I didn’t quite get that. For ${forYour(ctx)}, I can explain bookings, prices, or how it works day to day. Which would you like?` : LINES.unclear.text) },
-  unclear2: { text: 'Let’s make sure you get the right answer. Tap Request a demo, and someone from our team will walk you through it for your business.' },
-  offtopic: { text: 'Sorry, I can only help with questions about Deskavo. Would you like to know how it can help your business?', chat: (ctx) => (ctx.biz ? `Sorry, I can only help with questions about Deskavo. Want to see how it helps ${forYour(ctx)}?` : LINES.offtopic.text) },
-  'offtopic-again': { text: 'I’m only here for Deskavo questions. If you’d like to talk to our team, tap Request a demo.' },
+  unclear: { text: 'Sorry, I didn’t quite catch that. Could you say it another way?', chat: (ctx) => (ctx.biz ? `Sorry, I didn’t quite get that. For ${forYour(ctx)}, I can explain bookings, prices, or how it works day to day. Which would you like?` : LINES.unclear.text) },
+  unclear2: { text: 'I’m sorry, I’m still not sure I understood. Would you like to hear how Deskavo can help your business?' },
+  offtopic: { text: 'Hmm, I’m not sure about that one. Deskavo is what I know best. Would you like to hear how it can help your business?', chat: (ctx) => (ctx.biz ? `Sorry, I can only help with questions about Deskavo. Want to see how it helps ${forYour(ctx)}?` : LINES.offtopic.text) },
+  'offtopic-again': { text: 'That’s outside what I know, sorry. But I can tell you what Deskavo does, what it costs, or how it would help your business. What sounds useful?' },
   // The careful answers, the same as on the real number.
   emergency: { text: 'If someone is in danger, please hang up and call 9 1 1 right now. This is a demo, so I can’t send help.', chat: () => 'If someone is in danger, please call 911 right now. This is a demo, so I can’t send help.' },
   legal: { text: 'I can’t give legal advice, so a lawyer or our team is the right one to ask. What I can tell you is that Deskavo says it’s an AI at the start of every call, and doesn’t store call recordings.' },
@@ -357,7 +402,7 @@ const INTENTS = [
   ['others', [[w('your (other )?(customers|clients)', 'who else uses', 'other (businesses|companies) (use|using)', 'case stud(y|ies)', 'testimonials?', 'references', 'how many (customers|clients|businesses) (do you|you|use)'), 4]]],
   ['address', [[w('where (are|r) you( located| based)?', 'where is (your|the) (office|company)', 'your (office|address|location)', 'visit (you|your office)', 'office address', 'come to your office'), 4]]],
   ['yourname', [[w('your name', 'who are you', 'who am i (speaking|talking) (to|with)', 'who is this$'), 4]]],
-  ['pulse', [[w('pulse( tech)?( ai)?', 'who (made|built|created|owns|runs) (you|this|it|deskavo)', 'who is behind'), 4]]],
+  ['pulse', [[w('pulse( tech)?( ai)?', 'who (made|built|created|owns|runs) (you|this|it|deskavo)', 'who is behind', 'who is (the|your) (owner|founder|ceo|boss)', 'your (owner|founder|ceo|boss)'), 4]]],
   ['idea', [[w('ideas?', 'something (new|extra|custom)'), 3]]],
   ['notbuilt', [[w('instagram', 'facebook', 'messenger', 'tiktok', 'telegram', 'sms', 'text messages?', 'reminders?', 'loyalty', 'abandoned', 'inventory', '(take|collect|accept|process) (the )?(payments?|orders?|deposits?)', 'orders', 'order (management|tracking|status)', 'track (an |my |the )?orders?', 'online payments?', 'invoices?', 'campaigns?', 'photos?', 'pictures?', 'crm', 'hubspot', 'salesforce', 'zapier', 'pos', 'cold calls?', 'outbound', 'call my (customers|clients|patients)', 'social media', 'custom (feature|ai|app|tool|software)', 'build (me|us) (a|an)'), 3.5]]],
   ['example', [[w('(an|for|any|some|give|real) examples?', 'examples?( for| of)? (my|for me)', 'how (would|will) (it|that|this) work', 'for instance', 'scenario'), 3]]],
@@ -367,7 +412,7 @@ const INTENTS = [
   ['addsite', [], (t) => { const how = w('put', 'add', 'install', 'embed', 'paste', 'code', 'coding', 'developer', 'dev', 'plugin', 'wordpress', 'wix', 'shopify', 'squarespace', 'script').test(t); return how ? (WEB.test(t) ? 4 : 2) : 0 }],
   ['setupfee', [[w('setup fees?', 'set up fees?', 'one time', 'hidden', 'extra (charges?|fees?|cost)', 'activation'), 3]]],
   ['trial', [[w('trial', 'trail', 'try (it )?(for )?free', 'free test', 'test it free'), 3]]],
-  ['cancel', [[w('cancel\\w*', 'contract', 'lock in', 'locked in', 'commitment', 'unsubscribe', 'stop (the )?(plan|subscription)', 'band (kar|kr)'), 3]]],
+  ['cancel', [[w('cancel\\w*', 'contract', 'lock in', 'locked in', 'commitment', 'unsubscribe', 'stop (the )?(plan|subscription)', '(if|when) (i|we) (dont|do not) like (it|this)', 'change my mind', 'band (kar|kr)'), 3]]],
   ['limit', [[w('limit', 'limits', 'go over', 'too much', 'too many', 'overage', 'allowance', 'exceed\\w*', 'run out', 'more calls than', 'maximum', 'max'), 3]]],
   ['whichplan', [[w('which plan', 'what plan', 'best plan', 'right plan', 'plan (is )?(best|right|good) for', 'recommend', 'suggest', 'konsa plan', 'which one (should|is|do)', 'which (product|package|option)'), 3]]],
   ['transfer', [[w('transfer\\w*', 'pass (the )?calls?', 'forward (the )?calls?', 'connect (me|the call|the caller|callers?)', 'put (me|them) through', 'call to me', 'calls to (me|my)', 'to my (staff|team)'), 3]]],
@@ -390,7 +435,7 @@ const INTENTS = [
   ['data', [[w('data', 'privacy', 'private', 'secure', 'security', 'safe', 'safety', 'store', 'stored', 'storage', 'pipeda', 'hipaa', 'gdpr', 'hack\\w*', 'leak\\w*', 'confidential', 'record', 'records', 'recording', 'recorded', 'transcripts?'), 2]]],
   ['followup', [[w('follow ?ups?', 'follow', 'track\\w*', 'assign\\w*', 'owner', 'due', 'manage leads?', 'overdue', 'pipeline'), 2]]],
   ['booking', [[w('appointments?', 'appoint\\w*', 'bookings?', 'book', 'schedule', 'scheduling', 'reservations?', 'reserve', 'slots?'), 2], [w('confirm\\w*'), 1]]],
-  ['setup', [[w('set ?up', 'install\\w*', 'onboard\\w*', 'how long', 'configure', 'integrat\\w*', 'go live', 'start using', 'kitna time', 'take to start', 'implementation', 'ready'), 2]]],
+  ['setup', [[w('set ?up', 'install\\w*', 'onboard\\w*', 'how long', 'configure', 'integrat\\w*', 'go live', 'start using', 'when can (i|we) start', 'how (soon|fast)', 'kitna time', 'take to start', 'implementation', 'ready'), 2]]],
   ['demo', [[w('(book|schedule|request|arrange|want|need|get|see) (a|the|my) (free )?demo'), 6], [w('demo', 'meeting', 'get started', 'sign ?up', 'how (do i|to|can i) (start|begin|join|buy|sign|get it)', 'buy', 'purchase', 'subscribe', 'what (should|do) (i|we) do (next|now)', 'whats next', 'next steps?'), 2]]],
   ['hours', [[w('hours?', 'night', 'nights', 'weekend', 'weekends', 'sunday', 'saturday', 'holiday', 'holidays', 'after hours', '24 ?7', '24', 'around the clock', 'late', 'closed', 'raat', 'always', 'anytime'), 1], [w('(emergency|urgent) calls?'), 2]]],
   ['channels', [[w('whatsapp', 'website', 'web', 'chat', 'channels?'), 1]]],
@@ -403,6 +448,43 @@ const INTENTS = [
 ]
 const ORDER = INTENTS.map(([id]) => id)
 
+// Small talk, tried before everything but an emergency and goodbye. The first three also work in the middle of a booking.
+const ANYWHERE = ['repeat', 'wait', 'hear']
+const SMALL_TALK = [
+  ['repeat', /^((sorry|pardon|please|can you|could you) )*(say (that|it) again|repeat( (that|it|yourself))?|come again|what did you say|what was that|one more time)( please)?$|^(what|huh|sorry|pardon( me)?|again)( please)?$/],
+  ['wait', /^((ok|okay|please|just) )*(wait|hold on|hang on|(just )?(one|a) (second|sec|minute|moment)|give me a (second|sec|minute|moment))( please| (one|a) (second|sec|minute|moment|bit))*$/],
+  ['hear', /\b(can|could|do) you hear me\b|^((hello|hey|hi) )*are you (still )?there\b/],
+  ['meet', /\b(nice|good|great|pleased|lovely) to (meet|talk to|speak to|speak with|talk with) you\b/],
+  ['notfine', /\b(im|i am|feeling) ((very|so|a bit|a little|really) )?(tired|sick|sad|stressed|unwell|not (so |very |really |feeling )?(good|well|great|fine|okay|ok))\b|\bbad day\b/],
+  ['age', /\bhow old are you\b|\bdo you (ever )?(sleep|rest|eat|get tired|take (a )?breaks?)\b|\bare you tired\b/],
+  ['joke', /\b(tell|know|say)\b.{0,12}\bjokes?\b|\bmake me laugh\b/],
+  ['weather', /\bweather\b|\bis it (raining|snowing|sunny)\b/],
+  ['from', /\bwhere (are|r) you from\b|\bwhere do you live\b/],
+  ['slow', /\b(speak|talk|go) ((a bit|a little|more|very) )?(slow|slowly|slower)\b|\b(slow down|too fast)\b|\b(speak|talk) (up|loud|louder|loudly)\b|\bcant hear you\b/],
+  ['simple', /\b(dont|do not|didnt|did not|cant) (understand|get (it|that|you)|follow)\b|\bconfus(ed|ing)\b|\bsimple words\b|\btoo complicated\b/],
+  ['nobiz', /\b(dont|do not) (have|own|run) (a|any|my own) (business|company)\b|\b(im|i am) (just|only) (looking|browsing|testing|checking|trying)\b/],
+  ['notinterested', /\bnot interested\b|\b(dont|do not) (need|want) (it|this|that|anything)\b|^(maybe|not) (later|now|right now)( thanks| thank you)?$/],
+  ['askme', /\b(i have|ive got|i got|can i ask|may i ask)\b.{0,14}\bquestions?\b|\bwhat (should|can|could) i ask\b/],
+  ['sendinfo', /\bsend (me )?.{0,16}\b(email|mail|details|info|information|brochure|link)\b|\bemail me (the )?(details|info|information|prices)\b/],
+  ['bad', /\b(youre|you are|this is) ((so|very|really) )?(bad|stupid|dumb|useless|terrible|annoying|rude|boring|not (good|helpful|smart))\b/],
+  ['compliment', /\b(youre|you are) ((so|very|really) )?(good|great|nice|smart|amazing|awesome|cool|funny|helpful|kind|the best)\b|\b(good job|well done)\b|\bi (love|like) you\b/],
+]
+const FEELING = /^((yeah|yes|oh|well|thanks|thank you) )*((im|i am|we are|its|it is) )?(doing )?((very|pretty|really|so|all) )?(good|fine|great|well|okay|ok|not bad|alright|excellent|amazing|fantastic|perfect)( today)?( (thanks|thank you|thank god|and you|and yourself|how about you|what about you|how are you|you|too))*$/
+const SAYS_I = /\b(im|i am|we are|how about you|and you|what about you)\b/
+const PRAISE = /^((oh|wow|ok|okay|well|that|this|it|thats|its|is|sounds|looks|very|really|so|pretty|quite) )*(interesting|nice|good|great|awesome|amazing|cool|perfect|helpful|impressive|wonderful|excellent|lovely)( (then|idea|thanks|to know|to hear))*$/
+
+function smallTalk(ctx, t, best) {
+  if (best.id === 'bye' || best.score >= 5 || (best.industry && SELF.test(t) && best.id === 'biz')) return null
+  const open = ctx.awaiting && !['howareyou', 'interest', 'business'].includes(ctx.awaiting) // a question of ours waits for its answer
+  if (FEELING.test(t) && (ctx.awaiting === 'howareyou' || (!open && SAYS_I.test(t)))) return ctx.biz ? 'fine-more' : 'fine'
+  const found = SMALL_TALK.find(([, re]) => re.test(t))?.[0]
+  if (found) return found
+  return !open && PRAISE.test(t) && !ACK_ONLY.test(t) ? 'glad' : null
+}
+
+/** "We sell furniture", "I'm a freelancer": a business of a kind we have no own answer for. */
+const RUNS = /^((so|well|um|uh|yeah|yes|ok|okay|actually|hi|hello) )*((i|we) (run|own|sell|offer|provide|manage|teach|make|do(?! not| you)|work (in|as|for|with)|(also )?have (a|an|my)|am (a|an)|are (a|an))|(im|were) (a|an)|(my|our) (business|company|work|job) is)\b(?!.*\b(question|questions|problem|issue|idea|customer|doubt|meeting)\b)/
+
 function channelsIn(t) {
   const found = []
   if (PHONE.test(t)) found.push('phone')
@@ -411,6 +493,8 @@ function channelsIn(t) {
   if (ALL.test(t) && !found.length) return ['phone', 'website', 'whatsapp']
   return found
 }
+
+const WHY = /\bwhy (should|would|do|must) (i|we)\b|\bconvince me\b/
 
 function industryIn(t) {
   return INDUSTRIES.find((i) => i.re.test(t)) ?? null
@@ -425,6 +509,7 @@ function bestIntent(t) {
   for (const [id, words, extra] of INTENTS) scores[id] = words.reduce((s, [re, weight]) => s + (re.test(t) ? weight : 0), 0) + (extra ? extra(t) : 0)
   scores.biz = industry ? 2 + (self || help ? 2 : 0) : 0
   scores.benefit = !industry && help ? (BIZWORD.test(t) || self ? 3 : 1.5) : 0
+  if (WHY.test(t)) scores.benefit = 3
   const ranked = [...ORDER.slice(0, ORDER.indexOf('automate') + 1), 'biz', 'benefit', ...ORDER.slice(ORDER.indexOf('automate') + 1)]
   let best = null
   for (const id of ranked) if (scores[id] > 0 && (!best || scores[id] > scores[best])) best = id
@@ -720,7 +805,7 @@ function draftOf(ctx) {
 
 // ── The conversation ───────────────────────────────────────────────────────────────────────────────
 
-export const newConversation = () => ({ biz: null, bizLabel: null, told: null, askedPrice: false, channels: [], products: [], awaiting: null, booking: {}, misses: 0, offtopic: 0 })
+export const newConversation = () => ({ biz: null, bizLabel: null, told: null, askedPrice: false, channels: [], products: [], awaiting: null, booking: {}, misses: 0, offtopic: 0, last: ['greeting'] })
 
 function recommend(ctx, channels) {
   const all = [...new Set([...ctx.channels, ...channels])]
@@ -796,6 +881,8 @@ function handle(ctx, raw, t, best, now = new Date()) {
       return { ctx: { ...base, awaiting: 'idea-look' }, ids: [`idea-${base.biz ?? 'other'}`] }
     case 'unified':
       return base.awaiting === 'channel' ? solution(base, channelsIn(t)) : recommend(base, channelsIn(t))
+    case 'hello':
+      return { ctx: { ...base, awaiting: base.awaiting ?? 'howareyou' }, ids: ['hello'] }
     case 'demo':
     case 'person':
       return { ctx: { ...base, awaiting: 'demo-time' }, ids: [best.id] }
@@ -826,24 +913,32 @@ export function reply(ctx, raw, now = new Date()) {
   const best = bestIntent(t)
   const finding = ctx.awaiting === 'problem' || ctx.awaiting === 'now'
   ctx = withBiz(ctx, best.industry && !finding && (SELF.test(t) || HELP.test(t) || ctx.awaiting === 'business') ? best.industry : null, t)
+  const talk = smallTalk(ctx, t, best)
   let out
 
   if (CARD_DIGITS.test(raw)) out = { ctx, ids: ['card', ...(ctx.awaiting?.startsWith('book-') ? [REASK[ctx.awaiting] ?? ctx.booking.altLine] : [])] }
   else if (best.id === 'emergency') out = { ctx: { ...ctx, awaiting: null, booking: {} }, ids: ['emergency'] }
+  else if (talk && (ANYWHERE.includes(talk) || !ctx.awaiting?.startsWith('book-'))) {
+    // Our open question stays open, so the visitor can still answer it after the small talk.
+    const next = ['fine', 'from'].includes(talk) && !ctx.biz ? 'business' : ['howareyou', 'interest'].includes(ctx.awaiting) || talk === 'notinterested' || talk === 'nobiz' ? null : ctx.awaiting
+    out = { ctx: { ...ctx, misses: 0, offtopic: 0, awaiting: next }, ids: talk === 'repeat' ? ['repeat', ...ctx.last] : [talk] }
+  }
   else if (ctx.awaiting?.startsWith('book-')) out = bookingTurn(ctx, raw, t, now)
+  else if (finding && best.industry && best.industry.key !== ctx.biz && RUNS.test(t)) out = bizAnswer(withBiz({ ...ctx, channels: [], products: [] }, best.industry, t)) // another business than we thought
   else if (finding && answersUs(ctx, raw, t, best)) out = discover(ctx, t)
   else if (best.id === 'bye' || best.id === 'advice') out = handle(ctx, raw, t, best, now)
   else if (ACK_ONLY.test(t)) {
     // "ok", "yes", "no" answer the last question; with no question open, the agent just carries on.
     const yes = YES.test(t) && !NO.test(t)
     if (ctx.awaiting === 'try-book' && yes) out = startBooking(ctx, '', now)
+    else if (ctx.awaiting === 'interest' && yes) out = handle(ctx, raw, t, { id: 'benefit' }, now)
     else if (ctx.awaiting === 'business' && yes) out = { ctx, ids: ['ask-business'] }
     else if (ctx.awaiting === 'channel' && yes) out = { ctx, ids: ['ask-channel'] }
     else if (ctx.awaiting === 'idea') out = ideaTurn(ctx, yes)
     else if (ctx.awaiting === 'idea-look') out = { ctx: { ...ctx, awaiting: null }, ids: [yes ? 'idea-yes' : 'demo-offer'] }
     else out = { ctx: { ...ctx, awaiting: null }, ids: ['ack'] }
   }
-  else if (ctx.awaiting === 'business' && (best.industry || (best.score < 2 && !['hi', 'hello', 'thanks'].includes(best.id)))) {
+  else if (ctx.awaiting === 'business' && (best.industry || (best.score < 2 && !ASKING.test(t) && !['hi', 'hello', 'thanks'].includes(best.id)))) {
     // The answer to "what kind of business?": a business we know, or one we don't (still helped).
     out = bizAnswer({ ...withBiz(ctx, best.industry ?? OTHER, t), misses: 0, offtopic: 0 })
   } else if (ctx.awaiting === 'channel' && channelsIn(t).length && best.score < 3) out = solution(ctx, channelsIn(t))
@@ -856,6 +951,7 @@ export function reply(ctx, raw, now = new Date()) {
   } else if (ctx.awaiting === 'idea' && YES.test(t) && best.score < 3 && !channelsIn(t).length) out = ideaTurn(ctx, true)
   else if (ctx.awaiting === 'idea-look' && YES.test(t) && best.score < 3) out = { ctx: { ...ctx, awaiting: null }, ids: ['idea-yes'] }
   else if (ctx.awaiting === 'try-book' && YES.test(t) && best.score < 3) out = startBooking(ctx, '', now)
+  else if (ctx.awaiting === 'interest' && YES.test(t) && best.score < 2) out = handle(ctx, raw, t, { id: 'benefit' }, now)
   else if (ctx.awaiting === 'try-book' && best.score < 2 && !DOMAIN.test(t)) {
     // The answer to "tell me what you'd like to book": that is the service.
     const service = tidy(raw, 60)
@@ -864,19 +960,21 @@ export function reply(ctx, raw, now = new Date()) {
   }
   else if (ctx.channels.length && channelsIn(t).length && w('also', 'and', 'too', 'bhi', 'both', 'plus', 'as well').test(t) && best.score < 3) {
     out = recommend(ctx, channelsIn(t)) // "and WhatsApp too?" after a suggestion
-  } else if (MORE.test(t) && t.split(' ').length <= 4) {
+  } else if (RUNS.test(t) && best.score < 2 && !raw.includes('?')) out = bizAnswer({ ...withBiz(ctx, OTHER, t), misses: 0, offtopic: 0 })
+  else if (MORE.test(t) && t.split(' ').length <= 4) {
     const product = ctx.products[0]
     out = { ctx, ids: [product ? `more-${product}` : ctx.biz ? `example-${ctx.biz}` : 'what-more'] }
   } else if (best.id) out = handle(ctx, raw, t, best, now)
   else if (DOMAIN.test(t)) {
     const misses = ctx.misses + 1
-    out = { ctx: { ...ctx, misses, awaiting: null }, ids: [misses >= 2 ? 'unclear2' : 'unclear'] }
+    out = { ctx: { ...ctx, misses, awaiting: misses >= 2 ? 'interest' : null }, ids: [misses >= 2 ? 'unclear2' : 'unclear'] }
   } else if (ctx.awaiting === 'demo-time' && gaveDay(raw, now)) out = handle(ctx, raw, t, { id: 'demo' }, now) // "tomorrow at 3" after "tap Request a demo": the team picks the time
   else {
     const offtopic = ctx.offtopic + 1
-    out = { ctx: { ...ctx, offtopic, awaiting: null }, ids: [offtopic >= 3 ? 'offtopic-again' : 'offtopic'] }
+    out = { ctx: { ...ctx, offtopic, awaiting: offtopic >= 3 ? null : 'interest' }, ids: [offtopic >= 3 ? 'offtopic-again' : 'offtopic'] }
   }
 
+  out.ctx = { ...out.ctx, last: out.ids.filter((id) => id !== 'repeat') } // "say that again"
   const memory = out.ctx
   return { ...out, text: out.ids.map((id) => chatText(id, memory)).join(' '), chips: chipsFor(out), end: out.ids.includes('bye'), draft: draftOf(memory) }
 }

@@ -15860,7 +15860,7 @@
        {
         "id": "policy:billing",
         "title": "Plans and billing",
-        "text": "Monthly prices in Canadian dollars, before tax, plus a one-time setup fee where the plan has one. Each plan has a monthly allowance. We let you know at 80%, and unused allowance does not roll over. Nothing is charged automatically when you reach your allowance: each plan says what happens at its limit. You do not pay online. You request a plan, and we confirm the details with you before it starts. To change or cancel a plan, contact us. Cancellation terms are confirmed with you before your plan starts."
+        "text": "Monthly prices in Canadian dollars, before tax, plus a one-time setup fee where the plan has one. Each plan has a monthly allowance. We let you know at 80%, and unused allowance does not roll over. Nothing is charged automatically when you reach your allowance: each plan says what happens at its limit. You pay online, on Stripe’s page. You request a plan, and we confirm the details with you before it starts. To change or cancel a plan, contact us. Cancellation terms are confirmed with you before your plan starts."
        },
        {
         "id": "faq:site:1",
@@ -20941,12 +20941,12 @@
      false
     ],
     [
-     "policy:billing",
+     "faq:site:7",
      0.015625,
      false
     ],
     [
-     "faq:site:7",
+     "faq:site:10",
      0.015384615,
      false
     ]
@@ -22186,12 +22186,12 @@
    "query": "Où sont vos bureaux ? Merci",
    "found": [
     [
-     "product:whatsapp-lead-desk:faq:2",
+     "product:ai-receptionist:faq:4",
      0.044758065,
      true
     ],
     [
-     "product:ai-receptionist:faq:4",
+     "product:whatsapp-lead-desk:faq:2",
      0.032786885,
      true
     ],
@@ -22441,12 +22441,12 @@
      true
     ],
     [
-     "about:2",
+     "about:6",
      0.074006643,
      true
     ],
     [
-     "about:6",
+     "about:2",
      0.073912232,
      true
     ]

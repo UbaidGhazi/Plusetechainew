@@ -4,16 +4,43 @@ import { decodeToFloats, encodeFloats, fromBase64, toBase64 } from './mulaw.js'
 // to the voice bridge in Twilio's Media Stream format, so the call runs exactly like a phone call
 // (same agent, same actions; it is marked as a test, so it cannot transfer and leaves no missed call).
 //
-// startTestCall({ token, path, onState, onLevel }) -> { hangUp() }
+// startTestCall({ token, path, rate, onState, onLevel }) -> { hangUp() }
+// rate: samples a second, as the server set this call up (twice a phone call's, so it sounds clearer).
 // onState: 'connecting' | 'live' | 'ended' | 'failed'
 
-const RATE = 8000
-const FRAME = 512 // 64 ms of audio a message
+const FRAME = 1024 // 64 ms of audio a message at 16 kHz
+const LEAD_S = 0.4 // sound kept waiting before it plays, so a slow moment on the internet is not heard as a break
+const LEAD_STEP_S = 0.15 // added each time the sound ran out all the same
+const MAX_LEAD_S = 1
+const SAME_SPEECH_S = 0.6 // a longer wait than this is a pause between answers, not a break
 
-export async function startTestCall({ token, path, onState = () => {}, onLevel = () => {} }) {
+/** When each piece of the agent's voice should start, in seconds. A new answer waits a little; its pieces then follow without a gap. */
+export function createSchedule() {
+  let lead = LEAD_S
+  let playAt = -Infinity // nothing has played yet
+  return {
+    add(now, duration) {
+      if (playAt < now) {
+        if (now - playAt < SAME_SPEECH_S) lead = Math.min(MAX_LEAD_S, lead + LEAD_STEP_S)
+        playAt = now + lead
+      }
+      const start = playAt
+      playAt += duration
+      return start
+    },
+    clear() {
+      playAt = -Infinity
+    },
+    /** Seconds until everything has played. */
+    left: (now) => Math.max(0, playAt - now),
+  }
+}
+
+export async function startTestCall({ token, path, rate = 8000, onState = () => {}, onLevel = () => {} }) {
   onState('connecting')
-  const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 } })
-  const ctx = new AudioContext({ sampleRate: RATE }) // the browser resamples the microphone to 8 kHz
+  const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } })
+  const ctx = new AudioContext({ sampleRate: rate }) // the browser resamples the microphone
+  ctx.resume().catch(() => {}) // some browsers start it paused
   const source = ctx.createMediaStreamSource(mic)
   const processor = ctx.createScriptProcessor(FRAME, 1, 1)
   const mute = ctx.createGain()
@@ -23,7 +50,7 @@ export async function startTestCall({ token, path, onState = () => {}, onLevel =
   mute.connect(ctx.destination)
 
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${path}`)
-  let playAt = 0
+  const schedule = createSchedule()
   let playing = []
   let ended = false
 
@@ -55,24 +82,22 @@ export async function startTestCall({ token, path, onState = () => {}, onLevel =
     const msg = JSON.parse(e.data)
     if (msg.event === 'media') {
       const floats = decodeToFloats(fromBase64(msg.media.payload))
-      const buffer = ctx.createBuffer(1, floats.length, RATE)
+      const buffer = ctx.createBuffer(1, floats.length, rate)
       buffer.copyToChannel(floats, 0)
       const node = ctx.createBufferSource()
       node.buffer = buffer
       node.connect(ctx.destination)
-      playAt = Math.max(playAt, ctx.currentTime + 0.05)
-      node.start(playAt)
-      playAt += buffer.duration
+      node.start(schedule.add(ctx.currentTime, buffer.duration))
       playing.push(node)
       node.onended = () => (playing = playing.filter((n) => n !== node))
     } else if (msg.event === 'clear') {
       // The caller talked over the agent: stop its voice at once.
       playing.forEach((n) => n.stop())
       playing = []
-      playAt = 0
+      schedule.clear()
     } else if (msg.event === 'mark') {
       // Like Twilio: send the mark back once everything before it has played.
-      const wait = Math.max(0, playAt - ctx.currentTime) * 1000
+      const wait = schedule.left(ctx.currentTime) * 1000
       setTimeout(() => ws.readyState === 1 && ws.send(JSON.stringify({ event: 'mark', mark: msg.mark })), wait)
     }
   }

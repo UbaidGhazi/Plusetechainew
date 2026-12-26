@@ -106,7 +106,7 @@ def settings_from_env(env, db, http):
         phone_agent=phone_agent_from_env(env, http),
         transcriber=transcriber_from_env(env, http),
         lead_mailer=LeadMailer(db, mail, alerts, app_url) if mail and alerts else None,
-        account_sender=mail,
+        account_sender=mail, team_email=alerts or None,
         payments=payments_from_env(env, db, http, app_url),
         app_url=app_url,
         skip_codes=env.get("DEV_SKIP_MFA") == "true" and not production,
@@ -123,7 +123,8 @@ def jobs(state):
     """Retries, and what a restart left waiting. Only one server may run them (PY_API_JOBS=off on the other)."""
     out = [(30, state.notifier.deliver_pending, "alerts"), (30, state.agent_outbox.deliver_pending, "website agent requests"),
            (15 * 60, state.sessions.remove_expired, "session clean-up"), (3600, state.site_agent.store.purge_expired, "chat clean-up")]
-    return out + ([(30, state.lead_mailer.deliver_pending, "lead emails")] if state.lead_mailer else [])
+    return out + [(30, mailer.deliver_pending, what) for mailer, what in (
+        (state.lead_mailer, "lead emails"), (state.plan_mailer, "plan emails")) if mailer]
 
 
 @asynccontextmanager

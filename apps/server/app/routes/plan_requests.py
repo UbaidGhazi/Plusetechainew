@@ -82,7 +82,7 @@ async def plan_request(request: Request, response: Response, _: Annotated[Caller
     [r] = made
     # pay: opens Stripe's page below. Only where card payments are on, and while there is something to pay.
     can_pay = request.app.state.payments and r["status"] == "pending" and not r["paid_at"]
-    return {"reference": r["ref"], **({"pay": r["id"]} if can_pay else {})}
+    return {"reference": r["ref"], **({"pay": r["id"], "test": not request.app.state.payments.live} if can_pay else {})}
 
 
 @router.post("/api/plan-requests/{request_id}/checkout")

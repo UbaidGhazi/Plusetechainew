@@ -1,9 +1,10 @@
-"""python voice_check.py --env-file ../../.env [calls]: one spoken call after another with the real phone agent.
+"""python voice_check.py --env-file ../../.env [--browser] [calls]: one spoken call after another with the real phone agent.
 
 A made-up caller (a Deepgram voice), who also stops to think in the middle of a sentence, talks to the agent through the same
 bridge as a phone call. It prints what was said, how long each answer took and how often the agent spoke over the caller. It
 exits 1 when an answer is missing or slow, or the agent speaks over the caller more than once a call. No phone number and no
-database: nothing is saved. A call takes about two minutes and is billed by Deepgram like a real one.
+database: nothing is saved. A call takes about two minutes and is billed by Deepgram like a real one. --browser: with the clearer
+sound of the admin's test phone.
 """
 
 import asyncio
@@ -17,7 +18,15 @@ import httpx
 
 from app.__main__ import read_env_file, run, set_up_logs
 from app.agents.phone.bridge import Bridge, open_deepgram
-from app.agents.phone.receptionist import DEFAULT_VOICE, agent_name, greeting_for, receptionist_prompt, receptionist_settings
+from app.agents.phone.receptionist import (
+    BROWSER_RATE,
+    DEFAULT_VOICE,
+    PHONE_RATE,
+    agent_name,
+    greeting_for,
+    receptionist_prompt,
+    receptionist_settings,
+)
 from app.clock import now_ms
 
 HOURS = {day: {"open": "09:00", "close": "17:00"} for day in ("mon", "tue", "wed", "thu", "fri")}
@@ -26,8 +35,10 @@ LINES = ["Hi, what does Deskavo do?", "I run a dental clinic, | and we miss a lo
          "Um, | mostly by phone. | How much does it cost?", "Can somebody from your team | call me back?", "My name is | Sam Carter.",
          "My number is four one six, | five five five, | zero one four two.", "No, that's all. Thank you, goodbye."]
 THINKING = 0.9  # seconds
-QUIET = b"\xff" * 160  # 20 ms of silence
-BYTES_PER_SECOND = 8000
+RATE = BROWSER_RATE if "--browser" in sys.argv else PHONE_RATE  # bytes a second
+FRAME = RATE // 50  # 20 ms
+QUIET = b"\xff" * FRAME
+BYTES_PER_SECOND = RATE
 SLOW = 6  # seconds
 
 
@@ -64,8 +75,8 @@ class Caller:
     async def microphone(self):
         at = time.monotonic()
         while not self.over:
-            sound = bytes(self.speech[:160])
-            del self.speech[:160]
+            sound = bytes(self.speech[:FRAME])
+            del self.speech[:FRAME]
             self.says(event="media", media={"payload": base64.b64encode(sound + QUIET[len(sound):]).decode()})
             at += 0.02
             await asyncio.sleep(max(0, at - time.monotonic()))
@@ -90,7 +101,7 @@ class Hooks:
     async def start(self, call, parameters, transcript):
         self.transcript = transcript
         prompt = receptionist_prompt("", HOURS, "America/Toronto", now_ms(), agent_name(DEFAULT_VOICE))
-        settings = receptionist_settings(prompt, greeting_for(None, agent_name(DEFAULT_VOICE)))
+        settings = receptionist_settings(prompt, greeting_for(None, agent_name(DEFAULT_VOICE)), rate=RATE)
         settings["agent"]["listen"]["provider"] = self.listen or settings["agent"]["listen"]["provider"]
         return settings, {"call": call}
 
@@ -139,7 +150,7 @@ async def spoken(http, key, line):
     """A line as phone sound, with the pauses in it."""
     parts = []
     for part in line.split("|"):
-        r = await http.post("https://api.deepgram.com/v1/speak?model=aura-2-orion-en&encoding=mulaw&sample_rate=8000&container=none",
+        r = await http.post(f"https://api.deepgram.com/v1/speak?model=aura-2-orion-en&encoding=mulaw&sample_rate={RATE}&container=none",
                             headers={"Authorization": f"Token {key}"}, json={"text": part.strip()})
         parts.append(r.raise_for_status().content)
     return (QUIET * int(THINKING * 50)).join(parts)

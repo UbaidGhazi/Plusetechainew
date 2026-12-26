@@ -209,8 +209,12 @@ LISTEN = {"type": "deepgram", "model": "flux-general-en", "version": "v2", "keyt
           "eot_threshold": 0.85, "eager_eot_threshold": 0.5}
 
 
-def receptionist_settings(prompt, greeting, model=None, voice=DEFAULT_VOICE):
-    """Deepgram Voice Agent settings for one call (phone audio: μ-law 8 kHz both ways)."""
+PHONE_RATE = 8000
+BROWSER_RATE = 16_000  # the admin's test phone: clearer than a phone line, and still light on the internet
+
+
+def receptionist_settings(prompt, greeting, model=None, voice=DEFAULT_VOICE, rate=PHONE_RATE):
+    """Deepgram Voice Agent settings for one call (μ-law both ways, 8 kHz on a phone line)."""
 
     def think(provider):
         return {"provider": {**provider, "temperature": 0.4}, "prompt": prompt, "functions": RECEPTIONIST_FUNCTIONS}
@@ -220,8 +224,8 @@ def receptionist_settings(prompt, greeting, model=None, voice=DEFAULT_VOICE):
         "tags": ["deskavo-receptionist"],
         "mip_opt_out": True,  # callers' audio is not used to train Deepgram's models
         "audio": {
-            "input": {"encoding": "mulaw", "sample_rate": 8000},
-            "output": {"encoding": "mulaw", "sample_rate": 8000, "container": "none"},
+            "input": {"encoding": "mulaw", "sample_rate": rate},
+            "output": {"encoding": "mulaw", "sample_rate": rate, "container": "none"},
         },
         "agent": {
             "listen": {"provider": LISTEN},

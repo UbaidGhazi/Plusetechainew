@@ -361,8 +361,9 @@ async def billing(request: Request, caller: _screen("billing")):
     for s in subscriptions:
         used = _first(usage, s["businessId"])
         items.append({**{k: v for k, v in s.items() if k != "allowances"}, "cycleStart": used["cycleStart"], "cycleEnd": used["cycleEnd"]})
-    internal = account.pop("internal")
-    account["cardAvailable"] = bool(request.app.state.payments and account["monthlyCents"] and not internal)
+    internal, payments = account.pop("internal"), request.app.state.payments
+    account["cardAvailable"] = bool(payments and account["monthlyCents"] and not internal)
+    account["cardTest"] = bool(payments and not payments.live)
     return {"account": account, "items": items,
             "plans": [{k: p[k] for k in ("code", "name", "monthlyCents", "setupCents")} for p in LIVE_PLANS],
             "requests": await _requests(db, tenant, ["plan_change", "cancellation"])}

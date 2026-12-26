@@ -30,13 +30,14 @@ export function stopSpeaking() {
 
 /**
  * Listen for one phrase. Returns stop(). onText gets the words; onError gets a short reason
- * ('denied', 'no-speech' or 'failed'); onEnd always runs last.
+ * ('denied', 'no-speech' or 'failed'); onEnd always runs last, with how long it listened (ms).
  */
 export function listenOnce({ onText, onError, onEnd }) {
   const R = Recognition()
+  const since = Date.now()
   if (!R) {
     onError?.('failed')
-    onEnd?.()
+    onEnd?.(0)
     return () => {}
   }
   const rec = new R()
@@ -48,12 +49,12 @@ export function listenOnce({ onText, onError, onEnd }) {
     if (text) onText(text)
   }
   rec.onerror = (e) => onError?.(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'denied' : e.error === 'no-speech' ? 'no-speech' : 'failed')
-  rec.onend = () => onEnd?.()
+  rec.onend = () => onEnd?.(Date.now() - since)
   try {
     rec.start()
   } catch {
     onError?.('failed')
-    onEnd?.()
+    onEnd?.(0)
   }
   return () => rec.abort()
 }

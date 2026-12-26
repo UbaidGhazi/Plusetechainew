@@ -13,6 +13,7 @@ import uuid
 
 import httpx
 
+from . import plan_emails
 from .accounts import latest_plan
 from .activity import log_activity
 from .background import error_code, log
@@ -49,6 +50,7 @@ class Payments:
         self.db, self.http, self.key, self.webhook_secret = db, http, key, webhook_secret
         self.app_url, self.tax = app_url.rstrip("/"), tax
         self.live = "_live_" in key
+        self.plan_mailer = None  # plan_emails.PlanMailer, when emails are on (main.py)
 
     async def _call(self, method, path, data=None, once=None):
         """once: the same key twice makes one thing, not two."""
@@ -96,9 +98,10 @@ class Payments:
         if r["status"] != "pending" or r["paid_at"]:
             raise ApiError(409, message="This request is already paid or decided. Contact Deskavo if you need help.")
         plan = await latest_plan(self.db, r["plan_code"])
+        done = f"/signup?paid={r['ref']}{'&email=1' if self.plan_mailer else ''}{'' if self.live else '&test=1'}"
         return await self._checkout(now, request_id, r["business_name"], r["plan_code"], plan["monthly_cents"], plan["setup_cents"],
                                     {"customer_email": r["contact_email"]}, {"kind": "plan_request"},
-                                    f"/signup?paid={r['ref']}", f"/signup?plan={r['plan_code']}")
+                                    done, f"/signup?plan={r['plan_code']}")
 
     async def _checkout(self, now, reference, name, plan_code, monthly, setup, customer, metadata, done, back):
         plan = (plan_by_code(plan_code) or {}).get("name", "plan")
@@ -188,7 +191,10 @@ class Payments:
             if not r["stripe_subscription_id"]:
                 await tx.query("update plan_requests set stripe_customer_id = $2, stripe_subscription_id = $3, paid_at = now() where id = $1",
                                [request, session.get("customer"), subscription])
+                await plan_emails.enqueue(tx, request, session.get("amount_total"), not self.live)
                 await log_activity(tx, "plan_request.paid", **about)
+        if self.plan_mailer:
+            self.plan_mailer.kick()
         if r["tenant_id"]:
             await self._keep(r["tenant_id"], session)
 

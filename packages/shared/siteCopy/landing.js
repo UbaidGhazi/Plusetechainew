@@ -363,7 +363,7 @@ export const TRUST = {
         'Monthly prices in Canadian dollars, before tax, plus a one-time setup fee where the plan has one.',
         'Each plan has a monthly allowance. We let you know at 80%, and unused allowance does not roll over.',
         'Nothing is charged automatically when you reach your allowance: each plan says what happens at its limit.',
-        'You do not pay online. You request a plan, and we confirm the details with you before it starts.',
+        'You pay online, on Stripe’s page. You request a plan, and we confirm the details with you before it starts.',
         'To change or cancel a plan, contact us. Cancellation terms are confirmed with you before your plan starts.',
       ],
       link: { href: '/pricing', label: 'See plans and limits' },

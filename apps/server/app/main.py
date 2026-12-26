@@ -27,6 +27,7 @@ from .errors import error_body, register_error_handlers
 from .faq_chat import answer_faq
 from .keypad_line import KeypadLine
 from .notifications import Notifier
+from .plan_emails import PlanMailer
 from .routes import (
     account,
     admin_accounts,
@@ -67,7 +68,8 @@ class Settings:
     transcriber: Any = None  # writes down voice messages
     notification_sender: Any = None
     lead_mailer: Any = None
-    account_sender: Any = None  # sends invitations and password resets (lead_emails.SmtpSender or PreviewSender)
+    account_sender: Any = None  # sends invitations, password resets and payment confirmations (lead_emails.SmtpSender or PreviewSender)
+    team_email: str | None = None  # gets the alert when a plan is paid
     payments: Any = None  # payments.Payments; None: no card payments, invoices by hand
     app_url: str = "http://localhost:5173"  # the website, for links in emails
     demo_sign_in: tuple | None = None  # (password, authenticator secret) for people without their own; local development only
@@ -145,6 +147,10 @@ def build_app(settings: Settings | None = None) -> FastAPI:
     state.notifier = Notifier(settings.db, settings.notification_sender, settings.now)
     state.lead_mailer = settings.lead_mailer
     state.payments = settings.payments
+    state.plan_mailer = None
+    if settings.payments and settings.account_sender:
+        state.plan_mailer = settings.payments.plan_mailer = PlanMailer(settings.db, settings.account_sender, settings.team_email,
+                                                                       settings.app_url, settings.now)
     state.knowledge = Knowledge(settings.db, settings.site_embeddings)
     state.agent_outbox = AgentOutbox(settings.db, state.notifier, state.lead_mailer, settings.now)
     register_error_handlers(app, lambda response, name: clear_cookie(response, name, settings.secure_cookies))

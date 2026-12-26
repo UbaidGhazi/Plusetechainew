@@ -15,7 +15,9 @@ from .bridge import open_deepgram
 from .call_leads import PhoneCall
 from .numbers import callback_number
 from .receptionist import (
+    BROWSER_RATE,
     DEFAULT_VOICE,
+    PHONE_RATE,
     VOICE_KEYS,
     agent_name,
     greeting_for,
@@ -192,7 +194,8 @@ class Receptionist:
         transcript.extend(so_far)
         prompt = receptionist_prompt(await self._facts_text(), b["hours"], b["time_zone"], self.now(), name,
                                      sees_number=bool(callback_number(caller)), so_far=so_far)
-        return receptionist_settings(prompt, greeting_for(resume, name), self.settings.model, model), PhoneCall(
+        rate = BROWSER_RATE if payload.get("t") else PHONE_RATE
+        return receptionist_settings(prompt, greeting_for(resume, name), self.settings.model, model, rate), PhoneCall(
             call_sid=sid, business_id=self.business_id, caller=caller, time_zone=b["time_zone"], hours=b["hours"], started_at=self.now(),
             test=bool(payload.get("t")), can_transfer=bool(self.can_take_calls and self.settings.staff_number),
             second_try=resume == "dropped", account_sid=payload.get("a"), voice=voice)

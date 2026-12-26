@@ -86,6 +86,7 @@ function CardPayment({ account, paid }) {
           <p className="text-text">
             Pay by card: {formatCad(account.monthlyCents)} a month{setup ? ` and ${formatCad(setup)} setup, once` : ''}, before tax. You pay on Stripe’s secure page; Deskavo never sees your card number.
           </p>
+          {account.cardTest && <p className="mt-2 text-due-ink">Test mode: no real money is taken. Use card 4242 4242 4242 4242.</p>}
           <Button className="mt-3" loading={page.isPending} onClick={() => open('checkout')}>
             Pay by card
           </Button>

@@ -40,9 +40,10 @@ describe('paying for a plan', () => {
   it('asks for the card after the form and opens Stripe’s page', async () => {
     const assign = vi.fn()
     vi.stubGlobal('location', { ...window.location, href: window.location.href, assign })
-    const user = await send({ reference: 'PR-000007', pay: '7b0c1f0e-3a55-4b06-9f0e-0a8f5f3b1c11' })
+    const user = await send({ reference: 'PR-000007', pay: '7b0c1f0e-3a55-4b06-9f0e-0a8f5f3b1c11', test: true })
     expect(await screen.findByRole('heading', { level: 1, name: 'Last step: payment' }, { timeout: 10_000 })).toBeInTheDocument()
     expect(screen.getByText(/C\$79 a month and C\$149 setup, once, before tax/)).toBeInTheDocument()
+    expect(screen.getByText(/No real money is taken/)).toHaveTextContent('Test mode.')
     server.use(http.post('*/api/plan-requests/:id/checkout', () => HttpResponse.json({ error: { code: 'x', message: 'Try later.' } }, { status: 503 })))
     await user.click(screen.getByRole('button', { name: 'Pay by card' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Try later.')
@@ -52,9 +53,11 @@ describe('paying for a plan', () => {
   }, 30_000)
 
   it('says thank you after paying, and only takes the request where card payments are off', async () => {
-    show('/signup?paid=PR-000007')
+    show('/signup?paid=PR-000007&email=1&test=1')
     expect(screen.getByRole('heading', { level: 1, name: /your payment went through/ })).toBeInTheDocument()
     expect(screen.getByText('PR-000007')).toBeInTheDocument()
+    expect(screen.getByText(/within 24 business hours\. A confirmation/)).toBeInTheDocument()
+    expect(screen.getByText(/No money was taken/)).toBeInTheDocument()
   })
 
   it('without card payments the request is all there is', async () => {

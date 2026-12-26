@@ -28,7 +28,7 @@ from ..activity import log_activity
 from ..agents.phone import phones
 from ..agents.phone.bridge import Bridge
 from ..agents.phone.call import STREAM_PATH
-from ..agents.phone.receptionist import VOICE_CHOICES, VOICE_KEYS
+from ..agents.phone.receptionist import BROWSER_RATE, VOICE_CHOICES, VOICE_KEYS
 from ..auth.guard import Caller, guard
 from ..background import error_code, log
 from ..errors import ApiError
@@ -154,7 +154,7 @@ async def test_call(request: Request, _: Admin):
     receptionist = request.app.state.receptionist
     if not receptionist:
         raise _off()
-    return {"token": receptionist.test_token(), "path": STREAM_PATH}
+    return {"token": receptionist.test_token(), "path": STREAM_PATH, "rate": BROWSER_RATE}
 
 
 @router.get("/api/admin/voice/calls")

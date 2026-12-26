@@ -89,7 +89,7 @@ describe('demo agent: one question, many ways of asking', () => {
 })
 
 describe('demo agent: outside Deskavo', () => {
-  it.each(['tell me a joke', 'wats 2+2', 'who is best cricketer', 'do you like pizza', 'asdf qwerty'])('declines "%s"', (q) => {
+  it.each(['wats 2+2', 'who won the election', 'who is best cricketer', 'do you like pizza', 'asdf qwerty'])('declines "%s"', (q) => {
     expect(ask(q)).toEqual(['offtopic'])
   })
 
@@ -100,7 +100,7 @@ describe('demo agent: outside Deskavo', () => {
   })
 
   it('never answers with a pass-it-on line, and stops after the third off-topic question', () => {
-    const r = talk('tell me a joke', 'weather today', 'who won the match')
+    const r = talk('wats 2+2', 'do you like pizza', 'who won the match')
     expect(r.map((x) => x.ids[0])).toEqual(['offtopic', 'offtopic', 'offtopic-again'])
     expect(Object.values(LINES).map((l) => (typeof l.text === 'string' ? l.text : '')).join(' ')).not.toMatch(/Good question/)
   })
@@ -311,7 +311,7 @@ describe('demo agent: reading messy text', () => {
 })
 
 // Added 23 Dec 2026: the demo sells the way the agent on the real number does.
-const INDUSTRY_KEYS = ['clinic', 'salon', 'realestate', 'auto', 'restaurant', 'trades', 'cleaning', 'travel', 'professional', 'sports', 'retail', 'other']
+const INDUSTRY_KEYS = ['clinic', 'salon', 'realestate', 'auto', 'restaurant', 'trades', 'cleaning', 'travel', 'professional', 'sports', 'education', 'hotel', 'events', 'retail', 'other']
 const spoken = (id) => voiceText(id, 'Trisha')
 
 describe('demo agent: every kind of business, start to finish', () => {
@@ -392,6 +392,41 @@ describe('demo agent: careful answers', () => {
 
   it('asks one question at a time', () => {
     for (const id of Object.keys(LINES)) if (!id.startsWith('book-')) expect(spoken(id).split('?').length - 1, id).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('demo agent: talks like a person', () => {
+  const TALK = [
+    [['how are you', 'I am good thanks, how about you?', 'I run a dental clinic'], [['hello'], ['fine'], ['biz-clinic']]],
+    [['hi, how are you doing today', 'not bad', 'tell me about your business'], [['hello'], ['fine'], ['what']]],
+    [['nice to meet you', 'can you hear me', 'one moment please', 'where are you from'], [['meet'], ['hear'], ['wait'], ['from']]],
+    [['tell me a joke', 'how old are you', 'whats the weather', 'you are very nice'], [['joke'], ['age'], ['weather'], ['compliment']]],
+    [['I have a question', 'why should I use it', 'I don’t understand', 'interesting'], [['askme'], ['benefit'], ['simple'], ['glad']]],
+    [['I sell furniture', 'people ask about delivery'], [['biz-other'], ['ask-now']]],
+    [['I own a hotel'], [['biz-hotel']]],
+    [['we do wedding photography'], [['biz-events']]],
+    [['I have a tutoring center'], [['biz-education']]],
+    [['do you like pizza', 'yes'], [['offtopic'], ['benefit']]],
+  ]
+  it.each(TALK)('%j', (said, ids) => {
+    expect(talk(...said).map((r) => r.ids)).toEqual(ids)
+  })
+
+  it('says the last answer again, also in the middle of a booking', () => {
+    expect(talk('how much is it', 'sorry?')[1].ids).toEqual(['repeat', 'price'])
+    const r = talk('book an appointment for a haircut', 'say that again please')
+    expect(r[1].ids).toEqual(['repeat', ...r[0].ids])
+    expect(r[1].ctx.awaiting).toBe(r[0].ctx.awaiting)
+  })
+
+  it('keeps its own question open during small talk, and follows a change of business', () => {
+    const r = talk('I have a salon', 'can you hear me', 'mostly bookings', 'actually I run a restaurant')
+    expect(r.map((x) => x.ids)).toEqual([['biz-salon'], ['hear'], ['ask-now'], ['biz-restaurant']])
+  })
+
+  it('still puts an emergency and a goodbye first', () => {
+    expect(ask('nice to meet you, bye')).toEqual(['bye'])
+    expect(ask('this is an emergency, can you hear me')).toEqual(['emergency'])
   })
 })
 

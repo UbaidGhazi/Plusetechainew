@@ -7,18 +7,22 @@ import { canListen, listenOnce } from './speech.js'
 
 // The free voice demo on /demos: a 3D carousel of Deskavo's four voices, run like a phone call.
 // One tap starts the call: the voice says hello, then listens, answers and listens again, until the
-// visitor taps End call or says goodbye (after two silences, answer buttons take over). The browser turns speech into text and
+// visitor taps End call or says goodbye. Nothing has to be tapped or read: when the visitor goes quiet the
+// voice asks if they are still there, and later ends the call. The browser turns speech into text and
 // the demo agent (packages/shared/siteCopy/demoAgent.js) picks the answer, remembering the business
 // and a booking in progress; the answer plays as clips recorded once in that voice (public/demo-voice,
 // scripts/record-demo-voices.js). No AI or speech service is called by Deskavo, so a call costs
-// nothing. A finished booking shows as a demo card (never saved). Without speech recognition
-// (e.g. Safari), answer buttons stand in; they also appear when the browser hears nothing for a
-// while (iPhone recognition is unreliable). One audio element is unlocked by the Start call tap and
+// nothing. A finished booking shows as a demo card (never saved). Only where the browser cannot listen
+// (no speech recognition, or it stops at once each time) answer buttons stand in. One audio element is unlocked by the Start call tap and
 // reused for every clip, because iPhone browsers only play sound started by a tap.
 
 const clip = (voice, id) => `/demo-voice/${voice}/${id}.mp3`
-const QUIET_LIMIT = 2 // silences in a row before answer buttons take over
-const TAP_AFTER_MS = 8000 // listening this long without words shows answer buttons
+// What the voice does after so many silences in a row (the browser gives up listening after about 8 seconds).
+const ASK_AFTER = 2
+const LEAVE_AFTER = 5
+// A browser whose recognition ends this soon, this often, without a word, cannot listen.
+const TOO_SOON_MS = 1500
+const TOO_SOON_LIMIT = 3
 
 export function VoiceDemo() {
   const [index, setIndex] = useState(0)
@@ -29,18 +33,16 @@ export function VoiceDemo() {
   const [card, setCard] = useState(null)
   const [draft, setDraft] = useState(null) // the request filling in, shown while the voice asks
   const [chips, setChips] = useState(CHIPS.start)
-  const [taps, setTaps] = useState(false)
-  const tapTimer = useRef(null)
+  const [taps, setTaps] = useState(false) // the browser turned out not to listen
   const audio = useRef(null)
   const stopListening = useRef(null)
-  const call = useRef({ on: false, quiet: 0 })
+  const call = useRef({ on: false, quiet: 0, tooSoon: 0 })
   const memory = useRef(newConversation())
   const voice = VOICES[index]
   const listenable = canListen()
 
   function endCall() {
-    call.current = { on: false, quiet: 0 }
-    clearTimeout(tapTimer.current)
+    call.current = { on: false, quiet: 0, tooSoon: 0 }
     audio.current?.pause()
     stopListening.current?.()
     setInCall(false)
@@ -52,13 +54,11 @@ export function VoiceDemo() {
     if (!call.current.on || !listenable) return setState('idle')
     setState('listening')
     let heard = false
-    clearTimeout(tapTimer.current)
-    tapTimer.current = setTimeout(() => setTaps(true), TAP_AFTER_MS)
     stopListening.current = listenOnce({
       onText: (text) => {
         heard = true
-        clearTimeout(tapTimer.current)
         call.current.quiet = 0
+        call.current.tooSoon = 0
         answer(text)
       },
       onError: (why) => {
@@ -67,12 +67,19 @@ export function VoiceDemo() {
           endCall()
         }
       },
-      onEnd: () => {
+      onEnd: (listened) => {
         if (heard || !call.current.on) return
+        if (listened < TOO_SOON_MS) {
+          call.current.tooSoon += 1
+          if (call.current.tooSoon < TOO_SOON_LIMIT) return listen()
+          setTaps(true) // the visitor answers by tapping (or ends the call)
+          setNote(FREE_DEMOS.noSpeech)
+          return setState('idle')
+        }
         call.current.quiet += 1
-        if (call.current.quiet < QUIET_LIMIT) return listen()
-        clearTimeout(tapTimer.current)
-        setTaps(true) // stop listening; the visitor answers by tapping (or ends the call)
+        if (call.current.quiet === ASK_AFTER) return play(['still-there'])
+        if (call.current.quiet >= LEAVE_AFTER) return play(['still-bye'], true)
+        listen()
       },
     })
   }
@@ -80,7 +87,6 @@ export function VoiceDemo() {
   /** Say the lines one after another, then listen again (or hang up after goodbye). */
   function play(ids, end = false) {
     stopListening.current?.()
-    clearTimeout(tapTimer.current)
     audio.current?.pause()
     setSaid(`${voice.name}: ${ids.map((id) => voiceText(id, voice.name)).join(' ')}`)
     setState('speaking')
@@ -90,6 +96,7 @@ export function VoiceDemo() {
       const a = audio.current ?? new Audio()
       audio.current = a
       a.src = clip(voice.key, ids[i])
+      if (i + 1 < ids.length) new Audio(clip(voice.key, ids[i + 1])).preload = 'auto' // no wait between two lines
       a.onended = () => next(i + 1)
       a.onerror = () => next(i + 1)
       try {
@@ -112,7 +119,7 @@ export function VoiceDemo() {
 
   function startCall() {
     setNote(listenable ? null : FREE_DEMOS.noSpeech)
-    call.current = { on: true, quiet: 0 }
+    call.current = { on: true, quiet: 0, tooSoon: 0 }
     memory.current = newConversation()
     setCard(null)
     setDraft(null)
