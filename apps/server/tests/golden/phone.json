@@ -528,9 +528,8 @@
    "think": [
     {
      "provider": {
-      "type": "google",
-      "model": "gemini-3.5-flash-lite",
-      "temperature": 0.4
+      "type": "open_ai",
+      "model": "gpt-5.4-mini"
      },
      "prompt": "p",
      "functions": [

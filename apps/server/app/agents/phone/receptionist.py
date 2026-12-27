@@ -27,11 +27,12 @@ VOICE_CHOICES = [
     ]
 ]
 VOICE_KEYS = [v["key"] for v in VOICE_CHOICES]
-# Deepgram runs both models. The same Gemini on our own key waited 5 seconds or failed with "high demand" on real
-# calls (22 Dec 2026); through Deepgram it answered in about 1.2 seconds.
-DEFAULT_THINK_MODEL = "gemini-3.5-flash-lite"
+# Deepgram runs both models: on our own key Gemini waited 5 seconds or failed with "high demand" on real calls (22 Dec 2026).
+# gpt-6-luna, the website's model, is refused there together with functions (28 Dec 2026), and the backup then answers
+# every turn without anyone noticing: after a change, look for THINK_REQUEST_FAILED in voice_check.py.
+DEFAULT_THINK_MODEL = "gpt-5.4-mini"
 # Answers a turn when the first model fails; another company's, so one outage does not end a call.
-BACKUP_THINK = {"type": "anthropic", "model": "claude-haiku-4-5"}
+BACKUP_THINK = {"type": "anthropic", "model": "claude-haiku-4-5", "temperature": 0.4}
 # How the voices say the name (Deepgram's inline IPA): DESK-uh-voh.
 DESKAVO_SPOKEN = r'\{"word": "Deskavo", "pronounce": "dˈɛskəvoʊ"\}'
 MAX_KNOWLEDGE_CHARS = 18_000  # keeps every turn quick; the most useful passages come first
@@ -258,8 +259,12 @@ BROWSER_RATE = 16_000  # the admin's test phone: clearer than a phone line, and 
 def receptionist_settings(prompt, greeting, model=None, voice=DEFAULT_VOICE, rate=PHONE_RATE):
     """Deepgram Voice Agent settings for one call (μ-law both ways, 8 kHz on a phone line)."""
 
+    model = model or DEFAULT_THINK_MODEL
+    # The newer OpenAI models do not take a temperature.
+    first = {"type": "open_ai", "model": model} if model.startswith("gpt-") else {"type": "google", "model": model, "temperature": 0.4}
+
     def think(provider):
-        return {"provider": {**provider, "temperature": 0.4}, "prompt": prompt, "functions": functions()}
+        return {"provider": provider, "prompt": prompt, "functions": functions()}
 
     return {
         "type": "Settings",
@@ -272,7 +277,7 @@ def receptionist_settings(prompt, greeting, model=None, voice=DEFAULT_VOICE, rat
         "agent": {
             "listen": {"provider": LISTEN},
             # Tried in this order on every turn.
-            "think": [think({"type": "google", "model": model or DEFAULT_THINK_MODEL}), think(BACKUP_THINK)],
+            "think": [think(first), think(BACKUP_THINK)],
             "speak": {"provider": {"type": "deepgram", "model": voice}},
             "greeting": greeting,
         },

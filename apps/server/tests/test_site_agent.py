@@ -19,6 +19,7 @@ from app.agents.models import (
     models_from_env,
     summary_model_from_env,
 )
+from app.agents.phone.receptionist import receptionist_settings
 from app.agents.site.agent import FileSummary, SiteAgent
 from app.agents.site.knowledge import Knowledge, KnowledgeError, deskavo_items, ensure_local_knowledge, split_text
 from app.agents.site.outbox import MAX_ATTEMPTS, AgentOutbox, lead_summary
@@ -28,6 +29,7 @@ from app.agents.transcribe import FirstThatWorks, GeminiTranscriber, GroqTranscr
 from app.auth.guard import Rate
 from app.background import settle
 from app.clock import iso
+from app.faq_chat import ai_faq_answer
 from app.lead_emails import LeadMailer, PreviewSender
 from app.shared import DATA
 
@@ -515,3 +517,35 @@ def test_ai_is_used_only_when_switched_on():
 
 def test_times_in_these_tests_are_what_they_say():
     assert iso(MONDAY) == "2026-12-21T20:00:00.000Z"
+
+
+async def test_an_ai_only_chooses_among_the_approved_answers():
+    faqs = [{"question": "What are your opening hours?", "answer": "9 to 5."}, {"question": "Where are you located?", "answer": "12 Main Street."}]
+    asked = []
+
+    class Chooses:
+        def __init__(self, number):
+            self.number = number
+
+        async def generate(self, system, input, schema, max_output_tokens):
+            asked.append(input)
+            if self.number is None:
+                raise AiError("down")
+            return schema(number=self.number)
+
+    assert await ai_faq_answer(Chooses(2))("wher r u", faqs) == "12 Main Street."
+    assert asked[0]["message"] == "wher r u" and [q["number"] for q in asked[0]["approved"]] == [1, 2]
+    for none_of_them in (0, 3, -1):
+        assert await ai_faq_answer(Chooses(none_of_them))("hello", faqs) is None
+    # The AI is down: the words decide.
+    assert await ai_faq_answer(Chooses(None))("your opening hours", faqs) == "9 to 5."
+    # Prices and advice go to a person, without asking the AI.
+    asked.clear()
+    assert await ai_faq_answer(Chooses(1))("how much is it", faqs) is None and not asked
+
+
+def test_the_phone_agent_names_the_company_of_its_model():
+    for model, company in ((None, "open_ai"), ("gpt-4.1-mini", "open_ai"), ("gemini-3.5-flash-lite", "google")):
+        first, backup = receptionist_settings("p", "g", model)["agent"]["think"]
+        assert first["provider"]["type"] == company and ("temperature" in first["provider"]) == (company == "google")
+        assert backup["provider"]["type"] == "anthropic"

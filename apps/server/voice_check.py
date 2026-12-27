@@ -4,7 +4,7 @@ A made-up caller (a Deepgram voice), who also stops to think in the middle of a 
 bridge as a phone call. It prints what was said, how long each answer took and how often the agent spoke over the caller. It
 exits 1 when an answer is missing or slow, or the agent speaks over the caller more than once a call. No phone number and no
 database: nothing is saved. A call takes about two minutes and is billed by Deepgram like a real one. --browser: with the clearer
-sound of the admin's test phone.
+sound of the admin's test phone. VOICE_AGENT_MODEL and AGENT_PACK work as on the server.
 """
 
 import asyncio
@@ -17,6 +17,7 @@ import time
 import httpx
 
 from app.__main__ import read_env_file, run, set_up_logs
+from app.agents import pack
 from app.agents.phone.bridge import Bridge, open_deepgram
 from app.agents.phone.receptionist import (
     BROWSER_RATE,
@@ -101,7 +102,8 @@ class Hooks:
     async def start(self, call, parameters, transcript):
         self.transcript = transcript
         prompt = receptionist_prompt("", HOURS, "America/Toronto", now_ms(), agent_name(DEFAULT_VOICE))
-        settings = receptionist_settings(prompt, greeting_for(None, agent_name(DEFAULT_VOICE)), rate=RATE)
+        settings = receptionist_settings(prompt, greeting_for(None, agent_name(DEFAULT_VOICE)),
+                                         os.environ.get("VOICE_AGENT_MODEL"), rate=RATE)
         settings["agent"]["listen"]["provider"] = self.listen or settings["agent"]["listen"]["provider"]
         return settings, {"call": call}
 
@@ -160,6 +162,7 @@ async def main():
     set_up_logs()
     if "--env-file" in sys.argv:
         read_env_file(sys.argv[sys.argv.index("--env-file") + 1])
+    pack.switch(os.environ.get("AGENT_PACK"))
     key = os.environ["DEEPGRAM_API_KEY"]
     calls = int(sys.argv[-1]) if sys.argv[-1].isdigit() else 1
     async with httpx.AsyncClient(timeout=30) as http:

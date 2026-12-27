@@ -13,6 +13,7 @@ import pytest
 
 from app.__main__ import MAIL_PREVIEW, jobs, phone_agent_from_env, read_env_file, settings_from_env
 from app.agents.phone.phones import Telnyx, Twilio
+from app.faq_chat import answer_faq
 from app.main import build_app
 from demo import database
 
@@ -50,6 +51,7 @@ async def test_settings_and_jobs(db):
            "LEAD_ALERT_EMAIL": "team@a.test", "SMTP_USER": "u", "SMTP_PASS": "p", "SITE_AGENT_AI": "gemini", "GEMINI_API_KEY": "g"}
     s = settings_from_env(env, db, None)
     assert s.secure_cookies and not s.skip_codes and s.demo_sign_in is None and s.trust_proxy == 1 and s.allowed_origins == ("https://a.test",)
+    assert s.faq_answer is not answer_faq and settings_from_env({**env, "SITE_AGENT_AI": ""}, db, None).faq_answer is answer_faq
     assert s.site_chat and not s.whatsapp_chat and s.lead_mailer.sender.name == "smtp" == s.account_sender.name
     for _, work, _what in jobs(build_app(s).state):
         await work()

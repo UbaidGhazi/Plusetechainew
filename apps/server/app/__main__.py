@@ -22,6 +22,7 @@ from .agents.phone.phones import Telnyx, Twilio
 from .agents.transcribe import transcriber_from_env
 from .auth.guard import Rate
 from .db import migrate, open_db
+from .faq_chat import ai_faq_answer, answer_faq
 from .lead_emails import LeadMailer, sender_from_env
 from .main import Settings, build_app
 from .payments import payments_from_env
@@ -105,6 +106,7 @@ def settings_from_env(env, db, http):
         rates=rates,
         business_id=env["INQUIRY_BUSINESS_ID"],
         site_chat=site_chat, site_embeddings=site_embeddings,
+        faq_answer=ai_faq_answer(site_chat) if site_chat else answer_faq,
         whatsapp_chat=whatsapp_chat, whatsapp_embeddings=whatsapp_embeddings,
         whatsapp_secret=env.get("WHATSAPP_WEBHOOK_SECRET") or None,
         voice_events_secret=env.get("VOICE_WEBHOOK_SECRET") or None,
