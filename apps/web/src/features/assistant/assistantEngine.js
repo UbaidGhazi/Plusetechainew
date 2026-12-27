@@ -16,7 +16,7 @@ export const ASSISTANT_COPY = {
   handoff: 'I can’t answer that from our approved answers, so a person from our team will follow up. Request a demo and leave your details.',
   limit: 'That’s the most I can answer in one chat. Request a demo and a person will follow up.',
   file: 'I couldn’t open that file just now. Tell me in a few words what it shows and I’ll help from there.',
-  privacy: 'AI writes these replies: what you type, say or attach may be sent to Google or Groq. Files and recordings are not saved. Please don’t share health or payment details.',
+  privacy: 'AI writes these replies: what you type, say or attach may be sent to OpenAI, Google or Groq. Files and recordings are not saved. Please don’t share health or payment details.',
   mic: 'Your browser may send your voice to its own speech service to turn it into text.',
 }
 

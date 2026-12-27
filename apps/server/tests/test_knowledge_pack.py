@@ -115,8 +115,9 @@ def test_the_need_decides_the_service(text, service):
 async def test_a_restaurant_that_wants_marketing_hears_growthos_first(call, chat_with):  # noqa: F811
     reply = await (await chat_with())("Hi, I run a restaurant and want more awareness, marketing, event promotion and reservations.")
     assert "GrowthOS" in reply["text"] and "Lead Desk" not in reply["text"]
-    said = await call()("suggest_plan", channels=["phone"], goal="more_customers")
-    assert said.startswith("Recommend GrowthOS first")
+    known = {"business_kind": "a store", "business_name": "Harbour Books", "marketing_now": "word of mouth", "outcome": "new customers"}
+    said = await call()("suggest_plan", channels=["phone"], goal="more_customers", **known)
+    assert said.startswith("Recommend GrowthOS first") and "winning new customers and bringing past ones back" in said
     do = call()
     first, second = [await do("suggest_plan", channels=["phone"], goal="answer_customers") for _ in range(2)]
     assert first.count("GrowthOS") == 1 and "GrowthOS" not in second  # offered once a call
@@ -231,6 +232,77 @@ async def test_a_demo_needs_a_time_and_a_business_name_they_said(db, call):
     assert (await do("book_demo", **demo, caller_agreed=True)).startswith("Saved")
     [lead] = await leads_of(db, phone="0118")
     assert "Business: Harbour Grill" in lead["request"] and "Tuesday" in lead["request"]
+
+
+# ---------- a real call, tried again ----------
+
+
+def talk(do, *turns):
+    """What was said so far: "agent" and "caller" take turns, the agent first."""
+    do.call.heard.extend({"role": ("agent", "caller")[i % 2], "text": t} for i, t in enumerate(turns))
+
+
+async def test_marketing_is_recommended_only_after_four_questions(call):
+    do, given = call(), {}
+    for key, answer, asked in (("business_kind", "a book store", "What kind of business"),
+                               ("business_name", "Harbour Books", "name of your business"),
+                               ("marketing_now", "not specified", "bring in new customers today"), ("outcome", "new visitors", "What result")):
+        said = await do("suggest_plan", channels=[], goal="more_customers", **given)
+        assert "Do not recommend anything yet" in said and asked in said
+        given[key] = answer
+    # A caller who does not answer is not asked again.
+    assert (await do("suggest_plan", channels=[], goal="more_customers", **given)).startswith("Recommend GrowthOS first")
+
+
+async def test_no_price_is_brought_up_unasked(call):
+    do = call()
+    talk(do, "What would you like to improve?", "I would like to increase my brand awareness and outreach.")
+    assert "has not asked about a price" in await do("check_price", product="GrowthOS")
+    talk(do, "Would you like a consultation?", "How much is it?")
+    assert "No approved price" in await do("check_price", product="GrowthOS")
+
+
+async def test_the_same_call_again(db, call):
+    """A name corrected, a day the caller never chose, "Wednesday afternoon", and then a person after hours."""
+    do = call("+14165550119")
+    do.call.started_at = MONDAY
+    talk(do, "May I have your name, please?", "Sunday.", "How do you spell your first name?", "C o b e y.",
+         "Is the number you are calling from the best one to reach you on?", "Yes.")
+    demo = {"name": "Cobey", "business_name": "your store", "use_calling_number": True, "preferred_time": "tomorrow"}
+    assert "did not choose Sunday" in await do("book_demo", **{**demo, "preferred_time": "Sunday"})  # that was the name, heard wrong
+    said = await do("book_demo", **demo)
+    assert "The caller did not choose Tuesday" in said and "do not propose one" in said
+    talk(do, "Which day suits you?", "I'm available on Wednesday afternoon.")
+    demo["preferred_time"] = "Wednesday afternoon"
+    assert "what time on Wednesday" in await do("book_demo", **demo)
+    talk(do, "What time on Wednesday works for you?", "At 2 pm.")
+    demo["preferred_time"] = "Wednesday 2 pm"
+    assert "business_name is missing" in await do("book_demo", **demo)
+    first = await do("book_demo", **{**demo, "business_name": "Harbour Books"}, caller_agreed=True)
+    assert "Read this back once" in first and "with C as in cat" in first and "Harbour Books" in first and "2 pm" in first
+    assert "calling from" not in first  # they have just said yes to that
+    # Only the correction is said again, and what the AI leaves out is not lost.
+    fixed = await do("book_demo", name="Tobey", preferred_time="Wednesday 2 pm", caller_agreed=True)
+    assert "Say only what is new" in fixed and "T as in table" in fixed and "Harbour" not in fixed and "Wednesday" not in fixed
+    assert "do not read them again" in await do("book_demo", name="Tobey", preferred_time="Wednesday 2 pm", caller_agreed=False)
+    assert not await leads_of(db, phone="0119")
+    said = await do("book_demo", name="Tobey", preferred_time="Wednesday 2 p.m.", caller_agreed=True)
+    assert said.startswith("Saved") and "Do not say it is booked" in said
+    [lead] = await leads_of(db, phone="0119")
+    assert lead["contact_name"] == "Tobey" and "2 p" in lead["request"] and "Business: Harbour Books" in lead["request"]
+
+
+async def test_after_hours_a_message_keeps_what_was_said(db, call):
+    do = call("+14165550120")
+    do.call.hours = {"tue": {"open": "09:00", "close": "17:00"}}
+    talk(do, "Which day and time suits you?", "Tuesday at 2 pm. It is Tobey, from Harbour Books.")
+    await do("book_demo", name="Tobey", business_name="Harbour Books", use_calling_number=True, preferred_time="Tuesday 2 pm")
+    said = await do("transfer_to_human", reason="GrowthOS")
+    assert "closed now" in said and "already have their name" in said
+    assert (await do("take_message", reason="Wants to talk about GrowthOS", caller_agreed=True)).startswith("Saved")
+    [lead] = await leads_of(db, phone="0120")
+    assert lead["contact_name"] == "Tobey" and lead["next_action"] == "Call back" and lead["due_date"]
+    assert "Tuesday" in lead["request"] and "not confirmed yet" in lead["request"]
 
 
 # ---------- safety ----------

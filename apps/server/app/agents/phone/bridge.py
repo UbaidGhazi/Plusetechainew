@@ -18,7 +18,9 @@ transcript is kept in memory for hooks.ended and then dropped. All hooks are cor
   failed(context)                          what the caller hears when the agent cannot go on
   ended(context, transcript, reason)       after the call, once
 
-If the agent is slow to answer, it says it is checking (FILLERS), so the caller never hears a long silence. A call lasts at
+If the agent is slow to answer, it says it is checking (FILLERS). When nobody has said anything for a few seconds (the caller's
+words or the answer got lost, or the caller is waiting), it speaks up (MISSED, STILL_THERE); if even that brings nothing back, the
+connection to the agent is dead and the caller is put through to a fresh one (hooks.failed). A call lasts at
 most max_seconds: a minute before, the agent says time is nearly up; at the limit it says goodbye and the call ends. Keypad
 0 tells the agent the caller wants a person.
 """
@@ -41,11 +43,20 @@ WARN_BEFORE_SECONDS = 60
 GREETING_MAX_SECONDS = 15  # the caller is always heard again after this
 QUIET = b"\xff"  # mu-law silence
 FILLERS = ["One moment, please.", "Just a second, let me check."]
+MISSED = "Sorry, I missed that. Could you say it again, please?"
+STILL_THERE = "Are you still there? Take your time, I am listening."
+REFUSED = "INJECT_AGENT_MESSAGE"  # how the codes of Deepgram's warnings about a refused message begin
+MAX_NUDGES = 2  # in a row, without a word from the caller
 # Deepgram's inline pronunciation, \{"word": "X", "pronounce": "…"\}: the transcript keeps the word.
 PRONOUNCED = re.compile(r'\\?\{\s*"word":\s*"([^"]*)",\s*"pronounce":\s*"[^"]*"\s*\\?\}')
 TIME_NEARLY_UP = "Just so you know, we are nearly out of time on this call. Is there anything else I can quickly help you with?"
 TIME_UP = "We have reached the time limit for this call. Thank you for calling Deskavo, and goodbye."
 PRESSED_ZERO = "(The caller pressed 0 on the keypad: they want to talk to a person.)"
+
+
+def _is_speech(frame):
+    """Whether a piece of the caller's mu-law sound is loud enough to be someone talking (or a noise as loud as that)."""
+    return sum(b & 0x7F < 0x50 for b in frame) > len(frame) / 16
 
 
 @cache
@@ -78,11 +89,16 @@ class Bridge:
     """One call. phone: the phone company's socket (a Starlette WebSocket); open_agent() -> the agent's socket."""
 
     def __init__(self, phone, open_agent, hooks, url_parameters=None, keep_alive=8, hangup_timeout=10, filler_after=2.5, max_seconds=600,
-                 whole_greeting=False):
+                 whole_greeting=False, quiet_after=5):
         self.phone, self.open_agent, self.hooks = phone, open_agent, hooks
         self.url_parameters = url_parameters or {}
         self.keep_alive, self.hangup_timeout, self.filler_after, self.max_seconds = keep_alive, hangup_timeout, filler_after, max_seconds
         self.agent = self.context = self.settings = None  # settings hold the prompt: kept apart from what the hooks see
+        self.quiet_after = quiet_after
+        self.loud_at = 0  # when the caller last made a sound
+        self.agent_at = self.nudged_at = 0  # when the agent's socket last sent anything, and when we last asked it to speak up
+        self.owed = False  # the caller made a sound, and no answer to it has started
+        self.nudges, self.asked_at, self.slowest = 0, None, 0
         self.stream = {}  # streamSid, for a phone company that uses one
         self.started = self.ready = self.done = False
         self.after = None  # "hangup" | "transfer", run once the agent's last words have played
@@ -121,6 +137,39 @@ class Bridge:
         self.plays_until = max(self.plays_until, asyncio.get_running_loop().time()) + size / rate
         if self._in_greeting():
             self.greeting_ends = self.plays_until + 0.8
+        if not self.filler_playing:
+            self.owed = False
+            if self.asked_at:
+                self.slowest, self.asked_at = max(self.slowest, asyncio.get_running_loop().time() - self.asked_at), None
+        self._watch_silence()
+
+    def _watch_silence(self, wait=None):
+        """Starts the wait again: a caller who has just been asked something gets a little longer than one who waits for us."""
+        still_playing = max(0, self.plays_until - asyncio.get_running_loop().time())
+        self._later("quiet", still_playing + (wait or self.quiet_after * (1 if self.owed else 1.6)), self._quiet)
+
+    def _refused(self):
+        """Deepgram did not say our words, as someone was speaking."""
+        self.filler_playing = False
+        self.nudges = max(0, self.nudges - 1)
+        self._watch_silence(self.quiet_after / 3)
+
+    async def _quiet(self):
+        if self.done or self.after:
+            return
+        if self.agent_at < self.nudged_at:  # not even a refusal came back
+            await self._fail("agent_silent")
+            return
+        if self.nudges >= MAX_NUDGES:
+            return
+        self.owed = self.owed or self.loud_at > self.plays_until  # they did answer, but it was not heard (a short word)
+        if (heard := asyncio.get_running_loop().time() - self.loud_at) < self.quiet_after:
+            self._watch_silence(self.quiet_after - heard)  # they are talking: never spoken over
+            return
+        self.nudges, self.nudged_at = self.nudges + 1, asyncio.get_running_loop().time()
+        log.info("voice: the line was quiet, so the agent spoke up (%s)", "an answer was missing" if self.owed else "waiting for the caller")
+        self._watch_silence(self.quiet_after)
+        await self._say(MISSED if self.owed else STILL_THERE)
 
     def _later(self, name, seconds, work):
         """Runs work() after some seconds, unless the timer is stopped or started again first."""
@@ -163,7 +212,8 @@ class Bridge:
         if self.agent:
             start(self.agent.close(), "voice: closing the agent")
         if self.context:
-            log.info("voice: call ended (%s); the agent was interrupted %d times", self.ending or reason, self.interrupted)
+            log.info("voice: call ended (%s); the agent was interrupted %d times, its slowest answer took %.1f s",
+                     self.ending or reason, self.interrupted, self.slowest)
             start(self.hooks.ended(self.context, list(self.transcript), self.ending or reason), "voice: after-call work")
 
     async def _fail(self, reason):
@@ -233,6 +283,7 @@ class Bridge:
                 self._end_with(result["after"])
 
     async def _from_agent(self, data):
+        self.agent_at = asyncio.get_running_loop().time()
         if isinstance(data, bytes):
             self._stop("filler")
             self._playing(len(data))
@@ -251,7 +302,8 @@ class Bridge:
                 if not self._in_greeting():
                     now = asyncio.get_running_loop().time()
                     self.interrupted += now < self.plays_until
-                    self.plays_until = now
+                    self.plays_until, self.owed = now, True
+                    self._watch_silence()
                     await self._to_phone("clear")
             case "ConversationText":
                 caller = message.get("role") == "user"
@@ -260,7 +312,10 @@ class Bridge:
                     self.transcript.append({"role": "caller" if caller else "agent", "text": text})
                 if caller:  # they have finished a turn: if no answer starts soon, say something short
                     self._later("filler", self.filler_after, self._filler)
+                    self.nudges, self.owed, self.asked_at = 0, True, asyncio.get_running_loop().time()
+                    self._watch_silence()
             case "FunctionCallRequest":
+                self._stop("filler")  # it would only be said after the answer
                 start(self._function_calls(message.get("functions") or []), "voice: actions")
             case "FunctionCallCancelled":
                 self.cancelled.update(f.get("id") for f in message.get("functions") or [])
@@ -271,10 +326,12 @@ class Bridge:
                     # The phone company sends the mark back once the agent's last words have played to the caller.
                     await self._to_phone("mark", mark={"name": AFTER_MARK})
             case "InjectionRefused":
-                self.filler_playing = False
+                self._refused()
             case "Warning" | "Error" as kind:
                 code = message.get("code")
                 log.warning("voice: agent %s %s %s", kind.lower(), code or "", str(message.get("description") or "")[:160])
+                if str(code).startswith(REFUSED):
+                    self._refused()
                 if kind == "Error":
                     await self._fail(f"agent_error:{code or 'unknown'}")
 
@@ -322,6 +379,8 @@ class Bridge:
                 start(self._start(begin), "voice: call")
             case "media" if payload := (message.get("media") or {}).get("payload"):
                 frame = base64.b64decode(payload + "=" * (-len(payload) % 4))
+                if _is_speech(frame):
+                    self.loud_at = asyncio.get_running_loop().time()
                 if self._in_greeting():
                     frame = QUIET * len(frame)
                 if self.ready:

@@ -198,7 +198,7 @@ class Receptionist:
         return receptionist_settings(prompt, greeting_for(resume, name), self.settings.model, model, rate), PhoneCall(
             call_sid=sid, business_id=self.business_id, caller=caller, time_zone=b["time_zone"], hours=b["hours"], started_at=self.now(),
             test=bool(payload.get("t")), can_transfer=bool(self.can_take_calls and self.settings.staff_number),
-            second_try=resume == "dropped", account_sid=payload.get("a"), voice=voice)
+            second_try=resume == "dropped", account_sid=payload.get("a"), voice=voice, heard=transcript)
 
     async def function_call(self, name, args, call):
         return await self.actions.run(name, args, call)

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.agents.phone.bridge import Bridge
+from app.agents.phone.bridge import MISSED, STILL_THERE, Bridge
 from app.background import settle
 
 from .fakes import FakeAgent, until
@@ -251,6 +251,50 @@ async def test_says_something_when_the_answer_is_slow(call):
     assert [h["event"] for h in c.phone.heard] == ["media", "clear"]
     c.agent.says({"type": "AgentAudioDone"})
     await until(lambda: c.phone.heard[-1]["event"] == "mark")
+
+
+async def test_the_line_is_never_left_silent(call):
+    """A real call was silent for 16 seconds: the agent's answer was cut off by a sound, and nobody spoke again."""
+    c = await call(timing={"quiet_after": 0.05, "filler_after": 5})
+    said = lambda: [m["message"] for m in c.agent.sent if m["type"] == "InjectAgentMessage"]  # noqa: E731
+    c.agent.says({"type": "ConversationText", "role": "user", "content": "Tobey."}, b"\x01", {"type": "UserStartedSpeaking"})
+    await until(lambda: said() == [MISSED])
+    c.agent.says({"type": "InjectionRefused"})  # they are still talking: it waits again
+    await until(lambda: said() == [MISSED] * 2)
+    c.agent.says(b"\x01")
+    await until(lambda: said() == [MISSED, MISSED, STILL_THERE])
+    c.agent.says(b"\x01")
+    await asyncio.sleep(0.2)
+    assert len(said()) == 3  # it does not go on for ever
+    c.agent.says({"type": "ConversationText", "role": "user", "content": "I am here."}, b"\x01")
+    await until(lambda: len(said()) == 4)
+
+
+async def test_a_dead_connection_brings_a_fresh_agent(call):
+    c = await call(timing={"quiet_after": 0.05, "filler_after": 5})
+    c.agent.says({"type": "ConversationText", "role": "user", "content": "Tobey."})
+    await until(lambda: c.hooks.of("failed"))  # it was asked to speak up, and nothing came back
+    assert [m["message"] for m in c.agent.sent if m["type"] == "InjectAgentMessage"] == [MISSED]
+
+
+async def test_a_short_answer_that_was_not_heard_is_asked_again(call):
+    c = await call(timing={"quiet_after": 0.05, "filler_after": 5})
+    c.agent.says(b"\x01")  # "May I have your name?"
+    await until(lambda: c.phone.heard)
+    await asyncio.sleep(0.01)
+    c.phone.sends(media(*[0x10] * 160))  # "Tobey", and Deepgram sends nothing
+    await until(lambda: any(not isinstance(m, bytes) and m.get("message") == MISSED for m in c.agent.sent))
+
+
+async def test_a_caller_who_talks_is_not_spoken_over(call):
+    c = await call(timing={"quiet_after": 0.1, "filler_after": 5})
+    c.agent.says({"type": "UserStartedSpeaking"})
+    for _ in range(15):  # a long sentence: Deepgram sends nothing until it ends
+        c.phone.sends(media(*[0x10] * 160))
+        await asyncio.sleep(0.02)
+    assert not [m for m in c.agent.sent if not isinstance(m, bytes)]
+    c.phone.sends(media(*[0xFF] * 160))
+    await until(lambda: any(m.get("message") == MISSED for m in c.agent.sent if not isinstance(m, bytes)))
 
 
 async def test_a_broken_line_is_not_a_hang_up(call):

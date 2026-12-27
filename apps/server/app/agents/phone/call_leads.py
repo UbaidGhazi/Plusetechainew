@@ -36,6 +36,7 @@ class PhoneCall:
     second_try: bool = False  # already put back through once
     account_sid: str | None = None
     voice: str | None = None
+    heard: list = field(default_factory=list)  # the transcript so far: [{role: "caller" | "agent", text}]
     memory: dict = field(default_factory=dict)  # what the actions remember during the call
 
 

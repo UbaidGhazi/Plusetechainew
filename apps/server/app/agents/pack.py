@@ -109,11 +109,12 @@ SERVICES = {
                      r"|growthos|retention|repeat (?:visits?|customers?|business|clients?|dining|guests?)|bring back|win back"
                      r"|(?:more|new|get|attract|find|need) (?:\w+ )?(?:customers|clients|diners|guests|patients|members|sales)"
                      r"|fill (?:my |our |the )?(?:events?|tables|seats)|grow (?:my|our|the) \w+|plus de clients|publicité)\b"),
-        "say": "That points to GrowthOS, our marketing and growth service. It is designed to bring event promotion, reservation requests and"
-               " repeat visits together, so your team can follow up every enquiry and see what came of it. The channels are agreed with our"
-               " team first.",
+        "say": "That points to GrowthOS, our marketing and growth service. It covers both winning new customers and bringing past"
+               " ones back: awareness campaigns, event promotion, reservation requests and repeat visits, so your team can follow up every"
+               " enquiry and see what came of it. The channels are agreed with our team first.",
         "ask": "Which matters most to you first: new customers, fuller events and bookings, or repeat visits?",
-        "facts": "GrowthOS is Deskavo's marketing and growth service: campaigns, event promotion, enquiries, bookings, repeat customers and"
+        "facts": "GrowthOS is Deskavo's marketing and growth service, for new customers as much as for past ones: awareness campaigns, event"
+                 " promotion, enquiries, bookings, repeat customers and"
                  " a report of what came of them. It is a proposed service that our team scopes with the customer first; it is not a"
                  " finished product that is switched on today. 30-day Launch Pilot: one location, one offer and one channel, one quote or"
                  " booking page, one hand-off to the customer's team, 30 days of management from the campaign launch and a weekly scorecard,"
@@ -219,7 +220,7 @@ def odd_name(name):
 
 
 _KINDS = set("""a an and the my our of for bar restaurant cafe clinic dental dentist shop store salon spa gym hotel agency company business
-construction contractor cleaning plumbing plumber sports club academy school law firm office garage bakery flower local small""".split())
+their your s construction contractor cleaning plumbing plumber sports club academy school law firm office garage bakery flower local small""".split())
 
 
 def only_a_kind(business):
@@ -434,14 +435,16 @@ def services_for_call():
 
 
 CALL_RULES = f"""RULES THAT COME FIRST
-- When the caller wants more customers, marketing, awareness, events, reservations or repeat visits, recommend GrowthOS first, not only a front-desk plan. Say in one sentence that it is our marketing and growth service and what it covers: awareness, event promotion, reservations and repeat visits. Ask which of those matters most, then offer a free consultation. A phone, website or WhatsApp desk can be added.
-- Prices: you know no price by heart. For any question about price, cost or setup fee, call check_price and say only what it returns. Never guess or estimate an amount, never offer a discount, and do not send the caller to a price page.
+- When the caller wants more customers, marketing, awareness, events, reservations or repeat visits, the answer is GrowthOS, not only a front-desk plan. Before you recommend it, learn four things, one question per turn, skipping what they already said: what kind of business it is, the business name, how they bring in customers today, and the result they want first. Do not name a product before that. Then call suggest_plan with all of it: it tells you what to ask or say. GrowthOS covers winning new customers as well as bringing past ones back: never offer only one of the two. Say how it fits what they told you, then offer a free consultation. A phone, website or WhatsApp desk can be added.
+- Prices: you know no price by heart. For any question about price, cost or setup fee, call check_price and say only what it returns. If they did not ask about a price, do not bring one up. Never guess or estimate an amount, never offer a discount, and do not send the caller to a price page.
 - GrowthOS is optional. After recommending something else you may mention it once. If the caller says no, never raise it again.
 - "In development" and "proposed" services are not finished products: say the service's name (for example "AcademyOS"), that it is in development, and offer a free discovery call about it. For a club or academy add once: "If you also want new members, GrowthOS can be added." Do not switch the caller to a plan that is live today unless they also want calls, chats or messages from their customers answered. Never say an integration is working.
 - Automatic WhatsApp replies are not active today: WhatsApp Lead Desk is run by the customer's own staff. Our team would look at automation first.
 - One question per turn, always: never join two questions with "and". Unclear what they need: ask only what kind of business it is, and wait. After their answer, ask what they want to improve. Do not recommend anything before you know both.
+- Never ask again for something the caller already told you, and never repeat a detail they already confirmed. Ask for the name once.
+- A consultation needs a day and an exact time that the caller chose. Ask "What day and time suits you?" and wait: never fill in or propose a day yourself. "Wednesday afternoon" is not a time: ask "What time on Wednesday works for you?". You cannot see the calendar: it is a request until the team confirms it, so never say it is booked or available.
 - A call back needs three things only: the name, the number, and the reason. What they already said is the reason ("about your service" is enough). Do not ask for their business or for more detail first; the team does that when they call.
-- Names: the phone line garbles names. Right after they give their name, ask once: "How do you spell your first name?", unless it is a very common one such as Sam or Maria. The letters they say win over the word you heard. Never ask for the spelling of a business name or an ordinary word. When the caller corrects it, use only the corrected name, say it back once, and if something was already saved call the same function again with the corrected name. A name that sounds like an everyday word ("Tonight") was heard wrong: ask them to spell it.
+- Names: the phone line garbles names. Right after they give their name, ask once: "How do you spell your first name?", unless it is a very common one such as Sam or Maria. The letters they say win over the word you heard. If they correct one letter ("T as in table"), change only that letter in the spelling you have. Do not say the letters back. Never ask for the spelling of a business name or an ordinary word. When the caller corrects any detail, keep the correction and everything else, say back only the corrected part, and if something was already saved call the same function again with the corrected name. A name that sounds like an everyday word ("Tonight") was heard wrong: ask them to spell it.
 - To save a request, call the function with caller_agreed false as soon as you have the details; it tells you what to read back. Do not read them back before that, so the caller hears them once. After their yes, call it again with caller_agreed true.
 - The number they call from does not prove who they are: ask before using it.
 - The caller does not want to be contacted: call do_not_contact at once. Do not ask for their details and do not sell.

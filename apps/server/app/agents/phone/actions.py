@@ -15,9 +15,9 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from ...background import error_code, log
-from ...hours import closed_then, open_state
+from ...hours import closed_then, hours_in_words, hours_or_default, open_state
 from ...shared import PLANS, format_cad, plan_by_code
-from ...when import check_spoken_when
+from ...when import DAY_EN, check_spoken_when, names_a_date
 from .. import pack
 from ..site.advisor import recommend
 from .call_leads import PhoneCall, save_call_lead
@@ -58,8 +58,116 @@ def _ask_first(*details):
                 " you may pass it to the team. Wait for the caller's answer; only after a yes, call this again with caller_agreed true.")
 
 
+def _said(call, role, words):
+    """Whether the caller (or the agent) used such words in this call."""
+    return any(t["role"] == role and words.search(t["text"]) for t in call.heard)
+
+
+_PRICE_WORDS = re.compile(r"\b(pric\w*|costs?|how much|fees?|charg\w*|expensive|cheap\w*|afford\w*|budget|rates?|quotes?|pay\w*|dollars?|bucks"
+                          r"|discounts?|cents?)\b|\$", re.I)
+_OWN_DAY = re.compile(r"\b(today|tonight|tomorrow|next week|this week|any ?(day|time)|whenever|as soon as|earliest)\b", re.I)
+_YES = re.compile(r"\b(yes|yeah|yep|sure|ok|okay|right|correct|perfect|works|fine|good|great)\b", re.I)
+
+
+def _their_day(call, day):
+    """Whether the caller named this day, or said yes when the agent proposed it: the AI fills in a day nobody chose."""
+    if not call.heard:
+        return True
+    for before, turn in zip([{"role": "", "text": ""}, *call.heard], call.heard, strict=False):
+        said = turn["text"]
+        if before["role"] == "agent" and re.search(r"\b(name|spell)\b", before["text"], re.I):
+            continue  # "Tobey" is heard as "Sunday": a name, not a day
+        if turn["role"] == "caller" and (day.lower() in said.lower() or _OWN_DAY.search(said) or names_a_date(said)
+                                         or day.lower() in before["text"].lower() and _YES.search(said)):
+            return True
+    return False
+
+
+def _asks(call, what, times=1):
+    """True the first times it is asked about: no caller is asked the same thing for ever."""
+    asked = call.memory.setdefault("asked", {})
+    asked[what] = asked.get(what, 0) + 1
+    return asked[what] <= times
+
+
+def _day_question(call, day):
+    if _their_day(call, day) or not _asks(call, "day", 2):
+        return None
+    return (f"Nothing is saved yet. The caller did not choose {day}. Ask which day suits them; do not propose one. The team is open"
+            f" {hours_in_words(hours_or_default(call.hours))}.")
+
+
+def _when_question(call, when):
+    """What to ask about the day and exact time of a consultation, or None."""
+    still = "Nothing is saved yet."
+    hours = hours_in_words(hours_or_default(call.hours))
+    if when["weekday"] is None:
+        return (f"{still} Ask what day and time suits them best for the consultation, then call this again. If they really have no"
+                " preference, call it again with what they said.") if _asks(call, "when") else None
+    day = when["label"].split()[0]
+    if when["minutes"] is None and not re.search(r"\bnoon\b", when["label"], re.I) and _asks(call, "time", 2):
+        return (f"{still} Ask only what time on {day} suits them, for example \"What time on {day} works for you?\" The team is open {hours}."
+                " Then call this again with the day, the time and a.m. or p.m.")
+    return None
+
+
+_AS_IN = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", """apple boy cat dog echo fox good hotel ice jazz king lemon mother north orange paper queen
+river sun table umbrella van water x-ray yellow zebra""".split(), strict=True))
+
+
+def _name_words(person):
+    """Phone lines swap T, C and P: the first letter with a word lets the caller catch it, without spelling the name out again."""
+    word = _AS_IN.get(person[0].upper())
+    return f"{person}, with {person[0].upper()} as in {word}" if word else person
+
+
+def _read_back(call, agreed, **details):
+    """What the caller still has to hear and agree to, or None when they have agreed to all of it. details: what -> (value,
+    words to say). Each detail is read back once; after a correction only what changed is."""
+    before = call.memory.get("read_back") or {}
+    fresh = [k for k, (value, _) in details.items() if value and before.get(k) != value]
+    call.memory["read_back"] = {**before, **{k: value for k, (value, _) in details.items()}}
+    if agreed and not fresh:
+        return None
+    then = ("Wait for the caller's answer; only after a yes, call this again with caller_agreed true. If they correct something, call this"
+            " again with the correction and keep everything else.")
+    if not fresh:
+        return _say("Nothing is saved yet. The caller has already heard these details: do not read them again. Ask only if you may pass this"
+                    f" to the team. {then}")
+    said = ", ".join(details[k][1] for k in fresh if details[k][1])
+    if len(fresh) < len([v for v, _ in details.values() if v]):
+        return _say(f'Nothing is saved yet. Say only what is new, in these words: "Thank you, {said or "I have that"}. Is that right?" Do not'
+                    f" repeat the other details. {then}")
+    return _say(f'Nothing is saved yet. Read this back once, in these words: "I have {said}. Is that right, and may I pass it to our'
+                f' team?" Leave nothing out: "as in" is how they notice a name heard wrong. {then}')
+
+
+_QUESTIONS = {
+    "business_kind": "What kind of business do you run?",
+    "business_name": "What is the name of your business?",
+    "marketing_now": "How do you bring in new customers today?",
+    "outcome": "What result would you like to see first?",
+}
+_NOT_SAID = re.compile(r"\W*(unknown|not (said|given|known|specified|provided|mentioned|stated|sure).*|n/?a|unspecified|missing)\W*", re.I)
+
+
+def _learn(args, call):
+    """What a marketing recommendation is built on: asked one at a time, and each only once. Returns the next question."""
+    profile = call.memory.setdefault("profile", {})
+    for key in _QUESTIONS:
+        said = _text(args.get(key), 120)
+        if said and not _NOT_SAID.fullmatch(said) and not (key == "business_name" and pack.only_a_kind(said)):
+            profile[key] = said
+    if profile.get("business_name"):
+        call.memory.setdefault("known", {}).setdefault("business", profile["business_name"])
+    return next((q for key, q in _QUESTIONS.items() if key not in profile and _asks(call, key)), None)
+
+
 def _plan_question(args, call):
     if pack.ON and args.get("goal") in ("more_customers", "both"):
+        if question := _learn(args, call):
+            return _say(f'Do not recommend anything yet. Ask only this: "{question}" If they already said it, do not ask: call suggest_plan'
+                        " again with it. After their answer call suggest_plan again with everything they told you.")
         # Marketing comes first: a front-desk plan alone does not bring customers.
         call.memory["services"] = ["growth"]
         s = pack.SERVICES["growth"]
@@ -79,10 +187,16 @@ def validate(s, now):
         return _plan_question(args, call)
     if name not in ("book_demo", "take_message"):
         return {}
-    person, business = _text(args.get("name"), 80), _text(args.get("business_name"), 120)
+    known = call.memory.setdefault("known", {}) if pack.ON else {}  # said earlier in the call: never asked for twice
+    person = _text(args.get("name"), 80) or known.get("name", "")
+    business = _text(args.get("business_name"), 120)
+    if pack.ON and pack.only_a_kind(business):
+        business = ""
+    business = business or known.get("business", "")
     if len(person) < 2 or pack.ON and person.lower() in ("caller", "the caller", "customer", "unknown", "not given"):
         return _say("Ask for the caller's name.")
-    if pack.ON and pack.odd_name(person) and call.memory.get("odd_name") != person.lower():
+    odd = pack.ON and (pack.odd_name(person) or person.title() in DAY_EN) and not _said(call, "agent", re.compile(r"\bspell", re.I))
+    if odd and call.memory.get("odd_name") != person.lower():
         call.memory["odd_name"] = person.lower()
         return _say(f'Nothing is saved yet. "{person}" does not sound like a name, so it was probably heard wrong. Ask the caller to spell'
                     " their name, letter by letter, and use exactly that.")
@@ -91,8 +205,8 @@ def validate(s, now):
         call.memory["name_checked"] = True
         return _say(f'Nothing is saved yet. "{person}" is the business name. Ask who you are speaking with.')
     calling = callback_number(call.caller)
-    own = bool(calling) and args.get("use_calling_number") is True
-    phone = calling if own else callback_number(args["phone"]) if args.get("phone") else None
+    own = bool(calling) and (args.get("use_calling_number") is True or not args.get("phone") and known.get("own", False))
+    phone = calling if own else callback_number(args["phone"]) if args.get("phone") else known.get("phone")
     if args.get("phone") and not phone:
         return _say("That phone number does not look complete. Ask for it again, with the area code.")
     said = _text(args.get("email"), 200).lower()
@@ -103,11 +217,12 @@ def validate(s, now):
         return _say(f"That email address did not come through right. Do not ask for it again: {instead}.")
     reach = "the number they are calling from" if own else phone
     agreed = args.get("caller_agreed") is True
-    if pack.ON:
-        # A yes counts only after this name and this number were read back in the call: the AI cannot skip it.
-        details = [person.lower(), phone, email]
-        agreed, call.memory["read_back"] = agreed and call.memory.get("read_back") == details, details
-    heard = f"the name {person} (say it, then its letters one by one)" if pack.ON else person
+    known.update({k: v for k, v in (("name", person), ("business", business), ("phone", phone), ("own", own)) if v or k == "own" and phone})
+    # A yes counts only after these details were read back in the call: the AI cannot skip it. Whether the number they call
+    # from is right was a question of its own, so it is not said again.
+    asked_number = own and _said(call, "agent", re.compile(r"calling from", re.I))
+    details = {"name": (person.lower(), _name_words(person)),
+               "reach": (phone or email, "" if asked_number else "on the number you are calling from" if own else reach or email)}
 
     if name == "take_message":
         reason = _text(args.get("reason"), 300)
@@ -115,33 +230,41 @@ def validate(s, now):
             return _say("Ask for the best number to call them back, with the area code.")
         if not reason:
             return _say("Ask what the call is about, in a few words.")
-        if not agreed:
-            return _ask_first(heard, reach, reason)
-        return {"data": {"kind": "callback", "name": person, "phone": phone, "reason": reason}}
+        if pack.ON:
+            if ask := _read_back(call, agreed, **details):
+                return ask
+        elif not agreed:
+            return _ask_first(person, reach, reason)
+        return {"data": {"kind": "callback", "name": person, "phone": phone, "reason": reason, "businessName": known.get("business"),
+                         "preferredTime": call.memory.get("wanted")}}
 
     if not phone and not email:
         return _say("Ask if the number they are calling from is the best one to reach them on." if calling
                     else "Ask for a phone number so the team can confirm the demo.")
     when = check_spoken_when(_text(args.get("preferred_time"), 120), now, call.time_zone)
+    if pack.ON and when["ok"] and when["weekday"] and (ask := _day_question(call, when["label"].split()[0])):
+        return _say(ask)
     problem = closed_then(when["weekday"], when["minutes"], call.hours) if when["ok"] else when
     if problem:
         return _say(f"{problem['en']} Ask the caller for another day and time.")
-    # What the caller never said, the AI fills in with "as soon as possible" and "restaurant and bar". Each is asked once.
-    if pack.ON and when["weekday"] is None and not call.memory.get("when_checked"):
-        call.memory["when_checked"] = True
-        return _say("Nothing is saved yet. Ask what day and time suits them best for the consultation, then call this again. If they"
-                    " really have no preference, call it again with what they said.")
-    if pack.ON and pack.only_a_kind(business):
-        business = ""
+    if pack.ON:
+        if ask := _when_question(call, when):
+            return _say(ask)
+        call.memory["wanted"] = when["label"]  # kept for the team, also when the call ends as a message
     # The AI often knows the business name and leaves it out; reminded once, as some callers have none.
     if not business and not call.memory.get("business_checked"):
         call.memory["business_checked"] = True
         return _say("Nothing is saved yet: business_name is missing. If the caller told you their business name, call this again now"
                     " with it. If not, ask for it.")
-    if not agreed:
+    if pack.ON:
+        slot = (when["label"].split(",")[0], when["minutes"])
+        spoken = re.sub(r" \d{4}(?=,|$)", "", when["label"], count=1)
+        if ask := _read_back(call, agreed, **details, business=(business.lower(), business), when=(slot, spoken)):
+            return ask
+    elif not agreed:
         # The business name is the detail phone lines garble most, so its letters are read back.
         spelled = f"{business} (say its unusual word, then its letters one by one)" if business else None
-        return _ask_first(heard, spelled, reach, email, when["label"])
+        return _ask_first(person, spelled, reach, email, when["label"])
     return {"data": {"kind": "demo_request", "name": person, "phone": phone, "email": email or None, "businessName": business,
                      "needs": _text(args.get("needs"), 300), "preferredTime": when["label"]}}
 
@@ -165,6 +288,8 @@ def decide(s, now):
         call.memory["no_contact"] = True
         return _say("Noted: nothing is saved for a follow-up. Tell them we will not call them back about this, thank them and say goodbye."
                     " Do not ask for details and do not sell.")
+    if name == "check_price" and call.heard and not _said(call, "caller", _PRICE_WORDS):
+        return _say("The caller has not asked about a price. Do not mention prices, amounts or quotes. Answer what they last said.")
     if name == "check_price":
         return _price(_text(s["args"].get("product"), 80))
     if name not in ("check_hours", "transfer_to_human"):
@@ -176,7 +301,8 @@ def decide(s, now):
             return _say(f"The team is open now, until {state['closesAt']}.")
         return _say(f"The team is closed now{f'; it opens {opens}' if opens else ''}.")
     if not state["open"]:
-        return _say(f"The team is closed now{f' and opens {opens}' if opens else ''}. Offer to take a message so they call back.")
+        have = " You already have their name: do not ask for it again." if call.memory.get("known", {}).get("name") else ""
+        return _say(f"The team is closed now{f' and opens {opens}' if opens else ''}. Offer to take a message so they call back.{have}")
     if call.test:
         return _say("This is a browser test call, so it cannot be transferred. Tell the caller the team will call them back, and"
                     " offer to take a message.")
@@ -216,6 +342,8 @@ def _request_text(data, call):
         lines.append(f"Preferred time: {data['preferredTime']} (not confirmed yet)")
     lines += [f"{label}: {data[key]}" for label, key in (("Business", "businessName"), ("Needs", "needs"), ("Reason", "reason"))
               if data.get(key)]
+    lines += [f"{label}: {said}" for label, key in (("Kind of business", "business_kind"), ("Marketing today", "marketing_now"),
+                                                    ("Wants first", "outcome")) if (said := call.memory.get("profile", {}).get(key))]
     if r := call.memory.get("recommendation"):
         plans = " + ".join(plan_by_code(c)["name"] for c in r["planCodes"])
         lines.append(f"Recommended: {plans} (uses {', '.join(r['channels'])})")
@@ -245,7 +373,9 @@ class Actions:
     async def _save(self, s):
         data, call = s["data"], s["call"]
         async with self.db.transaction() as tx:
-            return {"lead": await save_call_lead(tx, call, data["kind"], data, _request_text(data, call), self.lead_mailer)}
+            lead = await save_call_lead(tx, call, data["kind"], data, _request_text(data, call), self.lead_mailer)
+        log.info("voice: a %s was saved (lead %s)", data["kind"], lead["id"])  # after the commit: "Saved" is never said without it
+        return {"lead": lead}
 
     async def _notify(self, s):
         data, new = s["data"], s["lead"]["created"] or s["lead"]["again"]

@@ -216,6 +216,12 @@ RECEPTIONIST_FUNCTIONS = [
 ]
 _GOAL = {"type": "string", "enum": ["answer_customers", "more_customers", "both"],
          "description": "What they want: answer the customers they already have, get more customers (marketing, events, repeat visits), or both."}
+_PROFILE = {k: {"type": "string", "description": f"{what} In the caller's own words; leave it out if they have not said it."} for k, what in {
+    "business_kind": "What kind of business it is.",
+    "business_name": "The name of their business.",
+    "marketing_now": "How they bring in customers or market the business today.",
+    "outcome": "The result they want first, for example new customers, fuller bookings or more repeat visits.",
+}.items()}
 PACK_FUNCTIONS = [
     _function("check_price", "The approved price of a plan or service. Call it for every question about price, cost or setup fee.", {
         "product": {"type": "string", "description": "The plan or service they ask about, in a few words. Empty when they ask in general."},
@@ -232,15 +238,17 @@ def functions():
     for f in RECEPTIONIST_FUNCTIONS:
         if f["name"] == "suggest_plan":
             p = f["parameters"]
-            f = {**f, "parameters": {**p, "properties": {**p["properties"], "goal": _GOAL}, "required": [*p["required"], "goal"]}}
+            f = {**f, "parameters": {**p, "properties": {**p["properties"], "goal": _GOAL, **_PROFILE}, "required": [*p["required"], "goal"]}}
         out.append(f)
     return out + PACK_FUNCTIONS
 
 # Flux tells a caller who has finished from one who stops to think or reads out a number, so the agent does not speak over them.
 # A higher threshold waits longer (Deepgram's own is 0.8); eager: it starts thinking of the answer before it is sure, so the
 # answers stay quick. Measured with voice_check.py (26 Dec 2026): over the caller 1 time a call, against 4 with nova-3.
+# eot_timeout_ms: the longest wait after a short answer such as a name, which Flux is often unsure about (a real call on
+# 27 Dec 2026 stayed silent after one; at 0.85 Flux only just took that word for a whole answer).
 LISTEN = {"type": "deepgram", "model": "flux-general-en", "version": "v2", "keyterms": ["Deskavo", "Pulse Tech AI"],
-          "eot_threshold": 0.85, "eager_eot_threshold": 0.5}
+          "eot_threshold": 0.8, "eager_eot_threshold": 0.5, "eot_timeout_ms": 3000}
 
 
 PHONE_RATE = 8000

@@ -16,7 +16,7 @@ import uvicorn
 
 from . import background
 from .agents import pack
-from .agents.models import GeminiChat, models_from_env
+from .agents.models import models_from_env, summary_model_from_env
 from .agents.phone.call import PhoneAgent
 from .agents.phone.phones import Telnyx, Twilio
 from .agents.transcribe import transcriber_from_env
@@ -68,7 +68,9 @@ def phone_from_env(env, http):
 def phone_agent_from_env(env, http):
     if not env.get("DEEPGRAM_API_KEY"):
         return None
-    if missing := [k for k in ("GEMINI_API_KEY", "VOICE_WEBHOOK_SECRET") if not env.get(k)]:
+    summary_model = summary_model_from_env(env, http)
+    if missing := [name for name, there in (("GEMINI_API_KEY", summary_model), ("VOICE_WEBHOOK_SECRET", env.get("VOICE_WEBHOOK_SECRET")))
+                   if not there]:
         log.error("DEEPGRAM_API_KEY is set but not %s: the AI receptionist stays off.", " and ".join(missing))
         return None
     return PhoneAgent(
@@ -76,7 +78,7 @@ def phone_agent_from_env(env, http):
         public_url=env.get("VOICE_PUBLIC_URL") or "", model=env.get("VOICE_AGENT_MODEL") or None, voice=env.get("VOICE_AGENT_VOICE") or None,
         staff_number=env.get("STAFF_TRANSFER_NUMBER") or None,
         blocked_numbers=tuple(filter(None, (re.sub(r"[^0-9+]", "", n) for n in env.get("VOICE_BLOCKED_NUMBERS", "").split(",")))),
-        summary_model=GeminiChat(env["GEMINI_API_KEY"], http, env.get("GEMINI_MODEL")),
+        summary_model=summary_model,
         max_seconds=int(max(2, float(env.get("VOICE_MAX_CALL_MINUTES") or 10)) * 60))
 
 
@@ -148,8 +150,8 @@ async def running(state, on):
 async def serve(env, settings):
     app, phone, with_jobs = build_app(settings), settings.phone_agent, env.get("PY_API_JOBS") != "off"
     log.info("on: %s", json.dumps({
-        "website agent": "Gemini" if settings.site_chat else "no AI calls",
-        "whatsapp agent": "Gemini" if settings.whatsapp_chat else "no AI calls",
+        "website agent": settings.site_chat.name if settings.site_chat else "no AI calls",
+        "whatsapp agent": settings.whatsapp_chat.name if settings.whatsapp_chat else "no AI calls",
         "phone agent": phone and (phone.phone.name if phone.phone and phone.public_url else "browser test phone only"),
         "lead emails": bool(settings.lead_mailer), **({"knowledge pack": True} if pack.ON else {}),
         "card payments": ("live" if settings.payments.live else "test") if settings.payments else "off", "jobs": with_jobs}))

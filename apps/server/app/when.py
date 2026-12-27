@@ -118,6 +118,10 @@ def _long_fr(d):
     return f"{DAY_FR[_weekday(d)]} {d.day} {MONTH_FR[d.month - 1]} {d.year}"
 
 
+def names_a_date(text):
+    return _date_in(text) is not None
+
+
 def check_when(text, now, time_zone="America/Toronto"):
     words = str(text or "").strip()
     here = local(now, time_zone)
