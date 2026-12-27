@@ -24,6 +24,7 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, Field
 
 from ...background import log
+from .. import pack
 from ..models import ai_error_code
 from . import rules
 
@@ -165,7 +166,7 @@ class WhatsAppAgent:
             return END
         text = s["text"]
         waiting = s["memory"].get("step") in ("ask_name", "ask_time")
-        other = _BOOKING.search(text) or _PRICE.search(text) or _asks_for_person(text) or "?" in text
+        other = pack.safety_reply(text, own=False) or _BOOKING.search(text) or _PRICE.search(text) or _asks_for_person(text) or "?" in text
         return "collect" if waiting and not other else "retrieve"
 
     async def _retrieve(self, s):
@@ -179,6 +180,8 @@ class WhatsAppAgent:
             return {"draft": {"intent": intent, "reply": reply, "faqIds": list(faq_ids), "answered": not needs_person,
                               "needsPerson": needs_person, "lead": {}, "by": "rules"}}
 
+        if safe := pack.safety_reply(text, own=False):
+            return said("smalltalk", safe["text"][s["language"]])
         if _only_emoji(text) or _GREETING.fullmatch(text):
             return said("smalltalk", t["hello"])
         if _asks_for_person(text):
@@ -187,7 +190,7 @@ class WhatsAppAgent:
             return said("smalltalk", t["welcome"])
         if self.chat:
             incoming, memory = s["incoming"], s["memory"]
-            answer = await self.chat.generate(system=SYSTEM_PROMPT, schema=Answer, input={
+            answer = await self.chat.generate(system=SYSTEM_PROMPT + pack.WHATSAPP_RULES if pack.ON else SYSTEM_PROMPT, schema=Answer, input={
                 "business": incoming.business["name"],
                 "languageHint": s["language"],
                 "history": incoming.history[-8:],

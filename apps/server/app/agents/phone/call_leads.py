@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 from ...activity import log_activity
 from ...clock import now_ms
-from ...customer_leads import UNKNOWN, add_note, digits, join_lead, lock_customer, same_customer
+from ...customer_leads import UNKNOWN, add_note, digits, earlier_lead_note, join_lead, lock_customer, same_customer
 from ...notifications import enqueue_notifications, staff_of
 from ...when import next_business_day, today_in
 
@@ -66,7 +66,8 @@ async def _lead_of_caller(tx, call, contact):
     if call.test:
         return None
     mine = [r["id"] for r in await leads_of_call(tx, call, tuple(NEXT_ACTION))]
-    return await same_customer(tx, call.business_id, [contact.get("phone") or call.caller], contact.get("email"), mine)
+    return await same_customer(tx, call.business_id, [contact.get("phone") or call.caller], contact.get("email"), mine,
+                               name=contact.get("name"))
 
 
 async def save_call_lead(tx, call, kind, contact, request, lead_mailer=None):
@@ -112,6 +113,6 @@ async def save_call_lead(tx, call, kind, contact, request, lead_mailer=None):
            values ($1, 'phone', $2, $3, $4, $5, 'new', $6, $7, $8) returning id""",
         [call.business_id, name or UNKNOWN, email, phone, request, next_action, due, key])
     if known:
-        await add_note(tx, lead["id"], f"This customer has an earlier lead: {known['ref']}.")
+        await add_note(tx, lead["id"], earlier_lead_note(known))
     await tell_team("lead.created", lead["id"], False, test=call.test)
     return {"id": lead["id"], "created": True, "again": False}

@@ -12,6 +12,7 @@ const FRAME = 1024 // 64 ms of audio a message at 16 kHz
 const LEAD_S = 0.4 // sound kept waiting before it plays, so a slow moment on the internet is not heard as a break
 const LEAD_STEP_S = 0.15 // added each time the sound ran out all the same
 const MAX_LEAD_S = 1
+const ECHO = 0.06 // while the agent speaks, quieter sound is its own voice coming back or background noise
 const SAME_SPEECH_S = 0.6 // a longer wait than this is a pause between answers, not a break
 
 /** When each piece of the agent's voice should start, in seconds. A new answer waits a little; its pieces then follow without a gap. */
@@ -53,6 +54,7 @@ export async function startTestCall({ token, path, rate = 8000, onState = () => 
   const schedule = createSchedule()
   let playing = []
   let ended = false
+  let live = false
 
   const stop = (state) => {
     if (ended) return
@@ -71,16 +73,19 @@ export async function startTestCall({ token, path, rate = 8000, onState = () => 
     let peak = 0
     for (let i = 0; i < floats.length; i++) peak = Math.max(peak, Math.abs(floats[i]))
     onLevel(peak)
+    if (peak < ECHO && schedule.left(ctx.currentTime) > 0) floats.fill(0)
     ws.send(JSON.stringify({ event: 'media', media: { payload: toBase64(encodeFloats(floats)) } }))
   }
 
   ws.onopen = () => {
     ws.send(JSON.stringify({ event: 'start', start: { streamSid: 'browser-test', callSid: null, customParameters: { token } } }))
-    onState('live')
   }
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data)
     if (msg.event === 'media') {
+      // "Live" once the agent speaks: shown earlier, the caller talks into the silence before it.
+      if (!live) onState('live')
+      live = true
       const floats = decodeToFloats(fromBase64(msg.media.payload))
       const buffer = ctx.createBuffer(1, floats.length, rate)
       buffer.copyToChannel(floats, 0)

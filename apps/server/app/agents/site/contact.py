@@ -20,6 +20,7 @@ from ...clock import now_ms
 from ...forms import clean_email, clean_phone
 from ...hours import closed_then
 from ...when import check_spoken_when, check_when
+from .. import pack
 
 _EMAIL = re.compile(r"[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+")
 _PHONE = re.compile(r"\+?\d[\d().\s-]{6,18}\d")
@@ -96,7 +97,12 @@ def _consent_question(text):
 def _name(text, c, ask, **_):
     if _asks(text):
         return None
-    name = re.sub(r"[.!]+$", "", _MY_NAME_IS.sub("", text.strip()))
+    name = pack.corrected_name(text) if pack.ON else None
+    name = name or re.sub(r"[.!]+$", "", _MY_NAME_IS.sub("", text.strip()))
+    if pack.ON and pack.odd_name(name) and c.get("odd_name") != name.lower():
+        c["odd_name"] = name.lower()  # asked once: said twice, it is their name
+        return ask("Sorry, I may have misread that. Could you type your name again?",
+                   "Pardon, j’ai peut-être mal lu. Pouvez-vous réécrire votre nom ?")
     if not 2 <= len(name) <= 100:
         return ask("Please tell me your name.", "Quel est votre nom ?")
     c.update(name=name, step="reach")
@@ -171,12 +177,30 @@ def _consent(text, c, locale, **_):
         else:
             said = _t(locale, f"Thank you, {c['name']}. Your request is with the team, and a person will get back to you.",
                       f"Merci, {c['name']}. Votre demande est transmise à l’équipe, et une personne vous répondra.")
+        if pack.ON:
+            said = pack.only_saved(said) + _t(locale, f" You can also reach us at {pack.EMAIL}.", f" Vous pouvez aussi nous écrire à {pack.EMAIL}.")
         return {"reply": _reply("contact_sent", said), "contact": None, "request": request}
     if _NO.match(text):
         return _cancelled(locale)
     if _asks(text):
         return None
     return {"reply": _consent_question(_t(locale, "Please answer yes or no.", "Répondez oui ou non.")), "contact": c}
+
+
+def _renamed(name, c, locale):
+    """The visitor corrects their name in the middle: it is used from here on, and the question is asked again."""
+    c["name"] = name
+    fixed = _t(locale, f"Thanks, I’ve corrected your name to {name}.", f"Merci, j’ai corrigé votre nom : {name}.")
+    how = _t(locale, " or ", " ou ").join(x for x in (c.get("email"), c.get("phone")) if x)
+    en, fr = {
+        "reach": ("What email or phone number should the team use?", "Quel courriel ou numéro de téléphone l’équipe doit-elle utiliser ?"),
+        "when": ("What day and time suit you best?", "Quel jour et quelle heure vous conviennent le mieux ?"),
+        "business": ('What is the name of your business? (Or say "skip".)', "Quel est le nom de votre entreprise ? (Ou dites « passer ».)"),
+        "consent": (f"May the Deskavo team contact you at {how} about this request? (yes or no)",
+                    f"L’équipe Deskavo peut-elle vous contacter au {how} au sujet de cette demande ? (oui ou non)"),
+    }[c["step"]]
+    said = f"{fixed} {_t(locale, en, fr)}"
+    return {"contact": c, "reply": _consent_question(said) if c["step"] == "consent" else _reply("contact_question", said)}
 
 
 _STEPS = {"name": _name, "reach": _reach, "when": _when, "business": _business, "consent": _consent}
@@ -186,6 +210,8 @@ def continue_contact(text, contact, locale="en", now=None, time_zone="America/To
     if _CANCEL.search(text):
         return _cancelled(locale)
     c = dict(contact)
+    if pack.ON and c["step"] != "name" and (name := pack.corrected_name(text)):
+        return _renamed(name, c, locale)
 
     def ask(en, fr):
         return {"reply": contact_question(locale, en, fr), "contact": c}

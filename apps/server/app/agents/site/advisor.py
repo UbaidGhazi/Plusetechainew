@@ -11,6 +11,7 @@ advisor (saved with the chat between turns): {step: "channels" | "calls" | "chat
 import re
 
 from ...shared import DATA, PLANS, format_cad, plan_by_code
+from .. import pack
 
 _WANTS = re.compile(
     r"\b(which|what) (plan|package|option|product)s?\b.{0,40}"
@@ -105,7 +106,7 @@ def recommend(channels, calls=None, chats=None, locale="en"):
         f"Based on what you told me, the {p['name']} fits: it handles {covers}. {_price(p, locale)}. Included: {p['limitsText']}.",
         f"D’après vos réponses, le forfait {p['name']} convient : il s’occupe de {covers}. {_price(p, locale)}."
         f" Inclus (en anglais) : {p['limitsText']}.")]
-    if main == "phone_web_lead_desk":
+    if main == "phone_web_lead_desk" and pack.price_approved(p):
         apart = format_cad(sum(plan_by_code(c)["monthlyCents"] for c in ("ai_receptionist", "website_lead_desk")))
         lines.append(_t(
             locale,
@@ -127,10 +128,12 @@ def recommend(channels, calls=None, chats=None, locale="en"):
     if len(codes) > 1:
         lines.append(_t(locale, f"For WhatsApp, the {w['name']} can be added: {_price(w, locale)}.",
                         f"Pour WhatsApp, le {w['name']} peut s’ajouter : {_price(w, locale)}."))
+    if pack.ON and locale == "en":
+        lines.append(pack.GROWTH_ALSO)
     lines.append(_t(locale, "Request a free demo to see it working for your business.",
                     "Demandez une démo gratuite pour le voir fonctionner pour votre entreprise."))
     return {
-        "reply": _reply("recommendation", " ".join(lines), "demo", {"href": _page_for(main), "title": p["name"]},
+        "reply": _reply("recommendation", pack.without_prices(" ".join(lines)), "demo", {"href": _page_for(main), "title": p["name"]},
                         [f"plan:{c}" for c in codes]),
         "recommendation": {"planCodes": codes, "channels": channels, "calls": calls, "chats": chats},
     }

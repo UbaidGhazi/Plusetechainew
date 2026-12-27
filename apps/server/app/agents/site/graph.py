@@ -46,6 +46,7 @@ from ...training import (
     tells_about_business,
     training_passage,
 )
+from .. import pack
 from ..models import words
 from .advisor import advise, wants_advice
 from .contact import contact_question, continue_contact, is_yes, start_contact
@@ -122,6 +123,7 @@ class State(TypedDict, total=False):
     contactTurn: dict | None  # the contact flow's turn
     outbox: list  # work for the team: [{kind, payload}]
     hits: list
+    need: str | None  # the service (pack.py) this message is about
     confident: bool
     proposal: dict | None  # the answer before checks: {text, sources, by}
     out: dict  # the reply
@@ -232,6 +234,8 @@ def answer_problems(text, cited, advising=False, said=""):
     problems += [what for what, pattern in NEVER_IN_KNOWLEDGE if pattern.search(text)]
     problems += [f'"{w}" not in the passages' for w in _PROMISES.findall(text)
                  if not re.search(rf"\b{re.escape(w)}\b", source, re.I)]
+    if pack.unapproved_price(text):
+        problems.append("names a price that is not approved")
     if advising and any(name in text for name in _COMING_SOON):
         problems.append("recommends a plan that cannot be ordered yet")
     if OVERPROMISE.search(text):
@@ -336,7 +340,8 @@ class Conversation:
         text = without_emoji(s["text"], yes=bool(saved.get("offeredDemo")) or contact.get("step") == "consent")
         locale = detect_locale(text, saved.get("locale") or "en")
         # While contact details are being collected, "I'm Sam" answers the question: no memory reply.
-        fixed = (None if contact else _memory_reply(text, _memory(s))) or fixed_reply(text)
+        fixed = (pack.safety_reply(text) or (None if contact else _memory_reply(text, _memory(s)))
+                 or pack.fixed_reply(text, fixed_reply(text), requested=bool(saved.get("requested"))))
         if not fixed and asks_hours(text):
             team = await self.team()
             fixed = {"kind": "hours", "text": hours_answer(team["hours"], team["time_zone"], self.now()), "action": None}
@@ -399,8 +404,8 @@ class Conversation:
             return None
         if wants in (saved.get("requested") or []):
             return {"contact": None, "reply": {**contact_question(
-                locale, "Your request is already with the team, and a person will get back to you.",
-                "Votre demande est déjà transmise à l’équipe : une personne vous répondra."), "kind": "contact_sent"}}
+                locale, pack.only_saved("Your request is already with the team, and a person will get back to you."),
+                pack.only_saved("Votre demande est déjà transmise à l’équipe : une personne vous répondra.")), "kind": "contact_sent"}}
         closed = await self._closed_note(locale) if wants == "handoff" else ""
         started = start_contact(wants, locale, ask_when=s.get("channel") == "whatsapp", closed=closed)
         known = _memory(s).get("name")
@@ -430,6 +435,22 @@ class Conversation:
         return {**found, "aiAllowed": allowed}
 
     async def _passages(self, s):
+        found = await self._usual_passages(s)
+        if not pack.ON:
+            return found
+        hits = [{**h, "body": pack.without_prices(h["body"])} for h in found["hits"]]
+        # What they need decides what is recommended: a service leads, and stays at hand for the rest of the talk.
+        business = (s.get("consult") or s["saved"].get("business") or {}).get("key")
+        kind = industry_in(s["text"])
+        need = pack.service_for(s["text"], kind["key"] if kind else business)
+        if need:
+            first = s["saved"].get("need") != need
+            return {"hits": [pack.service_passage(need, first), *hits], "confident": True, "need": need}
+        if (before := s["saved"].get("need")) and not (before == "growth" and pack.declines_growth(s["text"])):
+            hits.insert(0 if pack.FOLLOWS_UP.search(s["text"]) else len(hits), pack.service_passage(before, first=False))
+        return {"hits": hits, "confident": found["confident"]}
+
+    async def _usual_passages(self, s):
         if consult := s.get("consult"):
             later = consult["turn"] > 1
             training = training_passage(consult["key"], later)
@@ -495,7 +516,7 @@ class Conversation:
                 given["attached"] = True
         given["passages"] = [{"id": p["source"], "title": p["title"], "text": p["body"]} for p in s["hits"]]
         try:
-            out = await self.chat.generate(system=SYSTEM, input=given, schema=Answer)
+            out = await self.chat.generate(system=SYSTEM + pack.CHAT_RULES if pack.ON else SYSTEM, input=given, schema=Answer)
         except Exception as err:
             self.on_model_error(err)
             return {"proposal": self._approved_text(s)}
@@ -555,7 +576,8 @@ class Conversation:
         elif fixed:
             due = bool(fixed.get("asksBusiness"))
         else:
-            due = out["kind"] == "answer" and not s.get("advice") and not following.get("askedBusiness")
+            asks = bool(s.get("need")) and out["text"].strip().endswith("?")
+            due = out["kind"] == "answer" and not asks and not s.get("advice") and not following.get("askedBusiness")
         if not due:
             if greeting:
                 out = {**out, "text": f"{out['text']} {intro}{'Que voulez-vous savoir ?' if fr else 'What would you like to know?'}"}
@@ -571,7 +593,7 @@ class Conversation:
         following["offerShown"] = False
         twice = saved.get("offerShown") and out["kind"] != "handoff"
         # Our own question about their business comes first; the offer follows once they have answered.
-        asking = consult and consult["turn"] < 3 and out["text"].strip().endswith("?")
+        asking = (consult and consult["turn"] < 3 or s.get("need")) and out["text"].strip().endswith("?")
         if asking or twice or asked_now or saved.get("requested") or out["kind"] not in OFFER_AFTER or out["by"] == "contact":
             return {**out, "offer": None}
         following.update(offeredDemo=True, offerShown=True)
@@ -615,6 +637,10 @@ class Conversation:
                 saved["recommendation"] = advice["recommendation"]
             return said, saved, []
         saved["advisor"] = None
+        if s.get("need"):
+            saved["need"] = s["need"]
+        elif pack.ON and saved.get("need") == "growth" and pack.declines_growth(s["text"]):
+            saved["need"] = None
 
         p = s.get("proposal")
         if not p:
@@ -627,7 +653,9 @@ class Conversation:
         source = p["sources"][0] if p["sources"] else ""
         # lastQuestion and lastAnswer: for the AI, to understand a follow-up question.
         saved.update(lastKind=None, lastSources=p["sources"], lastQuestion=s["text"][:300], lastAnswer=p["text"][:600], unanswered=0)
-        if source.startswith("training:"):
+        if source.startswith("service:"):
+            saved["topics"] = list(dict.fromkeys([*(saved.get("topics") or []), pack.SERVICES[source[8:]]["name"]]))[-6:]
+        if source.startswith(("training:", "service:")):
             return _out("answer", text, sources=p["sources"], by=p["by"]), saved, []
 
         main = next(h for h in s["hits"] if h["source"] == source)  # verify checked that every source was retrieved
@@ -642,6 +670,8 @@ class Conversation:
         )
         price = main["kind"] == "plan" or main["url"] == "/pricing"
         link = {"href": main["url"], "title": main["title"]} if main["url"] else None
+        if price and not any(map(pack.price_approved, PLANS)):  # not sent to a page of prices we may not quote
+            price, link = False, None if main["url"] == "/pricing" else link
         return _out("answer", text, "pricing" if price else None, link, p["sources"], p["by"]), saved, []
 
 

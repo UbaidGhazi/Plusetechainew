@@ -17,7 +17,7 @@ import re
 from . import background
 from .activity import log_activity, log_once_per_cycle
 from .clock import iso, ms
-from .customer_leads import digits, join_lead, lock_customer, same_customer
+from .customer_leads import add_note, digits, earlier_lead_note, join_lead, lock_customer, same_customer
 from .errors import ApiError
 from .faq_chat import live_faqs
 from .hours import hours_in_words
@@ -310,7 +310,7 @@ class KeypadLine:
     async def _save_lead(self, q, call, option, capture, reason):
         business, due = option["business_id"], next_business_day(today_in(option["time_zone"], self.now()))
         await lock_customer(q, business, digits(capture["phone"]))
-        known = await same_customer(q, business, [capture["phone"]])
+        known = await same_customer(q, business, [capture["phone"]], name=capture["name"])
         if known and known["open"]:
             await join_lead(q, known, capture, reason, "Call back", due, False, "called again")
             await log_activity(q, "lead.called_again", business, entity_type="lead", entity_id=known["id"], channel="phone", callId=call["id"])
@@ -320,6 +320,8 @@ class KeypadLine:
             """insert into leads (business_id, channel, contact_name, contact_phone, request, status, next_action, due_date)
                values ($1, 'phone', $2, $3, $4, 'new', 'Call back', $5) returning id, ref""",
             [business, capture["name"], capture["phone"], reason, due])
+        if known:
+            await add_note(q, lead["id"], earlier_lead_note(known))
         await log_activity(q, "lead.created", business, entity_type="lead", entity_id=lead["id"], channel="phone", callId=call["id"])
         await enqueue_notifications(q, await staff_of(q, business), "lead.new", lead["id"], business)
         return lead

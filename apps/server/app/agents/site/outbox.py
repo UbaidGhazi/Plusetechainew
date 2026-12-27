@@ -13,7 +13,7 @@ alert, all in one transaction.
 from ...activity import log_activity
 from ...background import Delivery, error_code, log
 from ...clock import iso, now_ms
-from ...customer_leads import add_note, digits, join_lead, lock_customer, same_customer
+from ...customer_leads import add_note, digits, earlier_lead_note, join_lead, lock_customer, same_customer
 from ...notifications import enqueue_notifications, staff_of
 from ...shared import DATA, plan_by_code
 from ...when import next_business_day, today_in
@@ -89,7 +89,7 @@ class AgentOutbox(Delivery):
         next_action = NEXT_ACTION[p["kind"]]
         email, phone = p.get("email"), p.get("phone")
         await lock_customer(tx, business_id, digits(phone) or email or key)
-        known = await same_customer(tx, business_id, [phone], email)
+        known = await same_customer(tx, business_id, [phone], email, name=p.get("name"))
         again = bool(known and known["open"])
         if again:
             lead_id = known["id"]
@@ -104,7 +104,7 @@ class AgentOutbox(Delivery):
                 [business_id, p["name"], email, phone, request, next_action, due, key])
             lead_id = lead["id"]
             if known:
-                await add_note(tx, lead_id, f"This customer has an earlier lead: {known['ref']}.")
+                await add_note(tx, lead_id, earlier_lead_note(known))
         await log_activity(tx, "lead.called_again" if again else "lead.created", business_id, tenant_id=b["tenant_id"],
                            entity_type="lead", entity_id=lead_id, channel="chat", source="website_agent", kind=p["kind"],
                            consent=True, plans=(p.get("recommendation") or {}).get("planCodes", []))

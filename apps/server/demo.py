@@ -16,7 +16,9 @@ import httpx
 import pixeltable_pgserver
 
 from app.__main__ import read_env_file, run, serve, set_up_logs, settings_from_env
+from app.agents.models import AiError, LocalEmbeddings
 from app.agents.site.knowledge import Knowledge, ensure_local_knowledge
+from app.background import log
 from app.db import migrate, open_db
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,7 +26,7 @@ PULSE = "00000062-0000-4000-8000-000000000001"  # Deskavo's own business in the 
 DEMO = ("demo", "JBSWY3DPEHPK3PXP")  # DEV_AUTH in packages/db/src/seed-data.js: made up, for sample data only
 AI_KEYS = ("DEEPGRAM_API_KEY", "GEMINI_API_KEY", "GEMINI_MODEL", "GROQ_API_KEY", "VOICE_WEBHOOK_SECRET",
            "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET")
-LIMITS = {k: v for k, v in os.environ.items() if k.endswith("_RATE_LIMIT_MAX") or k in ("PY_API_PORT", "PATH")}
+LIMITS = {k: v for k, v in os.environ.items() if k.endswith("_RATE_LIMIT_MAX") or k in ("PY_API_PORT", "PATH", "AGENT_PACK")}
 
 
 @contextmanager
@@ -72,7 +74,12 @@ async def main():
             settings = replace(settings_from_env(env, db, http), demo_sign_in=DEMO)
             if os.environ.get("CHAT_PROVIDER") == "broken":
                 settings.faq_answer = broken
-            await ensure_local_knowledge(Knowledge(db, settings.site_embeddings), PULSE)
+            try:
+                await ensure_local_knowledge(Knowledge(db, settings.site_embeddings), PULSE)
+            except AiError as err:  # Google's daily limit: the site still starts, and the chat searches by words
+                log.warning("demo: Gemini search is off (%s)", err)
+                settings.site_embeddings = LocalEmbeddings()
+                await ensure_local_knowledge(Knowledge(db, settings.site_embeddings), PULSE)
             await serve(LIMITS, settings)
     finally:
         await db.close()

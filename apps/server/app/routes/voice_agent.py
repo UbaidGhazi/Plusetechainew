@@ -25,6 +25,7 @@ from fastapi import APIRouter, Body, Request, WebSocket
 from fastapi.responses import Response
 
 from ..activity import log_activity
+from ..agents import pack
 from ..agents.phone import phones
 from ..agents.phone.bridge import Bridge
 from ..agents.phone.call import STREAM_PATH
@@ -126,7 +127,7 @@ async def stream(socket: WebSocket):
         return
     await socket.accept()
     await Bridge(socket, receptionist.open_agent, receptionist, dict(socket.query_params),
-                 max_seconds=receptionist.settings.max_seconds).run()
+                 max_seconds=receptionist.settings.max_seconds, whole_greeting=pack.ON).run()
 
 
 # ---- the admin's voice page ----

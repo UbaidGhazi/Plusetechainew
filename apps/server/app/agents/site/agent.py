@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from ...background import log, start
 from ...clock import iso, now_ms
+from .. import pack
 from ..models import ai_error_code
 from .graph import build_graph
 from .store import ChatStore
@@ -97,6 +98,7 @@ class SiteAgent:
         keep_requests (WhatsApp): a demo or appointment request is handed back as "requests" instead of going to the
         outbox, so the caller puts it on its own lead (no second lead); "memory" is what the agent now remembers.
         """
+        text = pack.redact(text)
         kept = {"requests": [], "memory": None, "locale": "en"}
         queued = False
 

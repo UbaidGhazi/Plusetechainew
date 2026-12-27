@@ -15,6 +15,7 @@ import httpx
 import uvicorn
 
 from . import background
+from .agents import pack
 from .agents.models import GeminiChat, models_from_env
 from .agents.phone.call import PhoneAgent
 from .agents.phone.phones import Telnyx, Twilio
@@ -80,6 +81,7 @@ def phone_agent_from_env(env, http):
 
 
 def settings_from_env(env, db, http):
+    pack.switch(env.get("AGENT_PACK"))
     production = env.get("NODE_ENV") == "production"
     proxy = env.get("TRUST_PROXY", "")
     app_url = env.get("DASHBOARD_URL") or "http://localhost:5173"
@@ -149,7 +151,7 @@ async def serve(env, settings):
         "website agent": "Gemini" if settings.site_chat else "no AI calls",
         "whatsapp agent": "Gemini" if settings.whatsapp_chat else "no AI calls",
         "phone agent": phone and (phone.phone.name if phone.phone and phone.public_url else "browser test phone only"),
-        "lead emails": bool(settings.lead_mailer),
+        "lead emails": bool(settings.lead_mailer), **({"knowledge pack": True} if pack.ON else {}),
         "card payments": ("live" if settings.payments.live else "test") if settings.payments else "off", "jobs": with_jobs}))
     # No access log: it would hold visitors' addresses. Web sockets carry call audio: small, uncompressed frames.
     config = uvicorn.Config(app, host=env.get("API_HOST", "127.0.0.1"), port=int(env.get("PY_API_PORT") or 3002),

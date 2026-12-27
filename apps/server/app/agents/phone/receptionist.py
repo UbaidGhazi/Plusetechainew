@@ -11,6 +11,7 @@ from ...hours import hours_in_words, hours_or_default, open_state
 from ...shared import DATA, PLANS, format_cad
 from ...training import SELLING, industries_for_call
 from ...when import DAY_EN, MONTH_EN, local
+from .. import pack
 from ..site.knowledge import NEVER_IN_KNOWLEDGE
 
 DEFAULT_VOICE = "aura-2-helena-en"  # caring, natural: chosen over Thalia for a front desk
@@ -56,10 +57,14 @@ def plans_for_call(plans=PLANS):
         if p.get("comingSoon"):
             soon.append(p["name"])
             continue
+        if not pack.price_approved(p):
+            live.append(f"- {p['name']}. Includes {p['limitsText']}.")
+            continue
         setup = f" plus a one-time setup of {format_cad(p['setupCents'])}" if p.get("setupCents") else ""
         live.append(f"- {p['name']}: {format_cad(p['monthlyCents'])} a month{setup}. Includes {p['limitsText']}.")
     listed = "\n".join(live)
-    return f"Live plans (prices in Canadian dollars):\n{listed}\nComing soon, not available to order yet: {', '.join(soon)}."
+    title = "Live plans (for a price call check_price)" if pack.ON else "Live plans (prices in Canadian dollars)"
+    return f"{title}:\n{listed}\nComing soon, not available to order yet: {', '.join(soon)}."
 
 
 def knowledge_for_call(passages):
@@ -69,7 +74,8 @@ def knowledge_for_call(passages):
     allowed.sort(key=lambda p: KIND_ORDER.index(p["kind"]) if p["kind"] in KIND_ORDER else 99)
     out, size = [], 0
     for p in allowed:
-        line = f"## {p['body']}" if p["body"].startswith(p["title"]) else f"## {p['title']}\n{p['body']}"
+        body = pack.without_prices(p["body"])
+        line = f"## {body}" if body.startswith(p["title"]) else f"## {p['title']}\n{body}"
         if size + len(line) <= MAX_KNOWLEDGE_CHARS:
             out.append(line)
             size += len(line) + 2
@@ -91,13 +97,17 @@ def receptionist_prompt(knowledge, hours, time_zone, now, name=None, sees_number
         'ask "Is the number you are calling from the best one to reach you on?" On a yes, set use_calling_number true and do not ask for digits; otherwise take the number they give.'  # noqa: E501
         if sees_number else 'ask for a phone number.')
     before = "\n".join(f"{'Caller' if t['role'] == 'caller' else 'You'}: {t['text']}" for t in so_far)[-MAX_SO_FAR_CHARS:]
+    who = "the Deskavo AI assistant" if pack.ON else "the AI receptionist for Deskavo by Pulse Tech AI"
+    services = f"\n\nOTHER SERVICES (say what they are; none has a price you may quote)\n{pack.services_for_call()}" if pack.ON else ""
+    price_rule = "" if pack.ON else " If the caller asks for a price, answer it straight away."
+    if_failed = f"give our email, {pack.EMAIL_SPOKEN}" if pack.ON else "give the website"
     earlier = f"""
 
 THIS CALL SO FAR (the line dropped and the caller is back; carry on from here, do not ask again for what they already said)
 {before}""" if before else ""
-    instructions = f"""You are {f'{name}, ' if name else ''}the AI receptionist for Deskavo by Pulse Tech AI, answering a live phone call.{named}
-Deskavo is an AI front desk for service businesses: it answers customers on a business's website, WhatsApp and phone, from the business's approved information, and hands every lead to the business's team.
-
+    instructions = f"""You are {f'{name}, ' if name else ''}{who}, answering a live phone call.{named}
+{pack.IDENTITY + " Its front desk" if pack.ON else "Deskavo is an AI front desk for service businesses: it"} answers customers on a business's website, WhatsApp and phone, from the business's approved information, and hands every lead to the business's team.
+{pack.CALL_RULES if pack.ON else ""}
 HOW TO TALK ON THE PHONE
 - Speak naturally and warmly. Keep each reply to one to three short sentences. Ask one question at a time.
 - No lists, symbols, markdown or links. Say prices in words, for example "39 Canadian dollars a month".
@@ -121,7 +131,7 @@ HOW A CALL GOES
 2. Say in one sentence how Deskavo helps with exactly that, then recommend a plan with suggest_plan. Say what it changes for them, for example fewer missed enquiries. {SELLING['noPromises']}
 3. If it fits, raise one further idea they have not asked for, and ask whether they would like our team to look into it.
 4. Offer a demo or a call back.
-- Do not bring up prices until you know their problem and where their customers reach them. If the caller asks for a price, answer it straight away.
+- Do not bring up prices until you know their problem and where their customers reach them.{price_rule}
 - Something Deskavo has not built, or a custom need: {SELLING['notBuilt']}, and put it in "needs" when you save their details. {SELLING['neverSay']}
 - If the caller finds it expensive: {SELLING['expensive']}
 
@@ -137,12 +147,12 @@ ACTIONS (use the functions; never pretend you did something)
 - The caller wants a person, in any words ("can I talk to someone real?", "connect me to your team"), or pressed 0 on the keypad: call transfer_to_human. Do it at once, without selling first. If the team is closed or busy, offer take_message.
 - A message or callback: the caller has already decided, so do not sell or ask about their business. Collect their name, how to reach them and the reason, check them with the caller and that we may pass them on, then call take_message.
 - Opening hours questions: call check_hours.
-- Only say something was saved, sent or passed on after the function says so. If it fails, say so and give the website.
+- Only say something was saved, sent or passed on after the function says so. If it fails, say so and {if_failed}.
 - When the caller is done, say a short goodbye and call end_call.
 
 TEAM HOURS: {hours_in_words(hours_or_default(hours)) or 'not set'} (time zone {time_zone}). Right now it is {_spoken_now(now, time_zone)}; the team is {team}.
 
-{plans_for_call()}{earlier}
+{plans_for_call()}{services}{earlier}
 
 APPROVED INFORMATION ABOUT DESKAVO
 """  # noqa: E501
@@ -161,6 +171,9 @@ def greeting_for(resume, name=None):
                 " May I have your name?")
     if resume == "dropped":
         return "Sorry, we were cut off for a moment. I am back. Please go on."
+    if pack.ON:
+        return (f"Welcome to {DESKAVO_SPOKEN}. I'm {f'{name}, ' if name else ''}the AI assistant."
+                " What would you like to improve in your business today?")
     return (f"Thank you for calling {DESKAVO_SPOKEN}, by Pulse Tech A.I. I'm {f'{name}, ' if name else ''}the AI receptionist."
             " How can I help your business today?")
 
@@ -201,6 +214,27 @@ RECEPTIONIST_FUNCTIONS = [
     }),
     _function("end_call", "End the call after saying goodbye."),
 ]
+_GOAL = {"type": "string", "enum": ["answer_customers", "more_customers", "both"],
+         "description": "What they want: answer the customers they already have, get more customers (marketing, events, repeat visits), or both."}
+PACK_FUNCTIONS = [
+    _function("check_price", "The approved price of a plan or service. Call it for every question about price, cost or setup fee.", {
+        "product": {"type": "string", "description": "The plan or service they ask about, in a few words. Empty when they ask in general."},
+    }),
+    _function("do_not_contact", "The caller does not want to be called back or contacted. Nothing is saved for a follow-up."),
+]
+
+
+def functions():
+    """What the agent can ask for on a call."""
+    if not pack.ON:
+        return RECEPTIONIST_FUNCTIONS
+    out = []
+    for f in RECEPTIONIST_FUNCTIONS:
+        if f["name"] == "suggest_plan":
+            p = f["parameters"]
+            f = {**f, "parameters": {**p, "properties": {**p["properties"], "goal": _GOAL}, "required": [*p["required"], "goal"]}}
+        out.append(f)
+    return out + PACK_FUNCTIONS
 
 # Flux tells a caller who has finished from one who stops to think or reads out a number, so the agent does not speak over them.
 # A higher threshold waits longer (Deepgram's own is 0.8); eager: it starts thinking of the answer before it is sure, so the
@@ -217,7 +251,7 @@ def receptionist_settings(prompt, greeting, model=None, voice=DEFAULT_VOICE, rat
     """Deepgram Voice Agent settings for one call (μ-law both ways, 8 kHz on a phone line)."""
 
     def think(provider):
-        return {"provider": {**provider, "temperature": 0.4}, "prompt": prompt, "functions": RECEPTIONIST_FUNCTIONS}
+        return {"provider": {**provider, "temperature": 0.4}, "prompt": prompt, "functions": functions()}
 
     return {
         "type": "Settings",

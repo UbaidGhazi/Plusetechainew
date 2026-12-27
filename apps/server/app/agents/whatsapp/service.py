@@ -22,11 +22,12 @@ from urllib.parse import urljoin
 from ...activity import log_activity, log_once_per_cycle
 from ...background import error_code, log
 from ...clock import iso, now_ms
-from ...customer_leads import add_note, digits, join_lead, lock_customer, same_customer
+from ...customer_leads import UNKNOWN, add_note, digits, earlier_lead_note, join_lead, lock_customer, same_customer
 from ...notifications import enqueue_notifications, staff_of
 from ...shared import DATA
 from ...usage import WARN_RATIO, cycle_for
 from ...when import next_business_day, today_in
+from .. import pack
 from .rules import Incoming
 
 GAP_MS = DATA["WA_CONVERSATION_GAP_HOURS"] * 3_600_000
@@ -77,6 +78,7 @@ class Chat:
     customer: str  # their number, digits only
     name: str | None = None  # their name on WhatsApp
     conversation: dict | None = None
+    note: str | None = None  # for a person to check, on the lead this event makes
     alerts: bool = False  # staff alerts were queued: send them once the transaction is done
 
     @property
@@ -145,7 +147,8 @@ class WhatsApp:
     async def _hear(self, event):
         """The message's parts, with voice notes as words. This runs before the database work, which must not wait
         for it. A part gets `text` and `language`, or `voice` (rules.py). The audio is never stored."""
-        parts = [{"kind": p.kind, **({"text": p.text} if p.text is not None and p.kind != "voice" else {})} for p in event.parts]
+        parts = [{"kind": p.kind, **({"text": pack.redact(p.text)} if p.text is not None and p.kind != "voice" else {})}
+                 for p in event.parts]
         voices = [(p, part) for p, part in zip(event.parts, parts, strict=True) if p.kind == "voice"]
         if not voices or await self.db.query("select 1 from wa_events where id = $1", [event.id]):
             return parts  # nothing to hear, or a repeat: the stored answer is sent again
@@ -164,7 +167,7 @@ class WhatsApp:
                 if not heard["text"]:
                     part["voice"] = "unclear"
                     continue
-                part["text"] = heard["text"][:4000]
+                part["text"] = pack.redact(heard["text"][:4000])
                 if heard["language"] != "other":
                     part["language"] = heard["language"]
         return parts
@@ -338,6 +341,8 @@ class WhatsApp:
                 [chat.business, name or (clip(chat.name, 100) if chat.name else f"WhatsApp +{chat.customer}"), f"+{chat.customer}",
                  clip(request, 1000), change.get("nextAction") or REPLY_NEXT, self._due(chat)])
             await self._log_lead(chat, "lead.created", lead["id"], channel="whatsapp", conversationId=c["id"])
+            if chat.note:
+                await add_note(q, lead["id"], chat.note)
             await self._alert(chat, "lead.new", lead["id"])
             return lead["id"]
 
@@ -376,7 +381,17 @@ class WhatsApp:
                 """select id, ref, channel, status, owner_id, contact_name, contact_phone, contact_email, request, next_action
                      from leads where id = $1 for update""", [c["lead_id"]])
             own = rows[0] if rows else None
+        # A WhatsApp profile name ("King") is not a name they gave us, so it says nothing about who they are.
+        name = change.get("name")
+        name = None if (name or "").strip()[:100] == (chat.name or "").strip()[:100] else name
         elsewhere = own and own["channel"] != "whatsapp"
+        if elsewhere and own["contact_name"] != UNKNOWN and not pack.same_person(name, own["contact_name"]):
+            # Joined by the number before they said who they are: another person, so they get a lead of their own.
+            chat.note, c["lead_id"] = earlier_lead_note({**own, "other_name": True}), None
+            said = await q.query("""select body from wa_messages where conversation_id = $1 and sender = 'customer' and body is not null
+                                     order by created_at limit 1""", [c["id"]])
+            change["request"] = change.get("request") or (said[0]["body"] if said else "Wrote on WhatsApp.")
+            return None
         if own and not change.get("requestKind"):
             return own["id"] if elsewhere else None  # chat lines stay in the chat, not on another channel's request
         text = (change.get("request") or "").strip() or (change.get("append") or "").strip()
@@ -387,9 +402,18 @@ class WhatsApp:
             if text in known["request"]:
                 return own["id"]
         else:
+            if own and own["contact_name"] != (chat.name or "").strip()[:100]:
+                name = name or own["contact_name"]
             known = await same_customer(q, chat.business, [chat.customer, change.get("phone")], change.get("email"),
-                                        leave_out=own["id"] if own else None)
+                                        leave_out=own["id"] if own else None,
+                                        name=name)
             if not known or not known["open"]:
+                if known and known.get("other_name"):
+                    note = earlier_lead_note(known)
+                    if not own:
+                        chat.note = note  # for the lead made next
+                    elif not await q.query("select 1 from notes where lead_id = $1 and body = $2", [own["id"], note]):
+                        await add_note(q, own["id"], note)
                 return None
             # Their WhatsApp lead is already being worked on: both stay, and point to each other.
             if own and (own["status"] != "new" or own["owner_id"]):

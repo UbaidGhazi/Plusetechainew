@@ -124,7 +124,7 @@ async def one_call(speech, key, listen=None):
     """Whether it went well, and what to print."""
     caller = Caller()
     hooks = Hooks(caller, listen)
-    bridge = asyncio.create_task(Bridge(caller, lambda: open_deepgram(key), hooks).run())
+    bridge = asyncio.create_task(Bridge(caller, lambda: open_deepgram(key), hooks, whole_greeting=True).run())
     began, answers = time.monotonic(), []
     caller.says(event="start", start={"callSid": "check"})
     microphone = asyncio.create_task(caller.microphone())

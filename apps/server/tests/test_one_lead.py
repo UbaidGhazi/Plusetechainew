@@ -29,6 +29,27 @@ async def left(db, lead):
     return [r["id"] for r in rows], rows[0]["request"], "\n".join(n["body"] for n in notes)
 
 
+@pytest.mark.parametrize("profile, given, together", [
+    (None, "Dana Lee", True), ("King", "Dana", True), ("King", None, True), (None, "Omar Khan", False)])
+async def test_only_a_name_they_gave_keeps_two_people_apart(client_for, db_copy, lead, profile, given, together):
+    await db_copy.query("insert into channels (business_id, kind, phone_number) values ($1, 'whatsapp', $2)", [HARBOUR, NUMBER])
+    clock = {"now": NOW}
+    client = client_for(db=db_copy, whatsapp_secret=SECRET, now=lambda: clock["now"])
+    for i, words in enumerate(filter(None, ("Do you have a discount for students?", given and f"I'm {given}", "And can you come on Friday?"))):
+        clock["now"] += 60_000
+        body = json.dumps({"id": f"name:{i}", "type": "message", "channelNumber": NUMBER, "from": CUSTOMER, "name": profile, "at": iso(clock["now"]),
+                           "parts": [{"id": "p0", "kind": "text", "text": words}]}).encode()
+        res = await client.post("/api/whatsapp/events", content=body, headers={"x-pulse-wa-signature": sign_event(SECRET, body, clock["now"])})
+        assert res.status_code == 200, res.text
+    ids, _, _ = await left(db_copy, lead)
+    if together:
+        assert ids == [lead]
+    else:
+        [other] = [i for i in ids if i != lead]
+        notes = await db_copy.query("select body from notes where lead_id = $1", [other])
+        assert any("the same phone number but another name (Dana Lee)" in n["body"] for n in notes)
+
+
 async def test_whatsapp_joins_the_lead_of_a_form(client_for, db_copy, lead):
     await db_copy.query("insert into channels (business_id, kind, phone_number) values ($1, 'whatsapp', $2)", [HARBOUR, NUMBER])
     clock = {"now": NOW}

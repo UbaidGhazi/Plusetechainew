@@ -38,6 +38,8 @@ DEEPGRAM_AGENT_URL = "wss://agent.deepgram.com/v1/agent/converse"
 MAX_QUEUED_FRAMES = 100  # about 2 seconds of caller audio while Deepgram is being set up
 AFTER_MARK = "deskavo-after"
 WARN_BEFORE_SECONDS = 60
+GREETING_MAX_SECONDS = 15  # the caller is always heard again after this
+QUIET = b"\xff"  # mu-law silence
 FILLERS = ["One moment, please.", "Just a second, let me check."]
 # Deepgram's inline pronunciation, \{"word": "X", "pronounce": "…"\}: the transcript keeps the word.
 PRONOUNCED = re.compile(r'\\?\{\s*"word":\s*"([^"]*)",\s*"pronounce":\s*"[^"]*"\s*\\?\}')
@@ -75,7 +77,8 @@ def _json(text):
 class Bridge:
     """One call. phone: the phone company's socket (a Starlette WebSocket); open_agent() -> the agent's socket."""
 
-    def __init__(self, phone, open_agent, hooks, url_parameters=None, keep_alive=8, hangup_timeout=10, filler_after=2.5, max_seconds=600):
+    def __init__(self, phone, open_agent, hooks, url_parameters=None, keep_alive=8, hangup_timeout=10, filler_after=2.5, max_seconds=600,
+                 whole_greeting=False):
         self.phone, self.open_agent, self.hooks = phone, open_agent, hooks
         self.url_parameters = url_parameters or {}
         self.keep_alive, self.hangup_timeout, self.filler_after, self.max_seconds = keep_alive, hangup_timeout, filler_after, max_seconds
@@ -88,6 +91,9 @@ class Bridge:
         self.timers = {}
         self.fillers_said, self.filler_playing = 0, False
         self.queued, self.transcript, self.cancelled = [], [], set()
+        # whole_greeting: who is calling is always told so. A "hello?" said into the first silence does not cut it off.
+        self.greeting, self.greeting_ends = whole_greeting, 0
+        self.plays_until = self.interrupted = 0
 
     async def run(self):
         """Until the phone company closes the stream."""
@@ -102,6 +108,19 @@ class Bridge:
             self._finish("connection_lost")
 
     # ---- small helpers ----
+
+    def _in_greeting(self):
+        """Whether the caller still hears the greeting (or waits for it): until then their sound does not reach the agent."""
+        if self.greeting and self.greeting_ends and asyncio.get_running_loop().time() > self.greeting_ends:
+            self.greeting = False
+        return self.greeting
+
+    def _playing(self, size):
+        """The agent's voice comes faster than it plays: when the caller has heard it follows from its length."""
+        rate = ((self.settings.get("audio") or {}).get("output") or {}).get("sample_rate") or 8000
+        self.plays_until = max(self.plays_until, asyncio.get_running_loop().time()) + size / rate
+        if self._in_greeting():
+            self.greeting_ends = self.plays_until + 0.8
 
     def _later(self, name, seconds, work):
         """Runs work() after some seconds, unless the timer is stopped or started again first."""
@@ -144,6 +163,7 @@ class Bridge:
         if self.agent:
             start(self.agent.close(), "voice: closing the agent")
         if self.context:
+            log.info("voice: call ended (%s); the agent was interrupted %d times", self.ending or reason, self.interrupted)
             start(self.hooks.ended(self.context, list(self.transcript), self.ending or reason), "voice: after-call work")
 
     async def _fail(self, reason):
@@ -215,6 +235,7 @@ class Bridge:
     async def _from_agent(self, data):
         if isinstance(data, bytes):
             self._stop("filler")
+            self._playing(len(data))
             await self._to_phone("media", media={"payload": base64.b64encode(data).decode()})
             return
         message = _json(data)
@@ -227,7 +248,11 @@ class Bridge:
                 self.ready = True
             case "UserStartedSpeaking":
                 self._stop("filler")
-                await self._to_phone("clear")
+                if not self._in_greeting():
+                    now = asyncio.get_running_loop().time()
+                    self.interrupted += now < self.plays_until
+                    self.plays_until = now
+                    await self._to_phone("clear")
             case "ConversationText":
                 caller = message.get("role") == "user"
                 if message.get("content"):
@@ -272,6 +297,7 @@ class Bridge:
         if self.done:  # the caller hung up meanwhile
             await self.agent.close()
             return
+        self.greeting_ends = asyncio.get_running_loop().time() + GREETING_MAX_SECONDS  # until its sound tells better
         self._later("keep_alive", self.keep_alive, self._keep_alive)
         self._later("warning", max(0, self.max_seconds - WARN_BEFORE_SECONDS), lambda: self._say(TIME_NEARLY_UP))
         self._later("limit", self.max_seconds, self._time_up)
@@ -296,6 +322,8 @@ class Bridge:
                 start(self._start(begin), "voice: call")
             case "media" if payload := (message.get("media") or {}).get("payload"):
                 frame = base64.b64decode(payload + "=" * (-len(payload) % 4))
+                if self._in_greeting():
+                    frame = QUIET * len(frame)
                 if self.ready:
                     await self._to_agent(frame)
                 elif len(self.queued) < MAX_QUEUED_FRAMES:

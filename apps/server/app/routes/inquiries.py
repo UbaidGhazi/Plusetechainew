@@ -10,7 +10,7 @@ from pydantic import Field
 
 from ..activity import log_activity
 from ..auth.guard import Caller, guard
-from ..customer_leads import GIVEN_REF, add_note, digits, join_lead, lock_customer, same_customer
+from ..customer_leads import GIVEN_REF, add_note, digits, earlier_lead_note, join_lead, lock_customer, same_customer
 from ..errors import ApiError
 from ..forms import Consent, Contact, Id, choice, optional, spam_trap_filled, text, validated
 from ..forms import Request as RequestText
@@ -83,7 +83,7 @@ async def inquiry(request: Request, response: Response,
                   and ((contact_email is not null and contact_email = $3) or (contact_phone is not null and contact_phone = $4))
                   and updated_at >= now() - interval '24 hours' order by created_at limit 1""",
             [business_id, words, body.email, body.phone])
-        known = None if first else await same_customer(tx, business_id, [body.phone], body.email)
+        known = None if first else await same_customer(tx, business_id, [body.phone], body.email, name=body.name)
         again = bool(known and known["open"])
         made = first or again and [await _join(tx, known, body, words, _next_action(body, channel), due, channel)] or await tx.query(
             """insert into leads (business_id, channel, contact_name, contact_email, contact_phone, request, status, next_action, due_date,
@@ -95,7 +95,7 @@ async def inquiry(request: Request, response: Response,
         [lead] = made
         if not first:
             if known and not again:
-                await add_note(tx, lead["id"], f"This customer has an earlier lead: {known['ref']}.")
+                await add_note(tx, lead["id"], earlier_lead_note(known))
             if business_id == own and not body.complaintTopic:  # a complaint is not a sale
                 await record_enquiry(tx, lead["id"], "deskavo", body.origin, channel)
             await log_activity(tx, "lead.called_again" if again else "lead.created", business_id, entity_type="lead", entity_id=lead["id"],

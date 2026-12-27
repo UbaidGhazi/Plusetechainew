@@ -104,6 +104,19 @@ async def test_settings_after_welcome_and_audio_once_they_are_applied(call):
     assert c.agent.sent == [SETTINGS, b"\x01\x02", b"\x03"]
 
 
+async def test_a_hello_does_not_cut_the_greeting_off(call):
+    c = await call(timing={"whole_greeting": True})
+    c.agent.says(b"\x09" * 800, {"type": "UserStartedSpeaking"})  # a tenth of a second of greeting
+    c.phone.sends(media(1, 2))
+    await until(lambda: c.agent.sent[-1:] == [b"\xff\xff"])  # the agent hears silence
+    assert [m["event"] for m in c.phone.heard] == ["media"]
+    await until(lambda: not c.bridge._in_greeting())
+    c.agent.says(b"\x09" * 800, {"type": "UserStartedSpeaking"})
+    c.phone.sends(media(3))
+    await until(lambda: c.agent.sent[-1:] == [b"\x03"] and c.phone.heard[-1]["event"] == "clear")
+    assert c.bridge.interrupted == 1
+
+
 async def test_audio_to_the_caller_and_clearing_it_when_they_talk(call):
     c = await call()
     c.agent.says(b"\x09\x08", {"type": "UserStartedSpeaking"})

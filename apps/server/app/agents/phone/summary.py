@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from ...background import error_code, log
 from ...clock import iso
 from ...customer_leads import add_note
+from .. import pack
 from .call_leads import PhoneCall, leads_of_call, save_call_lead
 
 MAX_REQUEST = 1000
@@ -88,6 +89,7 @@ class AfterCall:
         return {"leads": list(leads.values())}
 
     async def _summarize(self, s):
+        s = {**s, "transcript": [{**t, "text": pack.redact(t["text"])} for t in s["transcript"]]}
         if not _spoke(s["transcript"]):
             return {"summary": "The caller did not say anything."}
         if self.model:
@@ -110,8 +112,13 @@ class AfterCall:
             else:
                 await self.db.query("update leads set request = $2 where id = $1", [lead["id"], f"{lead['request']}{line}"[:MAX_REQUEST]])
         lead_id = next((x["id"] for x in sorted(leads, key=lambda x: x["kind"] != "demo_request")), None)
+        # Said to the agent, or only in the caller's own words.
+        no_contact = call.memory.get("no_contact") or any(
+            t["role"] == "caller" and pack.asks_no_contact(t["text"]) for t in s["transcript"])
+        for lead in leads if no_contact else ():
+            await add_note(self.db, lead["id"], "The caller asked not to be contacted. Check before calling them.")
         # A real caller who left no details still gets a call back, unless a person already took the call.
-        if not leads and not call.test and call.caller and reason != "transferred":
+        if not no_contact and not leads and not call.test and call.caller and reason != "transferred":
             request = (f"Called the AI receptionist and did not leave details.{line}" if spoke
                        else "Missed call: hung up before speaking to the AI receptionist.")
             async with self.db.transaction() as tx:
