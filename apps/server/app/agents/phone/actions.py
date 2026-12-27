@@ -151,8 +151,8 @@ _QUESTIONS = {
 _NOT_SAID = re.compile(r"\W*(unknown|not (said|given|known|specified|provided|mentioned|stated|sure).*|n/?a|unspecified|missing)\W*", re.I)
 
 
-def _learn(args, call):
-    """What a marketing recommendation is built on: asked one at a time, and each only once. Returns the next question."""
+def _remember(args, call):
+    """What the caller told about their business, so that a demo or message request never asks for it again."""
     profile = call.memory.setdefault("profile", {})
     for key in _QUESTIONS:
         said = _text(args.get(key), 120)
@@ -160,6 +160,12 @@ def _learn(args, call):
             profile[key] = said
     if profile.get("business_name"):
         call.memory.setdefault("known", {}).setdefault("business", profile["business_name"])
+    return profile
+
+
+def _learn(args, call):
+    """What a marketing recommendation is built on: asked one at a time, and each only once. Returns the next question."""
+    profile = _remember(args, call)
     return next((q for key, q in _QUESTIONS.items() if key not in profile and _asks(call, key)), None)
 
 
@@ -174,6 +180,8 @@ def _plan_question(args, call):
         also = " Then say a phone, website or WhatsApp desk can be added for the enquiries." if args["goal"] == "both" else ""
         return _say(f'Recommend GrowthOS first: "{s["say"]}"{also} Ask which matters most if they have not said, then offer a free'
                     " consultation with our team.")
+    if pack.ON:
+        _remember(args, call)
     asked = args.get("channels") if isinstance(args.get("channels"), list) else []
     channels = list(dict.fromkeys(c for c in asked if c in ("phone", "website", "whatsapp")))
     if not channels:

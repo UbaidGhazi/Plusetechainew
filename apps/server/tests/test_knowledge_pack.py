@@ -123,6 +123,13 @@ async def test_a_restaurant_that_wants_marketing_hears_growthos_first(call, chat
     assert first.count("GrowthOS") == 1 and "GrowthOS" not in second  # offered once a call
 
 
+async def test_a_business_name_said_early_is_not_asked_for_again(call):
+    do = call("+14165550118")
+    await do("suggest_plan", channels=["phone"], goal="answer_customers", business_kind="dental clinic", business_name="Harbour Dental")
+    said = await do("book_demo", name="Sam Carter", phone="416 555 0142", preferred_time="Wednesday at 2 pm", caller_agreed=False)
+    assert "Harbour Dental" in said and "Read this back" in said and "business_name is missing" not in said
+
+
 # ---------- names, contact, failures ----------
 
 
