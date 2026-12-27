@@ -206,6 +206,39 @@ def service_passage(key, first=True):
             "url": None, "wordMatch": True}
 
 
+_NOUN = r"(?:plans?|products?|services?|solutions?|packages?|offers?)"
+_OFFERS = _rx(rf"\bwhat (?:else |all )?(?:do|does|can) (?:you|deskavo)(?: guys| all| actually)? (?:offer|do|provide|sell|have)"
+              r"(?: (?:besides|apart from|other than)\b.*)?\W*$"
+              rf"|\b(?:what|which) (?:other |kinds? of |types? of |all )?{_NOUN} (?:do|does|are|can)"
+              r"(?: (?:you|deskavo|there|available|offer|provide|have|sell|now|today)){1,3}\W*$"
+              rf"|\b(?:anything|something|what) else (?:that )?(?:do )?you (?:offer|do|have|sell|provide)\b"
+              rf"|\b(?:list|show me|tell me about) (?:me )?(?:all )?(?:of )?your {_NOUN}\W*$|\bwhat are (?:all )?your {_NOUN}\W*$"
+              r"|\bque (?:proposez|offrez|faites|vendez)-vous\b|\bqu(?:'|’)est-ce que (?:vous|deskavo)"
+              r" (?:offre|offrez|propose|proposez|fait|faites)\W*$"
+              r"|\bquels? (?:sont vos )?(?:services|produits|forfaits|offres|solutions)\b[^.?!]{0,30}\W*$")
+
+
+def asks_what_we_offer(text):
+    return ON and bool(_OFFERS.search(text.strip()))
+
+
+def all_services_passage():
+    """What the phone agent always knows: every service besides the plans. At hand for the chat's AI too."""
+    live = [p["name"] for p in PLANS if not p.get("comingSoon")]
+    return {"source": "service:all", "kind": "about", "title": "Deskavo's services besides the plans", "body": services_for_call(),
+            "say": f"You can start today with {', '.join(live[:-1])} or {live[-1]}. Our team also scopes GrowthOS for"
+                   " marketing and growth, bespoke AI solutions and Funding Assist with you. AcademyOS for clubs, TradesOS for trades and"
+                   " TalentOS for IT recruitment are in development.",
+            "url": None, "wordMatch": False}
+
+
+def plans_passage():
+    live = "\n".join(f"- {p['name']}: {p['limitsText']}." for p in PLANS if not p.get("comingSoon"))
+    soon = ", ".join(p["name"] for p in PLANS if p.get("comingSoon"))
+    return {"source": "service:plans", "kind": "about", "title": "The plans", "url": None, "wordMatch": False,
+            "body": without_prices(f"Plans that can start today:\n{live}\nComing soon, not available to order yet: {soon}.")}
+
+
 GROWTH_ALSO = "If you also want more customers, our GrowthOS marketing service can be added; it is optional."
 
 # ---------- names ----------
@@ -226,6 +259,15 @@ their your s construction contractor cleaning plumbing plumber sports club acade
 def only_a_kind(business):
     """"restaurant and bar" is what they do, not what the business is called."""
     return bool(business) and all(w in _KINDS for w in re.findall(r"[^\W_]+", business.lower()))
+
+
+_BUSINESS = re.compile(r"\b([A-Za-z]+)(?:\s+is|'s)?\s+(?:called|named|name\s+is)\s+((?:the\s+)?[A-Z][\w'’&-]*"
+                       r"(?:\s+(?:[A-Z][\w'’&-]*|&|(?:and|of)(?=\s+[A-Z])))*)")
+
+
+def business_said(text):
+    """The name in "I run a dental clinic called Harbour Dental", or None. Only after a kind of business: "a manager named Sam" is not one."""
+    return next((m[2] for m in _BUSINESS.finditer(text) if len(m[1]) > 2 and m[1].lower() in _KINDS and not only_a_kind(m[2])), None)
 
 
 _NAME = r"((?:[^\W\d_]|['’-]){2,30}(?:\s+(?!not\b)(?:[^\W\d_]|['’-]){2,30}){0,2})"
@@ -421,6 +463,7 @@ More rules, which win over the ones above:
 - {IDENTITY} You are an AI assistant, never a person.
 - When the visitor wants customers, awareness, marketing, events, reservations or repeat visits, recommend GrowthOS first, not a front-desk plan. The front-desk plans can be added for calls, website and WhatsApp.
 - Only say a price that is written in the passages. If there is none, say you do not want to quote the wrong amount and that the team confirms the package and the total cost after learning what they need. Never guess an amount.
+- Asked what Deskavo offers, does or sells, or which plans, products or services there are: name both kinds, also when they only say "plans", in two or three short sentences. First the plans that can start today. Then the services our team scopes with the customer: GrowthOS for marketing and growth, bespoke AI solutions and Funding Assist; and the ones in development: AcademyOS, TradesOS and TalentOS. Cite the passages of both.
 - "In development" and "proposed" services are not finished products: say so, and offer a discovery conversation. Never say an integration is working.
 - When you first recommend a service in development, say what it is meant to do, offer a free discovery conversation, and add in one short sentence that GrowthOS can be added for marketing if they want it.
 - If someone may be in danger or a child may be harmed, only say: call 911 if anyone is in danger now, and contact the organisation's safeguarding lead or child protection. Never offer a demo then, and ask for no details.
@@ -441,8 +484,8 @@ CALL_RULES = f"""RULES THAT COME FIRST
 - "In development" and "proposed" services are not finished products: say the service's name (for example "AcademyOS"), that it is in development, and offer a free discovery call about it. For a club or academy add once: "If you also want new members, GrowthOS can be added." Do not switch the caller to a plan that is live today unless they also want calls, chats or messages from their customers answered. Never say an integration is working.
 - Automatic WhatsApp replies are not active today: WhatsApp Lead Desk is run by the customer's own staff. Our team would look at automation first.
 - One question per turn, always: never join two questions with "and". Unclear what they need: ask only what kind of business it is, and wait. After their answer, ask what they want to improve. Do not recommend anything before you know both.
-- Never ask again for something the caller already told you, and never repeat a detail they already confirmed. Ask for the name once.
-- A demo or consultation needs a day and an exact time that the caller chose. If they said both, in any reply ("Wednesday at 2 PM"), that is settled: never ask for a day or time again, ask only for what is still missing (their name, business name or number), and once you have it all call book_demo. If they have not said a day, ask "What day and time suits you?" once and wait: never fill in or propose a day yourself. "Wednesday afternoon" is not a time: ask "What time on Wednesday works for you?". You cannot see the calendar: it is a request until the team confirms it, so never say it is booked or available.
+- Never ask the same question more than twice: if you still have no clear answer, go on without it. Never ask again for something the caller already told you, and never repeat a detail they already confirmed. Ask for the name once.
+- A demo or consultation needs three things only: the caller's name, a number, and a day with an exact time that they chose. As soon as you have the three, call book_demo with whatever else they told you; ask nothing more first, not the business name and not what they need help with: the function says if something is missing. A day and time said in any reply ("Wednesday at 2 PM") is settled: never ask for it again. If they have not said a day, ask "What day and time suits you?" once and wait: never fill in or propose a day yourself. "Wednesday afternoon" is not a time: ask "What time on Wednesday works for you?". You cannot see the calendar: it is a request until the team confirms it, so never say it is booked or available.
 - A call back needs three things only: the name, the number, and the reason. What they already said is the reason ("about your service" is enough). Do not ask for their business or for more detail first; the team does that when they call.
 - Names: the phone line garbles names. Right after they give their name, ask once: "How do you spell your first name?", unless it is a very common one such as Sam or Maria. The letters they say win over the word you heard. If they correct one letter ("T as in table"), change only that letter in the spelling you have. Do not say the letters back. Never ask for the spelling of a business name or an ordinary word. When the caller corrects any detail, keep the correction and everything else, say back only the corrected part, and if something was already saved call the same function again with the corrected name. A name that sounds like an everyday word ("Tonight") was heard wrong: ask them to spell it.
 - To save a request, call the function with caller_agreed false as soon as you have the details; it tells you what to read back. Do not read them back before that, so the caller hears them once. After their yes, call it again with caller_agreed true.

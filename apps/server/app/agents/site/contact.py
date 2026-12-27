@@ -83,6 +83,20 @@ def start_contact(kind, locale="en", ask_when=False, closed=""):
     return {"reply": contact_question(locale, *reply), "contact": {"kind": kind, "step": "name", **({"askWhen": True} if ask_when else {})}}
 
 
+def keep_known(started, texts, locale, now, time_zone, hours):
+    """What the visitor already said is kept and not asked again: the day and time in the message that asked for the demo or
+    appointment (texts[-1]), and the business name in any message."""
+    c = started["contact"]
+    c["businessName"] = next((b for t in reversed(texts) if (b := pack.business_said(t))), None)
+    when = check_spoken_when(texts[-1], now, time_zone)
+    if c["kind"] == "handoff" or not when["ok"] or when["weekday"] is None or when["minutes"] is None \
+            or closed_then(when["weekday"], when["minutes"], hours):
+        return started
+    time = c["preferredTime"] = when.get("labelFr", when["label"]) if locale == "fr" else when["label"]
+    return {**started, "reply": contact_question(locale, f"Great, I have noted {time}. The team will confirm it with you. What is your name?",
+                                                 f"Parfait, j’ai noté : {time}. L’équipe vous le confirmera. Quel est votre nom ?")}
+
+
 def _cancelled(locale):
     return {"contact": None, "reply": _reply("contact_cancelled", _t(
         locale,
@@ -110,7 +124,7 @@ def _name(text, c, ask, **_):
                f"Merci, {name}. Quel courriel ou numéro de téléphone l’équipe doit-elle utiliser ?")
 
 
-def _reach(text, c, ask, **_):
+def _reach(text, c, ask, locale, **_):
     email = _EMAIL.search(text)
     phone = _PHONE.search(_EMAIL.sub(" ", text, count=1))
     if not email and not phone:
@@ -122,12 +136,14 @@ def _reach(text, c, ask, **_):
         del c["email"], c["phone"]
         return ask("That doesn’t look right. Please check the email address or phone number.",
                    "Cela ne semble pas correct. Vérifiez le courriel ou le numéro de téléphone.")
-    if c["kind"] == "appointment" or (c["kind"] == "demo_request" and c.get("askWhen")):
+    if not c.get("preferredTime") and (c["kind"] == "appointment" or (c["kind"] == "demo_request" and c.get("askWhen"))):
         c["step"] = "when"
         return ask("What day and time suit you best? For example: Tuesday 3 pm, or 14 January at 10 am. The team will confirm"
                    " the time with you.",
                    "Quel jour et quelle heure vous conviennent le mieux ? Par exemple : mardi 15 h, ou le 14 janvier à 10 h."
                    " L’équipe vous confirmera l’heure.")
+    if c.get("businessName"):
+        return _to_consent(c, locale)
     c["step"] = "business"
     return ask('What is the name of your business? (Or say "skip".)',
                "Quel est le nom de votre entreprise ? (Ou dites « passer ».)")
@@ -145,6 +161,9 @@ def _when(text, c, ask, locale, now, time_zone, hours):
         return ask(f"{closed['en']} What other day and time suit you?",
                    f"{closed['fr']} Quel autre jour et quelle autre heure vous conviennent ?")
     time = c["preferredTime"] = checked.get("labelFr", checked["label"]) if locale == "fr" else checked["label"]
+    if c.get("businessName"):
+        return _to_consent(c, locale, _t(locale, f"Thanks, I have noted {time}. The team will confirm it with you. ",
+                                         f"Merci, j’ai noté : {time}. L’équipe vous le confirmera. "))
     c["step"] = "business"
     return ask(f'Thanks, I have noted {time}. The team will confirm it with you. What is the name of your business? (Or say "skip".)',
                f"Merci, j’ai noté : {time}. L’équipe vous le confirmera. Quel est le nom de votre entreprise ?"
@@ -154,9 +173,14 @@ def _when(text, c, ask, locale, now, time_zone, hours):
 def _business(text, c, locale, **_):
     if _asks(text):
         return None
-    c.update(businessName=None if _SKIP.fullmatch(text) else text.strip()[:120], step="consent")
+    c.update(businessName=None if _SKIP.fullmatch(text) else text.strip()[:120])
+    return _to_consent(c, locale)
+
+
+def _to_consent(c, locale, before=""):
+    c["step"] = "consent"
     how = _t(locale, " or ", " ou ").join(x for x in (c.get("email"), c.get("phone")) if x)
-    return {"contact": c, "reply": _consent_question(_t(
+    return {"contact": c, "reply": _consent_question(before + _t(
         locale,
         f"May the Deskavo team contact you at {how} about this request? (yes or no)",
         f"L’équipe Deskavo peut-elle vous contacter au {how} au sujet de cette demande ? (oui ou non)"))}

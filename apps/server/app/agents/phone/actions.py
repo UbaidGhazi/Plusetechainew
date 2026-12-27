@@ -201,6 +201,8 @@ def validate(s, now):
     if pack.ON and pack.only_a_kind(business):
         business = ""
     business = business or known.get("business", "")
+    if pack.ON and not business:  # the AI forgets a name said at the start of the call
+        business = next((b for t in call.heard if t["role"] == "caller" and (b := pack.business_said(t["text"]))), "")
     if len(person) < 2 or pack.ON and person.lower() in ("caller", "the caller", "customer", "unknown", "not given"):
         return _say("Ask for the caller's name.")
     odd = pack.ON and (pack.odd_name(person) or person.title() in DAY_EN) and not _said(call, "agent", re.compile(r"\bspell", re.I))
@@ -263,7 +265,7 @@ def validate(s, now):
     if not business and not call.memory.get("business_checked"):
         call.memory["business_checked"] = True
         return _say("Nothing is saved yet: business_name is missing. If the caller told you their business name, call this again now"
-                    " with it. If not, ask for it.")
+                    f" with it. If not, ask for it{' once; after their answer call this again, with or without it' if pack.ON else ''}.")
     if pack.ON:
         slot = (when["label"].split(",")[0], when["minutes"])
         spoken = re.sub(r" \d{4}(?=,|$)", "", when["label"], count=1)

@@ -49,7 +49,7 @@ from ...training import (
 from .. import pack
 from ..models import words
 from .advisor import advise, wants_advice
-from .contact import contact_question, continue_contact, is_yes, start_contact
+from .contact import contact_question, continue_contact, is_yes, keep_known, start_contact
 from .knowledge import NEVER_IN_KNOWLEDGE
 from .rules import (
     ASK_BUSINESS,
@@ -407,12 +407,18 @@ class Conversation:
                 locale, pack.only_saved("Your request is already with the team, and a person will get back to you."),
                 pack.only_saved("Votre demande est déjà transmise à l’équipe : une personne vous répondra.")), "kind": "contact_sent"}}
         closed = await self._closed_note(locale) if wants == "handoff" else ""
-        started = start_contact(wants, locale, ask_when=s.get("channel") == "whatsapp", closed=closed)
+        # As on a phone call: a demo has a day and time, and nothing the visitor already said is asked again.
+        started = start_contact(wants, locale, ask_when=pack.ON or s.get("channel") == "whatsapp", closed=closed)
+        if pack.ON:
+            said = [h["q"] for h in _memory(s).get("history") or []]
+            started = keep_known(started, [*said, s["text"]], locale, self.now(), **await self.team())
         known = _memory(s).get("name")
         if not known:
             return started
         turn = continue_contact(known, started["contact"], locale)  # a name the visitor already gave is not asked again
-        return {**turn, "reply": {**turn["reply"], "text": closed + turn["reply"]["text"]}}
+        time = turn["contact"].get("preferredTime")
+        noted = (f"J’ai noté : {time}. " if locale == "fr" else f"I have noted {time}. ") if time else ""
+        return {**turn, "reply": {**turn["reply"], "text": closed + noted + turn["reply"]["text"]}}
 
     async def _closed_note(self, locale):
         team = await self.team()
@@ -442,12 +448,16 @@ class Conversation:
         # What they need decides what is recommended: a service leads, and stays at hand for the rest of the talk.
         business = (s.get("consult") or s["saved"].get("business") or {}).get("key")
         kind = industry_in(s["text"])
+        if pack.asks_what_we_offer(s["text"]):  # the whole range, not only the plans the search finds
+            return {"hits": [pack.all_services_passage(), pack.plans_passage(), *hits], "confident": True}
         need = pack.service_for(s["text"], kind["key"] if kind else business)
         if need:
             first = s["saved"].get("need") != need
             return {"hits": [pack.service_passage(need, first), *hits], "confident": True, "need": need}
         if (before := s["saved"].get("need")) and not (before == "growth" and pack.declines_growth(s["text"])):
             hits.insert(0 if pack.FOLLOWS_UP.search(s["text"]) else len(hits), pack.service_passage(before, first=False))
+        if hits:
+            hits.append(pack.all_services_passage())
         return {"hits": hits, "confident": found["confident"]}
 
     async def _usual_passages(self, s):
@@ -585,6 +595,8 @@ class Conversation:
         ask = (TELL_BUSINESS if following.get("askedBusiness") else ASK_BUSINESS)[s["locale"]]
         following["askedBusiness"] = True
         following["business"] = {"key": "any", "turn": 0, "told": None, **business, "open": True}
+        if out["text"].rstrip().endswith(ask):  # the AI already asked it
+            return out, True
         return {**out, "text": f"{out['text']}{' ' if fixed else chr(10)}{intro}{ask}"}, True
 
     def _with_offer(self, s, out, following, asked_now):
@@ -653,7 +665,7 @@ class Conversation:
         source = p["sources"][0] if p["sources"] else ""
         # lastQuestion and lastAnswer: for the AI, to understand a follow-up question.
         saved.update(lastKind=None, lastSources=p["sources"], lastQuestion=s["text"][:300], lastAnswer=p["text"][:600], unanswered=0)
-        if source.startswith("service:"):
+        if source[8:] in pack.SERVICES and source.startswith("service:"):
             saved["topics"] = list(dict.fromkeys([*(saved.get("topics") or []), pack.SERVICES[source[8:]]["name"]]))[-6:]
         if source.startswith(("training:", "service:")):
             return _out("answer", text, sources=p["sources"], by=p["by"]), saved, []

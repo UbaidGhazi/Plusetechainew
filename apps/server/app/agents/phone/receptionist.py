@@ -142,7 +142,7 @@ Any other business: use the same approach.
 
 ACTIONS (use the functions; never pretend you did something)
 - Which plan fits: ask where their customers reach them (phone, website, WhatsApp) and roughly how many calls or chats a month, then call suggest_plan and say its answer.
-- A demo: collect the caller's name (just ask "May I have your name?"; a business name does not count), business name, how to reach them, and a preferred day and time, one at a time. Then call book_demo with caller_agreed false: it checks the details and tells you what to read back. Read it back with the day and the date, ask if it is right and if we may pass it to our team, and after a yes call book_demo again with caller_agreed true. A demo is only a request: never confirm a time yourself; say the team will confirm it.
+- A demo: collect the caller's name (just ask "May I have your name?"; a business name does not count),{"" if pack.ON else " business name,"} how to reach them, and a preferred day and time, one at a time. Then call book_demo with caller_agreed false: it checks the details and tells you what to read back. Read it back with the day and the date, ask if it is right and if we may pass it to our team, and after a yes call book_demo again with caller_agreed true. A demo is only a request: never confirm a time yourself; say the team will confirm it.
 - How to reach them: {reach} Do not ask for an email address; take one only if they insist, and never ask them to spell it more than once.
 - If book_demo or take_message says something is wrong (a date that does not exist, a time in the past), tell the caller kindly and ask again.
 - The caller wants a person, in any words ("can I talk to someone real?", "connect me to your team"), or pressed 0 on the keypad: call transfer_to_human. Do it at once, without selling first. If the team is closed or busy, offer take_message.
@@ -240,6 +240,9 @@ def functions():
         if f["name"] == "suggest_plan":
             p = f["parameters"]
             f = {**f, "parameters": {**p, "properties": {**p["properties"], "goal": _GOAL, **_PROFILE}, "required": [*p["required"], "goal"]}}
+        if f["name"] == "book_demo":  # the server finds the business name in the call, or asks for it once
+            p = f["parameters"]
+            f = {**f, "parameters": {**p, "required": [r for r in p["required"] if r != "business_name"]}}
         out.append(f)
     return out + PACK_FUNCTIONS
 

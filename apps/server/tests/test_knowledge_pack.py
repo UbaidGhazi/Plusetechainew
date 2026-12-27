@@ -128,6 +128,52 @@ async def test_a_business_name_said_early_is_not_asked_for_again(call):
     await do("suggest_plan", channels=["phone"], goal="answer_customers", business_kind="dental clinic", business_name="Harbour Dental")
     said = await do("book_demo", name="Sam Carter", phone="416 555 0142", preferred_time="Wednesday at 2 pm", caller_agreed=False)
     assert "Harbour Dental" in said and "Read this back" in said and "business_name is missing" not in said
+    # Also when the AI only heard it, and never passed it on.
+    do = call("+14165550119")
+    talk(do, "What would you like to improve?", "Hi. I run a dental clinic called Harbour Dental, and we miss a lot of calls.")
+    talk(do, "What day and time suits you?", "Wednesday at 2 PM.")
+    assert "Harbour Dental" in await do("book_demo", name="Sam Carter", phone="416 555 0142", preferred_time="Wednesday at 2 pm", caller_agreed=False)
+
+
+@pytest.mark.parametrize("text, name", [
+    ("My business is called The Green Fork.", "The Green Fork"), ("I own a restaurant named Smith and Sons in Toronto", "Smith and Sons"),
+    ("My business name is Norvan Construction", "Norvan Construction"), ("My restaurant is Italian", None),
+    ("I have a manager named Sam", None), ("I called Monday about it", None), ("I run a clinic in Toronto", None),
+])
+def test_a_business_name_in_the_callers_words(text, name):
+    assert pack.business_said(text) == name
+
+
+@pytest.mark.parametrize("text", ["What does Deskavo offer?", "Which plans do you have?", "what products do you have",
+                                  "What services do you provide?", "I don't want marketing. What else do you have?",
+                                  "Is there anything else you offer besides chat and phone?",
+                                  "Qu'est-ce que Deskavo offre ?"])
+async def test_the_chat_names_the_whole_range(chat_with, text):  # noqa: F811
+    reply = await (await chat_with())(text)
+    for name in ("AI Receptionist", "Unified Lead Desk", "GrowthOS", "AcademyOS", "TradesOS", "TalentOS", "Funding Assist"):
+        assert name in reply["text"], reply
+    assert "in development" in reply["text"] and not pack.unapproved_price(json.dumps(reply, ensure_ascii=False))
+
+
+@pytest.mark.parametrize("text", ["What is included in the AI Receptionist?", "Which plan is right for me?", "What does the plan include?",
+                                  "What are your opening hours?", "We need more customers", "What do you do with my data?"])
+def test_other_questions_are_not_about_the_range(text):
+    assert not pack.asks_what_we_offer(text)
+
+
+async def test_the_chat_keeps_the_day_and_business_already_said(db, chat_with):  # noqa: F811
+    send = await chat_with()
+    await send("Hi. I run a dental clinic called Harbour Dental, and we miss a lot of calls.")
+    assert "Wednesday" in (await send("I would like to book a demo for Wednesday at 2 PM"))["text"]
+    reply = await send("Sam Carter", "416 555 0142")
+    assert reply["kind"] == "contact_consent", reply  # neither the day nor the business name is asked for
+    saved = (await db.query("select state from agent_chats where id = $1", [send.id]))[0]["state"]["contact"]
+    assert "2 PM" in saved["preferredTime"] and saved["businessName"] == "Harbour Dental"
+    # Without a day it is asked for, as on the phone; a day the team is closed is not noted.
+    for text in ("I want a demo", "Can I book a demo for Sunday at 11 pm?"):
+        send = await chat_with()
+        assert "noted" not in (await send(text))["text"]
+        assert "day and time" in (await send("Sam Carter", "416 555 0143"))["text"]
 
 
 # ---------- names, contact, failures ----------
