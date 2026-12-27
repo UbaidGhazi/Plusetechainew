@@ -94,7 +94,7 @@ describe('demo agent: outside Deskavo', () => {
   })
 
   it('understands a day given after "Request a demo", "somebody" and "what next"', () => {
-    expect(talk('I want to book a demo', 'tomorrow at 3 pm').map((x) => x.ids)).toEqual([['demo'], ['demo']])
+    expect(talk('I want to book a demo', 'tomorrow at 3 pm').map((x) => x.ids)).toEqual([['demo'], ['demo-form']])
     expect(talk('can I talk to somebody')[0].ids).toEqual(['person'])
     expect(talk('okay so what should I do next')[0].ids).toEqual(['demo'])
   })
@@ -110,6 +110,36 @@ describe('demo agent: outside Deskavo', () => {
     expect(ask('the thingy with stuff for customers')).toEqual(['unclear'])
     expect(talk('the thingy for customers', 'that other stuff with the customers')[1].ids).toEqual(['unclear2'])
     expect(ask('what can you do')).toEqual(['automate'])
+  })
+})
+
+describe('demo agent: the same careful answers as the real agents', () => {
+  it.each([
+    ['i run a restaurant and i want more customers', 'growth'],
+    ['I need marketing for my restaurant', 'growth'],
+    ['how much is GrowthOS', 'growth-price'],
+    ['I need funding for my business', 'team-service'],
+    ['do you train my staff', 'team-service'],
+    ['Do not contact me again', 'nocontact'],
+    ['please stop calling me', 'nocontact'],
+    ['someone is hurting my child', 'emergency'],
+    ['can you guarantee more customers', 'guarantee'],
+    ['Can you help my trades business get leads', 'biz-trades'],
+  ])('%s → %s', (question, line) => {
+    expect(ask(question)).toEqual([line])
+  })
+
+  it('takes a name, a time or "yes please" after "Request a demo" as an answer, not as a new question', () => {
+    const r = talk('ok book a demo', 'Tunde', 'Dana Lee', 'Tuesday 3 pm', 'yes please', 'how much is it')
+    expect(r.map((x) => x.ids[0])).toEqual(['demo', 'demo-form', 'demo-form', 'demo-form', 'demo-form', 'price'])
+  })
+
+  it('stops a booking when told not to contact', () => {
+    expect(talk('book an appointment', 'do not call me')[1]).toMatchObject({ ids: ['nocontact'], end: true, draft: null })
+  })
+
+  it('offers GrowthOS in the middle of the business questions, then its price', () => {
+    expect(talk('I run a restaurant', 'I want more customers', 'how much').map((x) => x.ids[0])).toEqual(['biz-restaurant', 'growth', 'growth-price'])
   })
 })
 

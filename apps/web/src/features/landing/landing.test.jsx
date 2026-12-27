@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest'
-import { cleanup, render, screen, within, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { setupServer } from 'msw/node'
@@ -9,6 +9,7 @@ import Subscriptions from '../../pages/Subscriptions.jsx'
 import DemoRequest from '../../pages/DemoRequest.jsx'
 import { DemosSection } from './DemosSection.jsx'
 import { TrustSection } from './TrustSection.jsx'
+import { HowItWorks } from './HowItWorks.jsx'
 
 const server = setupServer()
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
@@ -115,8 +116,8 @@ describe('landing content', () => {
     await user.click(await within(site).findByRole('button', { name: 'Phone' }))
     expect(await within(site).findByText(/The AI Receptionist fits you best/)).toBeInTheDocument()
     const wa = within(demos).getByRole('region', { name: 'WhatsApp Lead Desk demo' })
-    await user.type(within(wa).getByLabelText('Message Deskavo on WhatsApp'), 'tell me a joke{Enter}')
-    expect(await within(wa).findByText(/I can only help with questions about Deskavo/)).toBeInTheDocument()
+    await user.type(within(wa).getByLabelText('Message Deskavo on WhatsApp'), 'do you like pizza{Enter}')
+    expect(await within(wa).findByText(/Deskavo is what I know best/)).toBeInTheDocument()
     // No links to the old per-product demo pages.
     expect(within(demos).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/demo'])
   })
@@ -294,13 +295,38 @@ describe('landing content', () => {
     // Every step's words are there, with the agents it uses.
     expect(within(how).getByText('Your staff check availability and confirm the visit.')).toBeInTheDocument()
     expect(within(how).getAllByRole('list', { name: 'Agents in this step' })[0]).toHaveTextContent('AI Receptionist')
-    // The numbers on the line pick a step; scrolling moves the cards, nothing plays by itself.
+    // The numbers on the line pick a step.
     expect(within(how).getByRole('button', { name: 'Step 1: A request comes in' })).toHaveAttribute('aria-current', 'step')
     const approve = within(how).getByRole('button', { name: 'Step 4: Your staff confirm' })
     await user.click(approve)
     expect(approve).toHaveAttribute('aria-current', 'step')
     expect(within(how).getByRole('button', { name: 'Step 1: A request comes in' })).not.toHaveAttribute('aria-current')
-    expect(within(how).queryByRole('button', { name: 'Pause the walkthrough' })).toBeNull()
+    await user.click(within(how).getByRole('button', { name: 'Pause the walkthrough' }))
+    expect(within(how).getByRole('button', { name: 'Play the walkthrough' })).toBeInTheDocument()
+  })
+
+  it('moves through the five cards by itself while on screen, and stops when paused', () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(tell, options) { this.tell = options?.root ? () => {} : tell }
+      observe() { this.tell([{ isIntersecting: true }]) }
+      unobserve() {}
+      disconnect() {}
+    })
+    try {
+      render(<HowItWorks />)
+      const now = () => screen.getAllByRole('button', { name: /^Step/ }).findIndex((b) => b.getAttribute('aria-current')) + 1
+      const later = () => act(() => vi.advanceTimersByTime(4600))
+      const seen = [now()]
+      for (let i = 0; i < 5; i++) { later(); seen.push(now()) }
+      expect(seen).toEqual([1, 2, 3, 4, 5, 1])
+      fireEvent.click(screen.getByRole('button', { name: 'Pause the walkthrough' }))
+      later()
+      expect(now()).toBe(1)
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('opens and closes the mobile menu by keyboard', async () => {

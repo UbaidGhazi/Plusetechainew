@@ -13,8 +13,10 @@ import { canListen, listenOnce } from './speech.js'
 // and a booking in progress; the answer plays as clips recorded once in that voice (public/demo-voice,
 // scripts/record-demo-voices.js). No AI or speech service is called by Deskavo, so a call costs
 // nothing. A finished booking shows as a demo card (never saved). Only where the browser cannot listen
-// (no speech recognition, or it stops at once each time) answer buttons stand in. One audio element is unlocked by the Start call tap and
-// reused for every clip, because iPhone browsers only play sound started by a tap.
+// (no speech recognition, a blocked microphone, or it stops or goes silent on us) the visitor taps or types, and can
+// try the microphone again with a tap (iPhones may only listen after one). One audio element is unlocked by the Start
+// call tap and reused for every clip, because iPhone browsers only play sound started by a tap. If a clip will not
+// play, its words show instead: an answer is never lost.
 
 const clip = (voice, id) => `/demo-voice/${voice}/${id}.mp3`
 // What the voice does after so many silences in a row (the browser gives up listening after about 8 seconds).
@@ -31,17 +33,21 @@ export function VoiceDemo() {
   const [said, setSaid] = useState('') // read to screen readers only
   const [note, setNote] = useState(null)
   const [card, setCard] = useState(null)
+  const [silent, setSilent] = useState(false) // a clip did not play: show the words
+  const [typed, setTyped] = useState('')
   const [draft, setDraft] = useState(null) // the request filling in, shown while the voice asks
   const [chips, setChips] = useState(CHIPS.start)
   const [taps, setTaps] = useState(false) // the browser turned out not to listen
   const audio = useRef(null)
   const stopListening = useRef(null)
+  const turn = useRef(0) // each answer cuts the one before it off
   const call = useRef({ on: false, quiet: 0, tooSoon: 0 })
   const memory = useRef(newConversation())
   const voice = VOICES[index]
   const listenable = canListen()
 
   function endCall() {
+    turn.current += 1
     call.current = { on: false, quiet: 0, tooSoon: 0 }
     audio.current?.pause()
     stopListening.current?.()
@@ -50,9 +56,18 @@ export function VoiceDemo() {
   }
   useEffect(() => endCall, [])
 
-  function listen() {
-    if (!call.current.on || !listenable) return setState('idle')
+  /** This browser is not listening: the visitor taps, types, or taps to talk. */
+  function byHand(why) {
+    call.current.byHand = true
+    setTaps(true)
+    setNote(why)
+    setState('idle')
+  }
+
+  function listen(tapped = false) {
+    if (!call.current.on || !listenable || (call.current.byHand && !tapped)) return setState('idle')
     setState('listening')
+    let blocked = false
     let heard = false
     stopListening.current = listenOnce({
       onText: (text) => {
@@ -62,19 +77,16 @@ export function VoiceDemo() {
         answer(text)
       },
       onError: (why) => {
-        if (why === 'denied') {
-          setNote('Microphone is blocked. Allow it in your browser to talk.')
-          endCall()
-        }
+        blocked = why === 'denied'
       },
-      onEnd: (listened) => {
+      onEnd: (listened, stuck) => {
         if (heard || !call.current.on) return
+        if (blocked) return byHand(FREE_DEMOS.micBlocked)
+        if (stuck || (tapped && listened < TOO_SOON_MS)) return byHand(FREE_DEMOS.noSpeech)
         if (listened < TOO_SOON_MS) {
           call.current.tooSoon += 1
           if (call.current.tooSoon < TOO_SOON_LIMIT) return listen()
-          setTaps(true) // the visitor answers by tapping (or ends the call)
-          setNote(FREE_DEMOS.noSpeech)
-          return setState('idle')
+          return byHand(FREE_DEMOS.noSpeech)
         }
         call.current.quiet += 1
         if (call.current.quiet === ASK_AFTER) return play(['still-there'])
@@ -90,19 +102,22 @@ export function VoiceDemo() {
     audio.current?.pause()
     setSaid(`${voice.name}: ${ids.map((id) => voiceText(id, voice.name)).join(' ')}`)
     setState('speaking')
-    const next = (i) => {
-      if (!call.current.on) return
+    setSilent(false)
+    const mine = (turn.current += 1)
+    const next = (i, failed = false) => {
+      if (!call.current.on || mine !== turn.current) return
+      if (failed) setSilent(true)
       if (i >= ids.length) return end ? endCall() : listen()
       const a = audio.current ?? new Audio()
       audio.current = a
       a.src = clip(voice.key, ids[i])
       if (i + 1 < ids.length) new Audio(clip(voice.key, ids[i + 1])).preload = 'auto' // no wait between two lines
       a.onended = () => next(i + 1)
-      a.onerror = () => next(i + 1)
+      a.onerror = () => next(i + 1, true)
       try {
-        a.play()?.catch?.(() => next(i + 1))
+        a.play()?.catch?.(() => next(i + 1, true))
       } catch {
-        next(i + 1) // no audio here (old browser, tests)
+        next(i + 1, true) // no audio here (old browser, tests)
       }
     }
     next(0)
@@ -119,7 +134,8 @@ export function VoiceDemo() {
 
   function startCall() {
     setNote(listenable ? null : FREE_DEMOS.noSpeech)
-    call.current = { on: true, quiet: 0, tooSoon: 0 }
+    call.current = { on: true, quiet: 0, tooSoon: 0, byHand: !listenable }
+    setTyped('')
     memory.current = newConversation()
     setCard(null)
     setDraft(null)
@@ -194,11 +210,29 @@ export function VoiceDemo() {
       </button>
       {inCall && <p className="mt-3 text-sm text-text-2" aria-hidden="true">{status}</p>}
       {note && <p role="status" className="mt-1 text-[13px] text-due-ink">{note}</p>}
-      <p className="sr-only" aria-live="polite">{said}</p>
+      <p className={silent ? 'mx-auto mt-4 max-w-md rounded-[16px] bg-soft px-4 py-3 text-left text-[15px] leading-relaxed text-text' : 'sr-only'} aria-live="polite">{said}</p>
 
-      {/* Browsers that can't listen, or didn't hear anything: answer by tapping instead. */}
+      {/* Browsers that can't listen, or didn't hear anything: answer by tapping or typing instead. */}
       {inCall && (!listenable || taps) && (
-        <div className="mt-4 flex flex-wrap justify-center gap-2">
+        <form
+          className="mx-auto mt-4 flex max-w-md gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const text = typed.trim()
+            setTyped('')
+            if (text) answer(text)
+          }}
+        >
+          {listenable && (
+            <button type="button" onClick={() => { audio.current?.pause(); turn.current += 1; stopListening.current?.(); setNote(null); listen(true) }} className="min-h-11 shrink-0 rounded-pill bg-navy px-4 text-sm font-medium text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue">
+              {FREE_DEMOS.tapToTalk}
+            </button>
+          )}
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={200} aria-label={FREE_DEMOS.typeAnswer} placeholder={FREE_DEMOS.typeAnswer} enterKeyHint="send" className="h-11 min-w-0 flex-1 rounded-pill border-[0.5px] border-line-3 bg-page px-4 text-[16px] focus-visible:outline-2 focus-visible:outline-blue" />
+        </form>
+      )}
+      {inCall && (!listenable || taps) && (
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
           {chips.map((c) => (
             <button key={c} type="button" onClick={() => answer(c)} className="min-h-11 rounded-pill border-[0.5px] border-line-3 bg-page px-3.5 text-[13px] text-text hover:bg-soft-2 focus-visible:outline-2 focus-visible:outline-blue">
               {c}

@@ -28,9 +28,25 @@ export function stopSpeaking() {
   if (canSpeak()) window.speechSynthesis.cancel()
 }
 
+const SETTLED_MS = 1200 // no new words for this long: the phrase is over
+const RELEASE_MS = 500 // how long the microphone gets to close before the answer plays
+const STUCK_MS = 12_000 // nothing at all from the browser: it is not listening
+
+/** The words so far. Android repeats the phrase in each result ("I run", "I run a salon"), others split it. */
+const wordsIn = (results) =>
+  Array.from(results ?? []).reduce((all, r) => {
+    const text = r?.[0]?.transcript?.trim() ?? ''
+    return text.toLowerCase().startsWith(all.toLowerCase()) ? text : `${all} ${text}`.trim()
+  }, '')
+
 /**
- * Listen for one phrase. Returns stop(). onText gets the words; onError gets a short reason
- * ('denied', 'no-speech' or 'failed'); onEnd always runs last, with how long it listened (ms).
+ * Listen for one phrase. Returns stop(). onText gets the words, once; onError gets a short reason
+ * ('denied', 'no-speech' or 'failed'); onEnd always runs last, with how long it listened (ms)
+ * and whether the browser had gone silent on us.
+ *
+ * Phone browsers often never mark a phrase as final (iPhone), mark every piece of it as final (Android,
+ * with confidence 0), or send no end at all. So the phrase is over when the words stop changing, and the
+ * microphone is closed before the answer plays: an iPhone plays nothing, or very softly, while it is open.
  */
 export function listenOnce({ onText, onError, onEnd }) {
   const R = Recognition()
@@ -41,22 +57,58 @@ export function listenOnce({ onText, onError, onEnd }) {
     return () => {}
   }
   const rec = new R()
+  let words = ''
+  let over = false
+  let timer
+  const after = (ms, work) => {
+    clearTimeout(timer)
+    timer = setTimeout(work, ms)
+  }
+  const finish = (stuck = false) => {
+    if (over) return
+    over = true
+    clearTimeout(timer)
+    if (words) onText(words)
+    onEnd?.(Date.now() - since, stuck)
+  }
+  const close = () => {
+    after(RELEASE_MS, () => finish())
+    try {
+      rec.stop()
+    } catch {
+      finish()
+    }
+  }
   rec.lang = 'en-US'
-  rec.interimResults = false
+  rec.interimResults = true
   rec.maxAlternatives = 1
   rec.onresult = (e) => {
-    const text = e.results?.[0]?.[0]?.transcript?.trim()
-    if (text) onText(text)
+    if (over) return
+    words = wordsIn(e.results) || words
+    const last = e.results?.[e.results.length - 1]
+    if (words && last?.isFinal && last[0].confidence > 0) close()
+    else if (words) after(SETTLED_MS, close)
   }
-  rec.onerror = (e) => onError?.(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'denied' : e.error === 'no-speech' ? 'no-speech' : 'failed')
-  rec.onend = () => onEnd?.(Date.now() - since)
+  rec.onerror = (e) => {
+    if (over) return
+    onError?.(e.error === 'not-allowed' ? 'denied' : e.error === 'no-speech' ? 'no-speech' : 'failed')
+  }
+  rec.onend = () => finish()
+  timer = setTimeout(() => {
+    rec.abort()
+    finish(true)
+  }, STUCK_MS)
   try {
     rec.start()
   } catch {
     onError?.('failed')
-    onEnd?.(0)
+    finish()
   }
-  return () => rec.abort()
+  return () => {
+    over = true
+    clearTimeout(timer)
+    rec.abort()
+  }
 }
 
 /** Whether this browser can record the microphone (the server then turns it into text). */

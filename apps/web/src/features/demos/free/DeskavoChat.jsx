@@ -85,7 +85,8 @@ function Composer({ id, label, placeholder, disabled, onSend, className, inputCl
 function useScrollToEnd(dep) {
   const ref = useRef(null)
   useEffect(() => {
-    ref.current?.scrollTo?.({ top: ref.current.scrollHeight, behavior: 'smooth' })
+    // At once: a smooth scroll stops half way when a phone's keyboard opens or closes, and hides the answer.
+    if (ref.current) ref.current.scrollTop = ref.current.scrollHeight
   }, [dep])
   return ref
 }

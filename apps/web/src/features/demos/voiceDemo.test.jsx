@@ -25,6 +25,10 @@ class FakeRecognition {
   start() {
     ears.push(this)
   }
+  stop() {
+    this.stopped = true
+    this.onend?.()
+  }
   abort() {
     this.onend = null
   }
@@ -87,6 +91,55 @@ describe('the recorded demo call', () => {
     await startCall()
     for (let i = 0; i < 3; i++) await hearNothing() // it stops at once, each time
     expect(choices().length).toBeGreaterThan(0)
-    expect(screen.getByRole('status')).toHaveTextContent('can’t listen here')
+    expect(screen.getByRole('status')).toHaveTextContent('isn’t hearing you here')
+  })
+
+  // How phone browsers really behave.
+  const hears = (...results) => act(async () => ears.at(-1).onresult({ results: results.map(([transcript, isFinal, confidence]) => Object.assign([{ transcript, confidence }], { isFinal })) }))
+
+  it('answers on an iPhone, where a phrase is never marked as final', async () => {
+    vi.stubGlobal('SpeechRecognition', FakeRecognition)
+    await startCall()
+    await hears(['I run', false, 0])
+    await wait(600)
+    await hears(['I run a dental clinic', false, 0])
+    await wait(1300)
+    expect(ears[0].stopped).toBe(true) // the microphone is closed before the answer plays
+    expect(played).toEqual(['greeting', 'biz-clinic'])
+  })
+
+  it('answers once on Android, where every piece is marked as final and repeated', async () => {
+    vi.stubGlobal('SpeechRecognition', FakeRecognition)
+    await startCall()
+    await hears(['I run', true, 0])
+    await hears(['I run', true, 0], ['I run a dental clinic', true, 0])
+    await wait(1300)
+    expect(played).toEqual(['greeting', 'biz-clinic'])
+  })
+
+  it('goes on by tapping, typing or "Tap to talk" when the browser goes silent or the microphone is blocked', async () => {
+    vi.stubGlobal('SpeechRecognition', FakeRecognition)
+    await startCall()
+    await wait(12_100) // no result, no error, no end
+    expect(choices().length).toBeGreaterThan(0)
+    fireEvent.change(screen.getByLabelText('Type your answer'), { target: { value: 'I run a dental clinic' } })
+    fireEvent.submit(screen.getByLabelText('Type your answer').closest('form'))
+    await wait(1100)
+    expect(played.at(-1)).toBe('biz-clinic')
+    expect(ears).toHaveLength(1) // it does not try the microphone by itself again
+    fireEvent.click(screen.getByRole('button', { name: 'Tap to talk' }))
+    await act(async () => {
+      ears.at(-1).onerror({ error: 'not-allowed' })
+      ears.at(-1).onend()
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('microphone is blocked')
+    expect(screen.getByRole('button', { name: /^End call$/ })).toBeInTheDocument() // still on the call
+  })
+
+  it('shows the words when the phone will not play a clip', async () => {
+    vi.stubGlobal('SpeechRecognition', FakeRecognition)
+    vi.stubGlobal('Audio', class extends FakeAudio { play() { return Promise.reject(new Error('NotAllowedError')) } })
+    await startCall()
+    expect(screen.getByText(/Thank you for calling Deskavo/)).not.toHaveClass('sr-only')
   })
 })

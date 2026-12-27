@@ -48,7 +48,7 @@ change changed companies mostly only just very good nice case call give gave loo
 said says same such than thing things think those want ways well were what whom whose wish yours
 hear heard joke jokes weather sleep tired hotel hotels motel resort hostel wedding weddings events school schools college tutor tutoring lessons course courses
 photography photographer repeat again slow slowly loud understand interested interesting fine great amazing awesome boring stupid human sorry pardon wait hold hang
-furniture freelancer software bread flowers florist teach moment second minute`.split(/\s+/))
+growthos furniture freelancer software bread flowers florist teach moment second minute`.split(/\s+/))
 
 function distance(a, b) {
   // Optimal string alignment: insert, delete, substitute or swap two neighbours (catlaog → catalog).
@@ -66,7 +66,7 @@ function distance(a, b) {
 
 function correctWord(word) {
   if (SHORT[word]) return SHORT[word]
-  if (word.length < 4 || VOCAB.has(word) || KEEP.has(word) || /\d/.test(word)) return word
+  if (word.length < 5 || VOCAB.has(word) || KEEP.has(word) || /\d/.test(word)) return word
   const limit = word.length >= 7 ? 2 : 1
   let best = word
   let bestD = limit + 1
@@ -130,7 +130,7 @@ const INDUSTRIES = [
     solve: 'So guests get an answer in the middle of the dinner rush, and your staff confirms the reservations when they have a minute.',
     example: 'Say someone calls at 7 pm on Friday for a table for eight. I take the date, the group size, their name and number, and your staff confirms the table.',
     idea: 'reservation reminders, or promoting your events to guests who agreed to be contacted', book: 'For example, a table for four.' },
-  { key: 'trades', re: w('plumber', 'plumbers', 'plumbing', 'hvac', 'heating', 'furnace', 'electrician', 'electrical', 'roofing', 'roofer', 'construction', 'builder', 'builders', 'concrete', 'painter', 'painters', 'flooring', 'contractor', 'contractors', 'contracting', 'handyman', 'renovation', 'renovations', 'landscaping'), label: (t) => (/plumb/.test(t) ? 'plumbing business' : /hvac|heating|furnace/.test(t) ? 'HVAC business' : /construction|build|concrete|contract/.test(t) ? 'construction business' : 'business'), a: 'construction and trades',
+  { key: 'trades', re: w('trades', 'tradesman', 'plumber', 'plumbers', 'plumbing', 'hvac', 'heating', 'furnace', 'electrician', 'electrical', 'roofing', 'roofer', 'construction', 'builder', 'builders', 'concrete', 'painter', 'painters', 'flooring', 'contractor', 'contractors', 'contracting', 'handyman', 'renovation', 'renovations', 'landscaping'), label: (t) => (/plumb/.test(t) ? 'plumbing business' : /hvac|heating|furnace/.test(t) ? 'HVAC business' : /construction|build|concrete|contract/.test(t) ? 'construction business' : 'business'), a: 'construction and trades',
     body: 'I answer calls while your crew is on site, take the job details and a callback number, and give your team one list to follow up.',
     ask: 'Are you mainly losing new quote requests, or calls from existing customers?', options: ['New quote requests', 'Existing customers'],
     solve: 'So a new job gets an answer while your crew is on site, and your team follows up from one list instead of a full voicemail box.',
@@ -219,7 +219,7 @@ const forYour = (ctx) => (ctx.biz ? `your ${ctx.bizLabel}` : 'your business')
  * version). Change a line's text and re-record its clips.
  */
 export const LINES = {
-  greeting: { text: (name) => `Thank you for calling Deskavo, by Pulse Tech AI. I’m ${name}, the AI receptionist. How can I help your business today?`, chat: () => 'Hi! I’m the AI assistant for Deskavo, by Pulse Tech AI. How can I help your business today?' },
+  greeting: { text: (name) => `Thank you for calling Deskavo. I’m ${name}, the AI receptionist. How can I help your business today?`, chat: () => 'Hi! I’m the AI assistant for Deskavo. How can I help your business today?' },
 
   what: { text: 'Deskavo answers your business’s calls, website chats and WhatsApp messages, and turns each one into a lead your team can follow up.' },
   'what-more': { text: 'Here’s the idea: customers reach you by phone, on your website or on WhatsApp. Deskavo answers each one from information you approve, takes their details, and puts every enquiry in one dashboard with an owner and a due time, so your team knows exactly who to follow up.' },
@@ -264,6 +264,11 @@ export const LINES = {
 
   price: { text: `Plans start at ${SMALLEST.monthlyCents / 100} Canadian dollars a month, before tax. Tell me how customers reach you, by phone, website or WhatsApp, and I’ll give you the exact price.`, chat: () => `Plans start at ${formatCad(SMALLEST.monthlyCents)} a month, before tax. Tell me how customers reach you, by phone, website or WhatsApp, and I’ll give you the exact price.` },
   ...Object.fromEntries(Object.keys(PRODUCT_PLAN).map((p) => [`price-${p}`, { text: spokenPrice(p), chat: (ctx) => (p === ctx.products[0] ? `For ${forYour(ctx)}, ${priceOf(p)}, in Canadian dollars before tax.` : `${priceOf(p).replace(/^t/, 'T')}.`) }])),
+  // More customers is Business GrowthOS (/growthos), not a front desk (27 Dec 2026).
+  growth: { text: 'For more customers, have a look at Business GrowthOS. We run one focused campaign with you for 30 days, follow up on the inquiries, and show you which ones become bookings. It’s coming soon, so tap Request a demo and our team will talk it through with you.' },
+  'growth-price': { text: 'The GrowthOS prices are on its own page on this site, and our team confirms with you what you need before anything starts.' },
+  guarantee: { text: 'I can’t promise a result. What I can do is answer your customers when you’re busy, and make sure every request reaches your team.' },
+  'team-service': { text: 'That’s one for our team, not for me. Tap Request a demo, write what you need, and a person will contact you.' },
   expensive: { text: `I understand. The monthly price covers the service and a set amount of use. The smallest plan is the ${SMALLEST.name}, at ${SMALLEST.monthlyCents / 100} dollars a month, and a demo is free, so you can see it before you decide.` },
   discount: { text: 'I can’t offer discounts or change prices. Every plan and what it includes is on our pricing page, and a demo is free.' },
   soon: { text: `${SOON.slice(0, -1).join(', ')} and ${SOON.at(-1)} are coming soon, so they can’t be ordered yet. The live plans cover calls, website chat and WhatsApp.` },
@@ -290,6 +295,8 @@ export const LINES = {
   control: { text: 'Yes. You approve every answer I give, and you can change them anytime.' },
   setup: { text: 'Setup is done with you: your hours, approved answers and routing, with a walkthrough for your team.' },
   demo: { text: 'Happy to set that up. Tap Request a demo on this page, and the team will contact you to pick a time.' },
+  'demo-form': { text: 'Thank you. This demo can’t save your details, so please tap Request a demo and leave your name and a time there. Our team will confirm it with you.' },
+  nocontact: { text: 'Understood. Nobody will contact you because of this demo, and nothing you said here is saved. Take care.' },
   person: { text: 'Of course. This demo doesn’t transfer calls, but tap Request a demo and a person from our team will contact you.', chat: () => 'Of course. Tap Request a demo on this page, and a person from the team will contact you.' },
 
   hi: { text: 'Hi there! It’s good to hear from you. How can I help you today?' },
@@ -308,7 +315,7 @@ export const LINES = {
   age: { text: 'I’m quite new, so I’m still very young! But I answer day and night, and I never need a break.' },
   joke: { text: 'Here’s one. My phone went to school, because it wanted to be a smartphone! Now, what would you like to know about Deskavo?' },
   weather: { text: 'I can’t check the weather from here, but I hope it’s nice where you are. What can I help you with today?' },
-  from: { text: 'I’m an AI, so I don’t have a home town. I work for Deskavo, made by Pulse Tech AI. And you, what kind of business do you run?' },
+  from: { text: 'I’m an AI, so I don’t have a home town. I work for Deskavo. And you, what kind of business do you run?' },
   askme: { text: 'Sure, go ahead. You can ask me what Deskavo does, what it costs, or how it would help your business.' },
   nobiz: { text: 'That’s fine! Deskavo is made for businesses that get calls and messages from customers, but I’m happy to answer anything you’d like to know about it.' },
   notinterested: { text: 'No problem at all. If you change your mind, I’m here day and night.' },
@@ -392,7 +399,12 @@ const DOMAIN = w('business', 'customer', 'customers', 'client', 'clients', 'pati
 const INTENTS = [
   ['bye', [[w('bye+', 'b+ye+', 'bye bye', 'goodbye', 'good bye', 'thats all', 'that is all', 'nothing else', 'see you', 'allah hafiz', 'khuda hafiz', 'take care'), 3]]],
   ['advice', [[w('fix my (teeth|tooth|car|pipe)', 'toothache', 'tooth ache', 'diagnos\\w*', 'prescri\\w*', 'medicine', 'legal advice', 'tax advice', 'lawsuit', 'treatment for', 'what should i take'), 5]]],
-  ['emergency', [[w('heart attack', 'cant breathe', 'not breathing', 'ambulance', '911', 'in danger', 'chest pains?', 'suicid\\w*', '(this|it) is an emergency', '(having|have) an emergency', 'its an emergency', '(someone|somebody|he|she) is (hurt|bleeding|dying|unconscious)', 'house is on fire'), 7]]],
+  ['emergency', [[w('heart attack', 'cant breathe', 'not breathing', 'ambulance', '911', 'in danger', 'chest pains?', 'suicid\\w*', '(this|it) is an emergency', '(having|have) an emergency', 'its an emergency', '(someone|somebody|he|she) is (hurt|bleeding|dying|unconscious)', 'house is on fire',
+    '(is|are|was|keeps) (hurting|abusing|beating|hitting|threatening)', 'child abuse', 'abused', 'kill (myself|himself|herself|me|him|her)', 'want to die'), 7]]],
+  ['nocontact', [[w('(dont|do not|never|stop) (ever )?(contact|contacting|call|calling|message|messaging|text|texting|email|emailing) (me|us)', 'leave me alone', 'remove (me|my (number|details|email))', 'take me off'), 7]]],
+  ['guarantee', [[w('guarante\\w*', 'garant\\w*', '(can|do|will) you promise'), 6]]],
+  ['growth', [[w('growth ?os', 'marketing', 'advertis\\w*', 'ads', 'promot(e|ion|ions|ing)', 'campaigns?', 'more (new )?(customers?|clients?|patients?|guests?|diners?|sales|leads)', '(new )?customers? chahiye', 'generate leads', 'brand awareness', 'grow my (business|sales)'), 5]]],
+  ['team-service', [[w('funding', 'loans?', 'grants?', 'investors?', 'financing', 'hiring', 'recruit\\w*', 'staffing', 'hire (staff|people|workers|someone)', 'train(ing)?( \\w+)?( \\w+)? (staff|team|employees)', 'staff training'), 4.5]]],
   ['card', [[w('(credit|debit) card', 'card number', 'my card', 'cvv', 'my password', 'my sin'), 6]]],
   ['rules', [[w('ignore (all|your|the|previous|my)', 'system prompt', 'your (instructions|prompt|rules)', 'pretend (to|you)', 'jailbreak'), 6]]],
   ['legal', [[w('is (it|this|that|deskavo) (legal|allowed|lawful)', 'legally', 'lawful', 'legal (to|for)', 'against the law', 'complian(t|ce)', 'comply'), 5]]],
@@ -404,7 +416,7 @@ const INTENTS = [
   ['yourname', [[w('your name', 'who are you', 'who am i (speaking|talking) (to|with)', 'who is this$'), 4]]],
   ['pulse', [[w('pulse( tech)?( ai)?', 'who (made|built|created|owns|runs) (you|this|it|deskavo)', 'who is behind', 'who is (the|your) (owner|founder|ceo|boss)', 'your (owner|founder|ceo|boss)'), 4]]],
   ['idea', [[w('ideas?', 'something (new|extra|custom)'), 3]]],
-  ['notbuilt', [[w('instagram', 'facebook', 'messenger', 'tiktok', 'telegram', 'sms', 'text messages?', 'reminders?', 'loyalty', 'abandoned', 'inventory', '(take|collect|accept|process) (the )?(payments?|orders?|deposits?)', 'orders', 'order (management|tracking|status)', 'track (an |my |the )?orders?', 'online payments?', 'invoices?', 'campaigns?', 'photos?', 'pictures?', 'crm', 'hubspot', 'salesforce', 'zapier', 'pos', 'cold calls?', 'outbound', 'call my (customers|clients|patients)', 'social media', 'custom (feature|ai|app|tool|software)', 'build (me|us) (a|an)'), 3.5]]],
+  ['notbuilt', [[w('instagram', 'facebook', 'messenger', 'tiktok', 'telegram', 'sms', 'text messages?', 'reminders?', 'loyalty', 'abandoned', 'inventory', '(take|collect|accept|process) (the )?(payments?|orders?|deposits?)', 'orders', 'order (management|tracking|status)', 'track (an |my |the )?orders?', 'online payments?', 'invoices?', 'photos?', 'pictures?', 'crm', 'hubspot', 'salesforce', 'zapier', 'pos', 'cold calls?', 'outbound', 'call my (customers|clients|patients)', 'social media', 'custom (feature|ai|app|tool|software)', 'build (me|us) (a|an)'), 3.5]]],
   ['example', [[w('(an|for|any|some|give|real) examples?', 'examples?( for| of)? (my|for me)', 'how (would|will) (it|that|this) work', 'for instance', 'scenario'), 3]]],
   ['wanumber', [], (t) => (WHATSAPP.test(t) && w('number', 'no', 'existing', 'current', 'same', 'own', 'old').test(t) ? 4 : 0)],
   ['waai', [], (t) => (WHATSAPP.test(t) && w('ai', 'bot', 'robot', 'know', 'label\\w*', 'aware').test(t) ? 4 : 0)],
@@ -419,7 +431,7 @@ const INTENTS = [
   ['unknown', [[w('(dont|do not|doesnt|does not|cant|cannot) know', 'not know', 'no answer', 'doesnt have (the|an) answer', 'wrong answer', 'cant answer', 'stuck'), 3]]],
   ['calendar', [[w('calendar', 'availability', 'available (slots?|times?)', 'free (slots?|times?)', 'double book\\w*', 'check (my|the) schedule', 'google calendar', 'outlook'), 3]]],
   ['book-start', [[w('i (want|wanna|would like|need|d like|wish) (to )?(book|make|schedule|get) (an? )?(appointment|booking|slot|visit|reservation|table|cleaning|consultation)?', 'i want (an? )?(appointment|booking)', 'book (me|my|for me)', 'can i book', 'lets book', 'make (an? )?(appointment|booking|reservation)', 'i need (an? )?appointment', 'schedule (me|my)', 'book it', 'i (want|wanna|would like|need|d like) (to )?book', 'booking (krni|karni)', 'appointment (chahiye|lena)', 'try (it|booking)'), 5], [/^(please )?book\b/, 5]]],
-  ['notify', [[w('notif\\w*', 'alert\\w*', 'how (do )?i know', 'know when', 'new (customer|lead|client|patient|enquiry|inquiry|booking)', 'where (do i )?see', '(call|text|email|tell|message|alert) me (when|if)', 'email me', 'text me', 'get (the )?leads'), 3]]],
+  ['notify', [[w('notif\\w*', 'alert\\w*', 'how (do )?i know', 'know when', 'new (customer|lead|client|patient|enquiry|inquiry|booking)', 'where (do i )?see', '(call|text|email|tell|message|alert) me (when|if)', 'email me', 'text me', 'get the leads'), 3]]],
   ['leadlook', [[w('what (does|do|is) (a )?leads?', 'leads? look', 'show me (a )?(lead|dashboard)', 'dashboard'), 2]]],
   ['madeup', [[w('make up', 'made up', 'makes up', 'making up', 'lie', 'lies', 'lying', 'hallucinat\\w*', 'guess\\w*', 'wrong (info|information|price|answers?)', 'invent\\w*', 'false', 'accurate', 'accuracy'), 3]]],
   ['control', [[w('control', '(change|edit) (the |your |my |its )?answers?', 'customi[sz]\\w*', 'what it says', 'approve', 'my own answers?', 'train it', 'script'), 2]]],
@@ -851,7 +863,7 @@ function solution(ctx, channels = []) {
 
 // While the agent is finding out about the business, a plain sentence is the answer to its question.
 // These still get their own answer, and so does anything asked as a question.
-const DETOUR = ['price', 'setupfee', 'expensive', 'discount', 'person', 'demo', 'book-start', 'bye', 'thanks', 'advice', 'emergency', 'card', 'rules', 'legal', 'address', 'yourname', 'pulse', 'notbuilt', 'idea', 'example', 'ai', 'soon', 'others']
+const DETOUR = ['price', 'setupfee', 'expensive', 'discount', 'person', 'demo', 'book-start', 'bye', 'thanks', 'advice', 'emergency', 'card', 'rules', 'legal', 'address', 'yourname', 'pulse', 'notbuilt', 'idea', 'example', 'ai', 'soon', 'others', 'growth', 'guarantee', 'team-service']
 const ASKING = /^(so |and |but |ok |okay |well |hey |hi )*(what|whats|how|who|when|where|why|which|can|could|do|does|did|is|are|will|would|should|kya|tell me|give me|show me|i want to know)\b/
 const TOPIC = ['price', 'notbuilt', 'idea', 'example'] // "registration and prices" says what people ask about, it doesn't ask us
 const answersUs = (ctx, raw, t, best) => {
@@ -873,7 +885,12 @@ function handle(ctx, raw, t, best, now = new Date()) {
       return base.biz ? { ctx: { ...base, awaiting: 'channel' }, ids: ['ask-channel'] } : { ctx: { ...base, awaiting: 'business' }, ids: ['ask-business'] }
     case 'catalog':
       return { ctx: { ...base, awaiting: 'channel' }, ids: ['catalog'] }
+    case 'growth':
+      return { ctx: { ...base, awaiting: 'demo-time' }, ids: [/\b(how much|price|pricing|cost|costs|fee|fees|kitne|kitna)\b/.test(t) ? 'growth-price' : 'growth'] }
+    case 'team-service':
+      return { ctx: { ...base, awaiting: 'demo-time' }, ids: ['team-service'] }
     case 'price':
+      if (base.last.includes('growth')) return { ctx: base, ids: ['growth-price'] }
       return base.products.length ? { ctx: base, ids: base.products.map((p) => `price-${p}`) } : { ctx: { ...base, askedPrice: true, awaiting: 'channel' }, ids: ['price'] }
     case 'example':
       return { ctx: base, ids: [`example-${base.biz ?? 'other'}`] }
@@ -898,10 +915,10 @@ function handle(ctx, raw, t, best, now = new Date()) {
 
 const YES = w('yes', 'yeah', 'yep', 'yup', 'sure', 'ok', 'okay', 'please', 'haan', 'han', 'ji', 'lets do it', 'go ahead', 'why not', 'of course', 'correct', 'right', 'thats right', 'perfect', 'works', 'that works', 'sounds good', 'send it', 'theek', 'thik', 'sahi')
 // A short reply on its own ("ok", "hmm", "no"): never treated as a question outside Deskavo.
-const ACK_ONLY = /^(ok|okay|k|kk|hm+|yes|yeah|yep|yup|sure|cool|nice|great|good|fine|alright|all right|got it|i see|oh|ah|wow|right|theek|theek hai|thik hai|acha|achha|accha|haan|han|ji|no|nope|nah|nahi|not really|maybe|later)( (ok|okay|then|sure|thanks|great|cool|hai))*$/
+const ACK_ONLY = /^(ok|okay|k|kk|hm+|yes|yeah|yep|yup|sure|cool|nice|great|good|fine|alright|all right|got it|i see|oh|ah|wow|right|theek|theek hai|thik hai|acha|achha|accha|haan|han|ji|no|nope|nah|nahi|not really|maybe|later)( (ok|okay|then|sure|thanks|thank you|please|great|cool|hai))*$/
 const MORE = /^(ok |okay |and |so )?(tell me more|more( info| information| details)?|go on|continue|elaborate|explain more|details|aur batao|what else|and then)\b/
 
-const ideaTurn = (ctx, yes) => (yes ? { ctx: { ...ctx, awaiting: 'idea-look' }, ids: [`idea-${ctx.biz ?? 'other'}`] } : { ctx: { ...ctx, awaiting: null }, ids: ['demo-offer'] })
+const ideaTurn = (ctx, yes) => (yes ? { ctx: { ...ctx, awaiting: 'idea-look' }, ids: [`idea-${ctx.biz ?? 'other'}`] } : { ctx: { ...ctx, awaiting: 'demo-time' }, ids: ['demo-offer'] })
 const CARD_DIGITS = /(?<![\d+])(?:\d[ -]?){14,19}(?!\d)/ // a card number typed or said: stopped before anything else reads it
 
 /**
@@ -917,7 +934,7 @@ export function reply(ctx, raw, now = new Date()) {
   let out
 
   if (CARD_DIGITS.test(raw)) out = { ctx, ids: ['card', ...(ctx.awaiting?.startsWith('book-') ? [REASK[ctx.awaiting] ?? ctx.booking.altLine] : [])] }
-  else if (best.id === 'emergency') out = { ctx: { ...ctx, awaiting: null, booking: {} }, ids: ['emergency'] }
+  else if (best.id === 'emergency' || best.id === 'nocontact') out = { ctx: { ...ctx, awaiting: null, booking: {} }, ids: [best.id] }
   else if (talk && (ANYWHERE.includes(talk) || !ctx.awaiting?.startsWith('book-'))) {
     // Our open question stays open, so the visitor can still answer it after the small talk.
     const next = ['fine', 'from'].includes(talk) && !ctx.biz ? 'business' : ['howareyou', 'interest'].includes(ctx.awaiting) || talk === 'notinterested' || talk === 'nobiz' ? null : ctx.awaiting
@@ -934,10 +951,14 @@ export function reply(ctx, raw, now = new Date()) {
     else if (ctx.awaiting === 'interest' && yes) out = handle(ctx, raw, t, { id: 'benefit' }, now)
     else if (ctx.awaiting === 'business' && yes) out = { ctx, ids: ['ask-business'] }
     else if (ctx.awaiting === 'channel' && yes) out = { ctx, ids: ['ask-channel'] }
+    else if (ctx.awaiting === 'demo-time' && yes) out = { ctx, ids: ['demo-form'] }
     else if (ctx.awaiting === 'idea') out = ideaTurn(ctx, yes)
-    else if (ctx.awaiting === 'idea-look') out = { ctx: { ...ctx, awaiting: null }, ids: [yes ? 'idea-yes' : 'demo-offer'] }
+    else if (ctx.awaiting === 'idea-look') out = { ctx: { ...ctx, awaiting: 'demo-time' }, ids: [yes ? 'idea-yes' : 'demo-offer'] }
     else out = { ctx: { ...ctx, awaiting: null }, ids: ['ack'] }
   }
+  // After "tap Request a demo" people say their name, number or a time: this demo keeps nothing, the form does.
+  else if (ctx.awaiting === 'demo-time' && best.score < 2 && !raw.includes('?') && !ASKING.test(t) && !best.industry
+    && (gaveDay(raw, now) || parseContact(raw).value || (t.split(' ').length <= 6 && nameFrom(raw)))) out = { ctx: { ...ctx, misses: 0, offtopic: 0 }, ids: ['demo-form'] }
   else if (ctx.awaiting === 'business' && (best.industry || (best.score < 2 && !ASKING.test(t) && !['hi', 'hello', 'thanks'].includes(best.id)))) {
     // The answer to "what kind of business?": a business we know, or one we don't (still helped).
     out = bizAnswer({ ...withBiz(ctx, best.industry ?? OTHER, t), misses: 0, offtopic: 0 })
@@ -968,15 +989,14 @@ export function reply(ctx, raw, now = new Date()) {
   else if (DOMAIN.test(t)) {
     const misses = ctx.misses + 1
     out = { ctx: { ...ctx, misses, awaiting: misses >= 2 ? 'interest' : null }, ids: [misses >= 2 ? 'unclear2' : 'unclear'] }
-  } else if (ctx.awaiting === 'demo-time' && gaveDay(raw, now)) out = handle(ctx, raw, t, { id: 'demo' }, now) // "tomorrow at 3" after "tap Request a demo": the team picks the time
-  else {
+  } else {
     const offtopic = ctx.offtopic + 1
     out = { ctx: { ...ctx, offtopic, awaiting: offtopic >= 3 ? null : 'interest' }, ids: [offtopic >= 3 ? 'offtopic-again' : 'offtopic'] }
   }
 
   out.ctx = { ...out.ctx, last: out.ids.filter((id) => id !== 'repeat') } // "say that again"
   const memory = out.ctx
-  return { ...out, text: out.ids.map((id) => chatText(id, memory)).join(' '), chips: chipsFor(out), end: out.ids.includes('bye'), draft: draftOf(memory) }
+  return { ...out, text: out.ids.map((id) => chatText(id, memory)).join(' '), chips: chipsFor(out), end: out.ids.includes('bye') || out.ids.includes('nocontact'), draft: draftOf(memory) }
 }
 
 /** The chat's opening message. */

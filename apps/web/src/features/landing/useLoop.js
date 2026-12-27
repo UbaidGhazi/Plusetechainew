@@ -33,5 +33,5 @@ export function useLoop(ref, steps, ms) {
     return () => clearInterval(id)
   }, [visible, still, steps, ms])
 
-  return { step: still ? steps : Math.min(step, steps), visible }
+  return { step: still ? steps : Math.min(step, steps), visible, still }
 }
