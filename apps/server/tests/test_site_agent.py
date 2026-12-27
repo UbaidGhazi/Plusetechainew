@@ -22,6 +22,7 @@ from app.agents.models import (
 from app.agents.site.agent import FileSummary, SiteAgent
 from app.agents.site.knowledge import Knowledge, KnowledgeError, deskavo_items, ensure_local_knowledge, split_text
 from app.agents.site.outbox import MAX_ATTEMPTS, AgentOutbox, lead_summary
+from app.agents.site.rules import fixed_reply
 from app.agents.site.store import CHAT_IDLE_MS, CHAT_RETENTION_DAYS, CHAT_TURN_LIMIT, ChatStore
 from app.agents.transcribe import FirstThatWorks, GeminiTranscriber, GroqTranscriber, transcriber_from_env
 from app.auth.guard import Rate
@@ -436,6 +437,12 @@ async def test_gemini_embeddings_have_the_right_size():
     assert json.loads(sent[0].content)["requests"][0]["taskType"] == "RETRIEVAL_DOCUMENT"
     with pytest.raises(AiError, match="unexpected"):
         await e.embed_query("a")
+
+
+@pytest.mark.parametrize("text, small_talk", [("How are you?", True), ("hey, how are you doing my friend", True),
+    ("How are you different from an answering machine?", False), ("How do you do that?", False)])
+def test_a_question_that_starts_like_a_greeting_is_a_question(text, small_talk):
+    assert ((fixed_reply(text) or {}).get("kind") == "small_talk") is small_talk
 
 
 def openai_says(text, **more):

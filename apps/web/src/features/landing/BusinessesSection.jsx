@@ -114,6 +114,7 @@ export function BusinessesSection() {
   const [index, setIndex] = useState(0)
   const [picked, setPicked] = useState(false)
   const [visible, setVisible] = useState(false)
+  const [reading, setReading] = useState(false)
   const ref = useRef(null)
 
   useEffect(() => {
@@ -124,11 +125,12 @@ export function BusinessesSection() {
   }, [])
 
   useEffect(() => {
-    // A new business every second while in view; none with Reduce Motion on, or once one is picked.
-    if (!visible || picked || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    const id = setInterval(() => setIndex((i) => (i + 1) % BUSINESSES.length), 1000)
+    // A new business every two seconds while in view. None with Reduce Motion on, while the mouse is
+    // on the record, or once one is picked.
+    if (!visible || picked || reading || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const id = setInterval(() => setIndex((i) => (i + 1) % BUSINESSES.length), 2000)
     return () => clearInterval(id)
-  }, [visible, picked])
+  }, [visible, picked, reading])
 
   const b = BUSINESSES[index]
 
@@ -145,7 +147,12 @@ export function BusinessesSection() {
           <a href="/demo" className={buttonClasses({ variant: 'secondary', className: 'mt-8' })}>{BUSINESSES_INTRO.cta}</a>
         </div>
 
-        <div ref={ref} className="mx-auto mt-10 max-w-6xl md:mt-24">
+        <div
+          ref={ref}
+          onPointerEnter={(e) => e.pointerType === 'mouse' && setReading(true)}
+          onPointerLeave={() => setReading(false)}
+          className="mx-auto mt-10 max-w-6xl md:mt-24"
+        >
           <div role="group" aria-label="Example businesses" className="flex flex-wrap justify-center gap-2">
             {BUSINESSES.map((x, i) => (
               <button

@@ -106,7 +106,7 @@ _SMALL_TALK = [
      reply("greeting", "Hi! Happy to help.", "Bonjour ! Je suis là pour vous aider.", asksBusiness=True)),
     (_rx(r"^(hi+|hel+o+|hlo+|hlw|hey+|salam|aoa|bonjour|salut)?[\s!.,]*(how are you( doing| today)?|how('s| is) it going"
          r"|how('s| is) your day|how do you do|what'?s up|wh?at'?s up|sup|ça va|comment ça va|comment allez-vous"
-         r"|vous allez bien)\b[\s\w,'’]*[?!.]*$"),
+         r"|vous allez bien)\b(?! (different|better|unlike|able|going to|not|any|more|cheaper|that|this|it|the|your|with|for)\b)[\s\w,'’]*[?!.]*$"),
      reply("small_talk", "I’m doing well, thanks for asking!", "Je vais bien, merci !", asksBusiness=True)),
     (_rx(r"^(i'?m|i am|im|all|doing) (also |all )?(fine|good|great|well|ok(ay)?)\b[\s,!.]*"
          r"(too|thanks?( you)?|and you|what about you)?[\s!?.]*$"),

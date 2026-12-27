@@ -388,14 +388,14 @@ export function HowItWorks() {
                     i === active && 'how-card-on',
                   )}
                 >
-                  {/* Portrait card: the picture takes the top two-thirds, then a short fade into dark navy
-                      glass that holds the title, one or two lines of text and the agents' icons. */}
+                  {/* Portrait card: the picture takes the top two-thirds, then a short fade into a deeper
+                      blue that holds the title, one or two lines of text and the agents' icons. */}
                   <div aria-hidden="true" className="how-pic relative flex basis-[66%] flex-none items-center justify-center overflow-hidden">
                     <div key={plays[i]} className={cx('how-fit w-[24rem] shrink-0', s.key === 'schedule' && 'how-fit-tall')}>
                       <Scene />
                     </div>
                   </div>
-                  <div className="how-tile-text relative flex min-h-0 flex-1 flex-col justify-end px-5 pb-5 sm:px-6 sm:pb-5">
+                  <div className="relative flex min-h-0 flex-1 flex-col justify-end px-5 pb-5 sm:px-6 sm:pb-5">
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="text-lg leading-tight font-semibold tracking-[-0.01em] text-white sm:text-xl">{s.title}</h3>
                       <ul className="how-chips flex shrink-0 gap-1 pt-0.5" aria-label="Agents in this step">
@@ -422,7 +422,7 @@ export function HowItWorks() {
           </div>
         )}
       </div>
-      {/* Navy fades into the next section's light grey: no edge, no rounded corner. */}
+      {/* The blue fades into the next section's light grey: no edge, no rounded corner. */}
       <div aria-hidden="true" className="how-end h-28 sm:h-40" />
     </section>
   )

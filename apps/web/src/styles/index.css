@@ -181,7 +181,7 @@
 .biz-card { background: rgb(255 255 255 / 0.62); border: 0.5px solid rgb(255 255 255 / 0.95); box-shadow: 0 10px 24px -20px rgb(20 19 66 / 0.35); }
 .biz-summary { background: linear-gradient(135deg, rgb(234 244 254 / 0.9), rgb(253 236 224 / 0.75)); }
 @keyframes biz-in { from { opacity: 0; translate: 0 8px; } }
-.biz-in { animation: biz-in 260ms var(--ease-out-soft) both; } /* quick: a new business shows every second */
+.biz-in { animation: biz-in 350ms var(--ease-out-soft) both; }
 
 /* Pricing page (pages/Pricing.jsx): pale page with faint rules, and a pastel wash with a faint
    pattern at the top of each card that fades into white. */
@@ -856,10 +856,9 @@ html.dash-dark {
 .how-sky {
   --how-p: 0;
   /* Starts see-through over the hero's warm bottom (the section overlaps it), so the two meet with
-     no edge, then deepens to sky blue and navy (seamless join, 20 Dec 2026). */
+     no edge, then deepens to one blue that stays the same to the end (28 Dec 2026). */
   background: linear-gradient(180deg, rgb(245 247 250 / 0) 0, rgb(226 236 250 / 0.75) 90px, #c4dcf7 170px, #93bdf1 240px,
-    #5f94e6 320px, #4479e0 400px, #3a68d8 520px, #2f5bcc 58%, #2a4cb4 68%, #223a8c 78%,
-    #18235c calc(100% - 13rem), #0e1230 calc(100% - 10rem));
+    #5f94e6 320px, #4479e0 400px, #3a68d8 520px);
 }
 /* Soft colour behind the join: blurred, decoration only; the words stay sharp above it. */
 .how-glow {
@@ -868,8 +867,8 @@ html.dash-dark {
     radial-gradient(45% 60% at 80% 55%, rgb(150 196 246 / 0.55), transparent 70%);
   filter: blur(40px);
 }
-/* After the cards: navy fades into the next section's light grey, no edge or rounded corner. */
-.how-end { background: linear-gradient(180deg, #0e1230 0%, #283163 35%, #9aa3bf 72%, var(--color-soft) 100%); }
+/* After the cards: the same blue fades into the next section's light grey, as it came in at the top. */
+.how-end { background: linear-gradient(180deg, #3a68d8 0%, #5f94e6 25%, #93bdf1 48%, #c4dcf7 70%, #e6eefa 87%, var(--color-soft) 100%); }
 .how-tag {
   background: rgb(255 255 255 / 0.16);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35), 0 6px 18px -8px rgb(10 20 70 / 0.5);
@@ -891,13 +890,12 @@ html.dash-dark {
   -webkit-mask-image: linear-gradient(180deg, #000 86%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 86%, transparent 100%);
 }
-/* How it works cards: portrait, the picture fading gently from light blue into navy, darkest at
-   the bottom where the words sit (softer, 17 Dec 2026). */
+/* How it works cards: portrait, the picture fading gently from light blue into a deeper shade of the
+   section's own blue, darkest at the bottom where the words sit. */
 .how-tile {
-  background: linear-gradient(180deg, #c9dcf6 0%, #b5cdf0 50%, #8eaee8 60%, #5a78cc 70%, #3a52a8 82%, #22306f 100%);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22), 0 34px 70px -34px rgb(5 10 40 / 0.8);
+  background: linear-gradient(180deg, #c9dcf6 0%, #b5cdf0 50%, #8eaee8 60%, #4f77d6 70%, #2f57c2 82%, #2348a8 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22), 0 10px 22px -12px rgb(16 36 110 / 0.55);
 }
-.how-tile-text { background: linear-gradient(180deg, rgb(18 26 69 / 0) 0%, rgb(18 26 69 / 0) 35%, rgb(18 26 69 / 0.25) 100%); }
 .how-card { transition: opacity 420ms ease, scale 420ms ease; opacity: 0.45; scale: 0.92; }
 .how-card-on { opacity: 1; scale: 1; }
 .how-fit { scale: 0.6; }
@@ -1008,7 +1006,7 @@ section:is(#businesses, #industries, #why, #faq, .growth, .cta-sky) { content-vi
 /* FAQ (FaqSection.jsx): cream with sky and peach, the mascot, and soft glass rows. */
 .faq-bg {
   background:
-    radial-gradient(38% 45% at 0% 20%, rgb(196 224 250 / 0.6), transparent 70%),
+    radial-gradient(38% 45% at 0% 45%, rgb(196 224 250 / 0.6), transparent 70%),
     radial-gradient(40% 40% at 100% 50%, rgb(253 214 190 / 0.5), transparent 70%),
     linear-gradient(180deg, #fffdfa 0%, #fdf8f3 100%);
 }
