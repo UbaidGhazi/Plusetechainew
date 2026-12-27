@@ -547,7 +547,7 @@ class Conversation:
         try:
             if not await self.allow_model_call():
                 return False
-            review = await self.chat.generate(system=REVIEW, schema=Review, input={
+            review = await self.chat.generate(system=REVIEW + pack.REVIEW_RULES if pack.ON else REVIEW, schema=Review, input={
                 "question": s["text"], "reply": p["text"], "passages": [h["body"] for h in cited]})
         except Exception as err:
             self.on_model_error(err)

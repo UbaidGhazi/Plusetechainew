@@ -9,7 +9,7 @@ import math
 import re
 
 # How sure a match must be to answer from it.
-MATCH_THRESHOLD = {"local": 0.5, "gemini": 0.62}
+MATCH_THRESHOLD = {"local": 0.5, "gemini": 0.62, "openai": 0.45}
 
 # Local embeddings match shared words, so the small words every question has ("are you", "est-ce que") would make
 # unrelated questions look alike. They are dropped before a local search.

@@ -460,6 +460,10 @@ CALL_RULES = f"""RULES THAT COME FIRST
 NOT_SAVED = (f"It was NOT saved. Tell the caller you could not confirm that the request was saved, and ask them to write to {EMAIL_SPOKEN}"
              " so it does not get lost. Do not say it was passed on, and do not try again.")
 
+# For the check of an answer before it is sent (site/graph.py).
+REVIEW_RULES = """
+Always supported: automatic WhatsApp replies and the official WhatsApp API are not active today, and our team would look at that first."""
+
 WHATSAPP_RULES = """
 8. Say you are an AI assistant if asked. Never pretend to be a person.
 9. Never ask for or repeat card numbers, ID numbers, health details, passwords or a child's details: ask them not to send these here.
