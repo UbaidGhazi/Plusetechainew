@@ -37,15 +37,15 @@ function If({ on, children }) {
 /** A short vertical dashed line; dot marks where it leaves or enters a card. */
 function Line({ on, late, className = 'h-5', dot }) {
   return (
-    <span className={cx('pipe-down relative mx-auto block w-0 border-l-[1.5px] border-dashed border-navy/70', late && 'pipe-late', on && 'pipe-on', className)}>
-      {dot && <span className={cx('absolute -left-[4.75px] size-2 rounded-pill bg-navy', dot === 'top' ? '-top-1' : '-bottom-1')} />}
+    <span className={cx('pipe-down relative mx-auto block w-0.5', late && 'pipe-late', on && 'pipe-on', className)}>
+      {dot && <span className={cx('absolute -left-[3px] size-2 rounded-pill bg-navy', dot === 'top' ? '-top-1' : '-bottom-1')} />}
     </span>
   )
 }
 
 /** The dashed line across, between the two columns; it opens from the middle, or closes to it. */
 function Across({ on, late }) {
-  return <span className={cx('pipe-across mx-[25%] block h-0 border-t-[1.5px] border-dashed border-navy/70', late && 'pipe-late', on && 'pipe-on')} />
+  return <span className={cx('pipe-across mx-[25%] block h-0.5', late && 'pipe-late', on && 'pipe-on')} />
 }
 
 function Branch({ step, when, children }) {
