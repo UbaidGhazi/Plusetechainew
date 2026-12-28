@@ -1,13 +1,13 @@
 """Revenue for the admin overview, in C$ cents: what the plans are worth (each account's monthly rate and setup fee, as the
 admin set them) and what Stripe took by card. Deskavo's own account is left out. An account counts from its activation date
-until it is cancelled; one that is still setting up counts once it pays by card; a suspended one does not count."""
+until it is cancelled; one that is still setting up counts once it pays by card; a suspended one, or one at C$0 (a test), does not count."""
 
 import asyncio
 
 from .shared import plan_by_code
 
 ON = "(t.status = 'active' or (t.status = 'onboarding' and t.stripe_subscription_id is not null))"
-PAYING = f"""not t.internal and t.activation_date <= $1::date
+PAYING = f"""not t.internal and t.monthly_rate_cents > 0 and t.activation_date <= $1::date
   and ({ON} or (t.status = 'cancelled' and t.cancelled_at > $1::date))"""
 
 
@@ -22,7 +22,7 @@ async def _series(db, today, unit):
                    coalesce((select sum(t.monthly_rate_cents) from tenants t
                               where not t.internal and t.activation_date <= p.last
                                 and ({ON} or (t.status = 'cancelled' and t.cancelled_at > p.last))), 0)::int as "mrrCents",
-                   (select count(*) from tenants t where not t.internal and ({ON} or t.status <> 'onboarding')
+                   (select count(*) from tenants t where not t.internal and t.monthly_rate_cents > 0 and ({ON} or t.status <> 'onboarding')
                        and t.activation_date between p.start and p.last)::int as "newAccounts"
               from periods p order by p.start""", [today])
 

@@ -336,6 +336,9 @@ async def test_the_overview_shows_what_was_paid_by_card(shop):
     after, [t] = await revenue(), await shop.db.query("select status, monthly_rate_cents as rate from tenants where name = 'Paid Shop'")
     assert t["status"] == "onboarding" and after["mrrCents"] == before["mrrCents"] + t["rate"]
     assert after["byCard"]["totalCents"] == 30700  # the account and the request share the customer: counted once
+    # A test account at C$0 pays nothing, so it is not counted as paying.
+    await shop.db.query("update tenants set monthly_rate_cents = 0 where name = 'Paid Shop'")
+    assert (await revenue())["payingBusinesses"] == before["payingBusinesses"] == after["payingBusinesses"] - 1
 
 
 async def test_the_admin_hears_when_the_invitation_did_not_go_out(shop):
