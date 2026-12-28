@@ -21,6 +21,7 @@ from ...background import error_code, log
 from ...clock import iso
 from ...customer_leads import add_note
 from .. import pack
+from .actions import left_so_far
 from .call_leads import PhoneCall, leads_of_call, save_call_lead
 
 MAX_REQUEST = 1000
@@ -119,10 +120,13 @@ class AfterCall:
             await add_note(self.db, lead["id"], "The caller asked not to be contacted. Check before calling them.")
         # A real caller who left no details still gets a call back, unless a person already took the call.
         if not no_contact and not leads and not call.test and call.caller and reason != "transferred":
-            request = (f"Called the AI receptionist and did not leave details.{line}" if spoke
+            contact, told = left_so_far(call)
+            began = "Called the AI receptionist and hung up before the request was complete." if contact["name"] or told else \
+                "Called the AI receptionist and did not leave details."
+            request = (f"{began}{told}{line}" if spoke
                        else "Missed call: hung up before speaking to the AI receptionist.")
             async with self.db.transaction() as tx:
-                made = await save_call_lead(tx, call, "no_details" if spoke else "missed", {"phone": call.caller},
+                made = await save_call_lead(tx, call, "no_details" if spoke else "missed", contact,
                                             request[:MAX_REQUEST], self.lead_mailer)
             lead_id = made["id"]
 

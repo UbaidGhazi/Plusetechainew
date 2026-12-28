@@ -121,6 +121,24 @@ def _name_words(person):
     return f"{person}, with {person[0].upper()} as in {word}" if word else person
 
 
+_NUMBER = re.compile(r"(?<!\d)(?:\+?1[\s.-]*)?\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}(?!\d)")
+
+
+def _said_number(call, calling):
+    """A number the caller said out loud that is not the one they call from, or None."""
+    said = [callback_number(n) for t in call.heard if t["role"] == "caller" for n in _NUMBER.findall(t["text"])]
+    return next((n for n in reversed(said) if n and n != calling), None)
+
+
+def left_so_far(call):
+    """What a caller told us on a call that ended before anything was saved: contact details, and lines for the team."""
+    known = call.memory.get("known", {}) if pack.ON else {}
+    calling = callback_number(call.caller)
+    phone = pack.ON and not known.get("own") and (_said_number(call, calling) or known.get("phone"))
+    lines = [("Business", known.get("business")), ("Preferred time", call.memory.get("wanted") and f"{call.memory['wanted']} (not confirmed yet)")]
+    return {"name": known.get("name") or None, "phone": phone or call.caller}, "".join(f"\n{k}: {v}" for k, v in lines if pack.ON and v)
+
+
 def _read_back(call, agreed, **details):
     """What the caller still has to hear and agree to, or None when they have agreed to all of it. details: what -> (value,
     words to say). Each detail is read back once; after a correction only what changed is."""
@@ -215,8 +233,15 @@ def validate(s, now):
         call.memory["name_checked"] = True
         return _say(f'Nothing is saved yet. "{person}" is the business name. Ask who you are speaking with.')
     calling = callback_number(call.caller)
-    own = bool(calling) and (args.get("use_calling_number") is True or not args.get("phone") and known.get("own", False))
+    # The AI often sends both: a number the caller said wins over the one they call from.
+    given = pack.ON and callback_number(args.get("phone")) not in (None, calling)
+    own = bool(calling) and not given and (args.get("use_calling_number") is True or not args.get("phone") and known.get("own", False))
     phone = calling if own else callback_number(args["phone"]) if args.get("phone") else known.get("phone")
+    known.update({k: v for k, v in (("name", person), ("business", business)) if v})  # also when a question comes first
+    # A "yes" can answer another question: a number they said is never dropped for the one they call from without asking.
+    if pack.ON and own and not known.get("own") and (other := _said_number(call, calling)) and _asks(call, "which number"):
+        return _say(f'Nothing is saved yet. The caller also said the number {other}. Ask only: "Should the team call you on {other}, or on the'
+                    ' number you are calling from?" Then call this again with phone set to that number, or with use_calling_number true.')
     if args.get("phone") and not phone:
         return _say("That phone number does not look complete. Ask for it again, with the area code.")
     said = _text(args.get("email"), 200).lower()
@@ -227,7 +252,7 @@ def validate(s, now):
         return _say(f"That email address did not come through right. Do not ask for it again: {instead}.")
     reach = "the number they are calling from" if own else phone
     agreed = args.get("caller_agreed") is True
-    known.update({k: v for k, v in (("name", person), ("business", business), ("phone", phone), ("own", own)) if v or k == "own" and phone})
+    known.update({k: v for k, v in (("phone", phone), ("own", own)) if v or k == "own" and phone})
     # A yes counts only after these details were read back in the call: the AI cannot skip it. Whether the number they call
     # from is right was a question of its own, so it is not said again.
     asked_number = own and _said(call, "agent", re.compile(r"calling from", re.I))

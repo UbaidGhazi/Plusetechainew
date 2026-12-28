@@ -281,7 +281,7 @@ async def test_a_short_answer_that_was_not_heard_is_asked_again(call):
     c = await call(timing={"quiet_after": 0.05, "filler_after": 5})
     c.agent.says(b"\x01")  # "May I have your name?"
     await until(lambda: c.phone.heard)
-    await asyncio.sleep(0.01)
+    await asyncio.sleep(0.03)  # more than one step of the Windows clock (0.016 s)
     c.phone.sends(media(*[0x10] * 160))  # "Tobey", and Deepgram sends nothing
     await until(lambda: any(not isinstance(m, bytes) and m.get("message") == MISSED for m in c.agent.sent))
 

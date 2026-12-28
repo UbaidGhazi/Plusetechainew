@@ -135,6 +135,37 @@ async def test_a_business_name_said_early_is_not_asked_for_again(call):
     assert "Harbour Dental" in await do("book_demo", name="Sam Carter", phone="416 555 0142", preferred_time="Wednesday at 2 pm", caller_agreed=False)
 
 
+async def test_a_number_the_caller_said_is_not_swapped_for_the_one_they_call_from(db, call):
+    do = call("+14165550121")
+    talk(do, "Is the number you are calling from the best one to reach you on?", "My phone number is (416) 555-0142.", "Is that right?", "Yes.")
+    args = {"name": "Sam Carter", "reason": "A demo", "use_calling_number": True, "caller_agreed": True}
+    asked = await do("take_message", **args)
+    assert "5550142" in asked and "or on the number you are calling from" in asked
+    said = {**args, "phone": "416 555 0142", "use_calling_number": False}
+    assert "5550142" in await do("take_message", **said)  # read back before it is saved
+    assert (await do("take_message", **said)).startswith("Saved")
+    assert await leads_of(db, phone="0142") and not await leads_of(db, phone="0121")
+    # The AI sends both: the number they said wins.
+    assert "4165550143" in await call("+14165550123")("take_message", **{**args, "phone": "416 555 0143"})
+    # They really want the number they call from: asked once, not again.
+    do = call("+14165550122")
+    talk(do, "What is your number?", "416 555 0142. No, use the one I am calling from.")
+    assert "Should the team" in await do("take_message", **args)
+    assert "Should the team" not in await do("take_message", **args)
+
+
+async def test_a_call_that_ends_early_keeps_what_the_caller_told(db, call):
+    do = call("+14165550131")
+    talk(do, "What is your number?", "My phone number is (416) 555-0132.", "What day suits you?", "Wednesday at 2 PM.")
+    await do("book_demo", name="Sam Carter", business_name="Harbour Dental", preferred_time="Wednesday at 2 pm", use_calling_number=True)
+    await do("book_demo", name="Sam Carter", preferred_time="Wednesday at 2 pm", phone="416 555 0132")
+    await AfterCall(db, None, None, None).run(do.call, do.call.heard, "agent_hung_up", MONDAY + 60_000)
+    [lead] = await leads_of(db, phone="0132")
+    assert lead["contact_name"] == "Sam Carter" and not await leads_of(db, phone="0131")
+    assert "Business: Harbour Dental" in lead["request"] and "2 pm (not confirmed yet)" in lead["request"]
+    assert "did not leave details" not in lead["request"]
+
+
 @pytest.mark.parametrize("text, name", [
     ("My business is called The Green Fork.", "The Green Fork"), ("I own a restaurant named Smith and Sons in Toronto", "Smith and Sons"),
     ("My business name is Norvan Construction", "Norvan Construction"), ("My restaurant is Italian", None),
