@@ -136,7 +136,7 @@ async def test_a_business_name_said_early_is_not_asked_for_again(call):
 
 
 async def test_a_number_the_caller_said_is_not_swapped_for_the_one_they_call_from(db, call):
-    do = call("+14165550121")
+    do = call("+14165550187")
     talk(do, "Is the number you are calling from the best one to reach you on?", "My phone number is (416) 555-0142.", "Is that right?", "Yes.")
     args = {"name": "Sam Carter", "reason": "A demo", "use_calling_number": True, "caller_agreed": True}
     asked = await do("take_message", **args)
@@ -144,7 +144,7 @@ async def test_a_number_the_caller_said_is_not_swapped_for_the_one_they_call_fro
     said = {**args, "phone": "416 555 0142", "use_calling_number": False}
     assert "5550142" in await do("take_message", **said)  # read back before it is saved
     assert (await do("take_message", **said)).startswith("Saved")
-    assert await leads_of(db, phone="0142") and not await leads_of(db, phone="0121")
+    assert await leads_of(db, phone="0142") and not await leads_of(db, phone="0187")
     # The AI sends both: the number they said wins.
     assert "4165550143" in await call("+14165550123")("take_message", **{**args, "phone": "416 555 0143"})
     # They really want the number they call from: asked once, not again.
@@ -387,6 +387,50 @@ async def test_after_hours_a_message_keeps_what_was_said(db, call):
     [lead] = await leads_of(db, phone="0120")
     assert lead["contact_name"] == "Tobey" and lead["next_action"] == "Call back" and lead["due_date"]
     assert "Tuesday" in lead["request"] and "not confirmed yet" in lead["request"]
+
+
+@pytest.mark.parametrize("text, letters", [
+    ("T as in table, u n d e.", "tunde"), ("C as in table U-N-D-E", "tunde"), ("C u l d e. T u n d e. Can you look it up?", "tunde"),
+    ("C u n. d e.", "cunde"), ("It starts with T as in table", "t"), ("I need a table in May", ""), ("My name is Sam", ""), ("I run a bar", ""),
+    ("c", ""), ("I'm on the A team", ""), ("t is in table u n d e", "tunde"),
+])
+def test_a_spelled_name(text, letters):
+    assert pack.spelled(text) == letters
+
+
+async def test_a_name_the_line_garbles(db, call):
+    """A real call (29 December): the spelling was said, never used, and the name was asked for eight times."""
+    do = call("+14165550121")
+    args = {"use_calling_number": True, "reason": "GrowthOS"}
+    talk(do, "What is your name?", "Sunday.", "Could you spell your first name?", "C u n", "", "d e.")
+    do.call.heard = [t for t in do.call.heard if t["text"]]
+    assert "Cunde, with C as in cat" in await do("take_message", name="Sunday", **args)
+    talk(do, "I have Cunde, with C as in cat. Is that right?", "No. C u l d e. T u n d e.")
+    assert "Tunde, with T as in table" in await do("take_message", name="Cunde", **args)  # the AI missed it
+    assert "Tunde" == do.call.memory["known"]["name"]
+    # The second correction: not asked again, and the team is told.
+    said = await do("take_message", name="Tundi", **args)
+    assert "do not read them again" in said and "Tundi" not in said
+    assert "Saved" in await do("take_message", name="Tundi", caller_agreed=True, **args)
+    [lead] = await leads_of(db, phone="0121")
+    assert lead["contact_name"] == "Tundi" and "please confirm the spelling" in lead["request"]
+
+
+async def test_one_letter_and_a_known_name(call):
+    args = {"use_calling_number": True, "reason": "A demo"}
+    do = call("+14165550122")
+    talk(do, "What is your name?", "Cobey Smith.", "I have Cobey. Is that right?", "It is T as in table.")
+    assert "Tobey Smith" in await do("take_message", name="Cobey Smith", **args)
+    do = call("+14165550123")
+    talk(do, "What is your name?", "My name is Tunde.", "Could you spell your first name?", "t u n t e")
+    assert "Tunde, with T" in await do("take_message", name="Tunde", **args)
+    do = call("+14165550124")
+    talk(do, "What is the name of your business?", "Norvan. N o r v a n.")
+    assert "Lena Wolf" in await do("take_message", name="Lena Wolf", **args)
+
+
+def test_after_a_failed_transfer_the_details_are_kept():
+    assert "May I have your name" in greeting_for("no_answer") and "still have your details" in greeting_for("no_answer", "Helena", True)
 
 
 # ---------- safety ----------

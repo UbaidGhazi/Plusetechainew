@@ -102,9 +102,10 @@ def receptionist_prompt(knowledge, hours, time_zone, now, name=None, sees_number
     services = f"\n\nOTHER SERVICES (say what they are; none has a price you may quote)\n{pack.services_for_call()}" if pack.ON else ""
     price_rule = "" if pack.ON else " If the caller asks for a price, answer it straight away."
     if_failed = f"give our email, {pack.EMAIL_SPOKEN}" if pack.ON else "give the website"
+    why = "nobody took the transfer, or the line dropped, and" if pack.ON else "the line dropped and"
     earlier = f"""
 
-THIS CALL SO FAR (the line dropped and the caller is back; carry on from here, do not ask again for what they already said)
+THIS CALL SO FAR ({why} the caller is back; carry on from here, do not ask again for what they already said)
 {before}""" if before else ""
     instructions = f"""You are {f'{name}, ' if name else ''}{who}, answering a live phone call.{named}
 {pack.IDENTITY + " Its front desk" if pack.ON else "Deskavo is an AI front desk for service businesses: it"} answers customers on a business's website, WhatsApp and phone, from the business's approved information, and hands every lead to the business's team.
@@ -165,8 +166,10 @@ APPROVED INFORMATION ABOUT DESKAVO
     return instructions + (facts or "(none published yet: answer only from the plans above)")
 
 
-def greeting_for(resume, name=None):
+def greeting_for(resume, name=None, knows_caller=False):
     """The first words. After an unanswered transfer the agent comes back with a callback offer."""
+    if resume == "no_answer" and knows_caller:
+        return "Sorry, no one on the team could pick up just now. I still have your details. Shall I ask the team to call you back?"
     if resume == "no_answer":
         return ("Sorry, no one on the team could pick up just now. I can take your details so they call you back."
                 " May I have your name?")
@@ -251,7 +254,11 @@ def functions():
 # answers stay quick. Measured with voice_check.py (26 Dec 2026): over the caller 1 time a call, against 4 with nova-3.
 # eot_timeout_ms: the longest wait after a short answer such as a name, which Flux is often unsure about (a real call on
 # 27 Dec 2026 stayed silent after one; at 0.85 Flux only just took that word for a whole answer).
-LISTEN = {"type": "deepgram", "model": "flux-general-en", "version": "v2", "keyterms": ["Deskavo", "Pulse Tech AI"],
+# keyterms: first names a phone line garbles, so that they are expected. Without them "My name is Femi" was heard as "Debbie";
+# with them 4 of 4 voices were right, and days stayed days (30 Dec 2026). At most 100, and well under 500 tokens.
+NAMES = """Tunde Babatunde Femi Olu Kemi Chidi Ngozi Amina Fatima Ubaid Muhammad Ahmed Aisha Omar Hassan Priya Sundeep Harpreet
+Gurpreet Anjali Wei Ming Nguyen Jean Luc Chloe Siobhan Sean Tobey Zoe Thierry""".split()
+LISTEN = {"type": "deepgram", "model": "flux-general-en", "version": "v2", "keyterms": ["Deskavo", "Pulse Tech AI", *NAMES],
           "eot_threshold": 0.8, "eager_eot_threshold": 0.5, "eot_timeout_ms": 3000}
 
 

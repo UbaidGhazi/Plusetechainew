@@ -10,6 +10,7 @@ is checked again like the first one. Nothing about the caller goes to the logs.
 
 import math
 import re
+from difflib import SequenceMatcher
 from typing import TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -22,7 +23,7 @@ from .. import pack
 from ..site.advisor import recommend
 from .call_leads import PhoneCall, save_call_lead
 from .numbers import callback_number
-from .receptionist import functions
+from .receptionist import NAMES, functions
 
 EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]{2,}")
 
@@ -115,10 +116,55 @@ _AS_IN = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", """apple boy cat dog echo fox go
 river sun table umbrella van water x-ray yellow zebra""".split(), strict=True))
 
 
+UNSURE = "hard to hear on this call, please confirm the spelling"
+
+
 def _name_words(person):
     """Phone lines swap T, C and P: the first letter with a word lets the caller catch it, without spelling the name out again."""
     word = _AS_IN.get(person[0].upper())
     return f"{person}, with {person[0].upper()} as in {word}" if word else person
+
+
+_ABOUT_NAME = re.compile(r"\b(name|spell\w*|letter|heard|is that right)\b", re.I)
+
+
+def _spelling(call):
+    """(where in the call, the letters) of the last name spelled out; (0, "") when none was."""
+    found, asked, said = (0, ""), "", []
+    for i, turn in enumerate(call.heard):
+        if turn["role"] == "agent":
+            asked, said = turn["text"], []
+            continue
+        said.append(turn["text"])
+        if "business" in asked.lower() and "first name" not in asked.lower():
+            continue  # that is the business's name
+        if _ABOUT_NAME.search(f"{asked} {turn['text']}") and (letters := pack.spelled(" ".join(said))):
+            found = (i + 1, letters)
+    return found
+
+
+def _right_name(call, person):
+    """The name with the caller's own spelling, which wins over what was heard: the AI does not always use it. Each spelling
+    is used once, so that a later correction stays."""
+    if not pack.ON:
+        return person
+    fixes = call.memory.setdefault("name_fixes", {})
+    at, letters = _spelling(call)
+    words = person.split()
+    if words and letters and at > call.memory.get("spelling_used", 0):
+        call.memory["spelling_used"] = at
+        business = re.sub(r"[^a-z]", "", call.memory.get("known", {}).get("business", "").lower())
+        like = [SequenceMatcher(None, w.lower(), letters).ratio() for w in words]
+        i = like.index(max(like)) if max(like) >= 0.5 else 0
+        if len(letters) == 1:
+            words[0] = letters.upper() + words[0][1:]
+        # Not the business's name spelled, and a name we know well is not lost to one letter heard wrong.
+        elif letters not in business and not (words[i].title() in NAMES and like[i] >= 0.6):
+            words[i] = letters.capitalize()
+        if (fixed := " ".join(words)) != person:
+            fixes.pop(fixed.lower(), None)
+            fixes[person.lower()] = fixed
+    return fixes.get(person.lower(), person)
 
 
 _NUMBER = re.compile(r"(?<!\d)(?:\+?1[\s.-]*)?\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}(?!\d)")
@@ -135,8 +181,10 @@ def left_so_far(call):
     known = call.memory.get("known", {}) if pack.ON else {}
     calling = callback_number(call.caller)
     phone = pack.ON and not known.get("own") and (_said_number(call, calling) or known.get("phone"))
-    lines = [("Business", known.get("business")), ("Preferred time", call.memory.get("wanted") and f"{call.memory['wanted']} (not confirmed yet)")]
-    return {"name": known.get("name") or None, "phone": phone or call.caller}, "".join(f"\n{k}: {v}" for k, v in lines if pack.ON and v)
+    name = _right_name(call, known.get("name") or pack.ON and _spelling(call)[1].capitalize() or "")
+    lines = [("Name", call.memory.get("name_unsure") and UNSURE), ("Business", known.get("business")),
+             ("Preferred time", call.memory.get("wanted") and f"{call.memory['wanted']} (not confirmed yet)")]
+    return {"name": name if len(name) > 1 else None, "phone": phone or call.caller}, "".join(f"\n{k}: {v}" for k, v in lines if pack.ON and v)
 
 
 def _read_back(call, agreed, **details):
@@ -214,7 +262,7 @@ def validate(s, now):
     if name not in ("book_demo", "take_message"):
         return {}
     known = call.memory.setdefault("known", {}) if pack.ON else {}  # said earlier in the call: never asked for twice
-    person = _text(args.get("name"), 80) or known.get("name", "")
+    person = _right_name(call, _text(args.get("name"), 80) or known.get("name", ""))
     business = _text(args.get("business_name"), 120)
     if pack.ON and pack.only_a_kind(business):
         business = ""
@@ -258,6 +306,15 @@ def validate(s, now):
     asked_number = own and _said(call, "agent", re.compile(r"calling from", re.I))
     details = {"name": (person.lower(), _name_words(person)),
                "reach": (phone or email, "" if asked_number else "on the number you are calling from" if own else reach or email)}
+
+    # A caller who had to correct their name twice is not asked again: the team confirms it.
+    heard = (call.memory.get("read_back") or {}).get("name")
+    if pack.ON and heard and heard != person.lower():
+        call.memory["name_changes"] = call.memory.get("name_changes", 0) + 1
+        call.memory["read_back"]["name"] = person.lower() if call.memory["name_changes"] > 1 else heard
+        call.memory["name_unsure"] = call.memory["name_changes"] > 1
+    if call.memory.get("name_unsure"):
+        details.pop("name")
 
     if name == "take_message":
         reason = _text(args.get("reason"), 300)
@@ -375,6 +432,8 @@ def _request_text(data, call):
              else "Left a message with the AI receptionist on a phone call."]
     if data.get("preferredTime"):
         lines.append(f"Preferred time: {data['preferredTime']} (not confirmed yet)")
+    if call.memory.get("name_unsure"):
+        lines.append(f"Name: {UNSURE}")
     lines += [f"{label}: {data[key]}" for label, key in (("Business", "businessName"), ("Needs", "needs"), ("Reason", "reason"))
               if data.get(key)]
     lines += [f"{label}: {said}" for label, key in (("Kind of business", "business_kind"), ("Marketing today", "marketing_now"),

@@ -185,20 +185,22 @@ class Receptionist:
             return None
         [b] = rows
         sid, caller, resume = payload["c"], payload.get("f"), payload.get("r")
-        before = self._live.get(sid) if resume == "dropped" else None
+        before = self._live.get(sid) if resume else None  # nothing said before is asked again
         so_far = before["transcript"][-40:] if before else []
         voice = await self._pick_voice(payload.get("v") or (before and before["voice"]))
         model = voice_model(voice) or self.settings.voice or DEFAULT_VOICE
         name = agent_name(model)
-        self._live[sid] = {"transcript": transcript, "voice": voice}
+        memory = before["memory"] if before else {}
+        self._live[sid] = {"transcript": transcript, "voice": voice, "memory": memory}
         transcript.extend(so_far)
         prompt = receptionist_prompt(await self._facts_text(), b["hours"], b["time_zone"], self.now(), name,
                                      sees_number=bool(callback_number(caller)), so_far=so_far)
         rate = BROWSER_RATE if payload.get("t") else PHONE_RATE
-        return receptionist_settings(prompt, greeting_for(resume, name), self.settings.model, model, rate), PhoneCall(
+        greeting = greeting_for(resume, name, bool(memory.get("known", {}).get("name")))
+        return receptionist_settings(prompt, greeting, self.settings.model, model, rate), PhoneCall(
             call_sid=sid, business_id=self.business_id, caller=caller, time_zone=b["time_zone"], hours=b["hours"], started_at=self.now(),
             test=bool(payload.get("t")), can_transfer=bool(self.can_take_calls and self.settings.staff_number),
-            second_try=resume == "dropped", account_sid=payload.get("a"), voice=voice, heard=transcript)
+            second_try=resume == "dropped", account_sid=payload.get("a"), voice=voice, heard=transcript, memory=memory)
 
     async def function_call(self, name, args, call):
         return await self.actions.run(name, args, call)

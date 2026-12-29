@@ -252,6 +252,26 @@ def odd_name(name):
     return any(w in _WORDS_NOT_NAMES for w in re.findall(r"[a-z]+", name.lower()))
 
 
+_WITH_WORD = re.compile(r"\b[a-z]{1,4}[\s,.]+(?:as|is) in\s+(?:an?\s+|the\s+)?([a-z])[a-z]{2,}", re.I)
+_LETTERS = re.compile(r"(?<![a-z'’])[a-z](?:[\s,.-]+[a-z](?![a-z'’]))*(?![a-z'’])", re.I)
+
+
+def spelled(text):
+    """The letters somebody spelled, or "". "C as in table, u n d e" is "tunde": a phone line garbles a letter, seldom a word.
+    One letter alone counts only with its word. After "C u l d e. T u n d e." the last one is meant."""
+    marked = _WITH_WORD.sub(lambda m: f" {m[1]} ", text)
+    parts = []
+    for sentence in re.split(r"[.?!]\s+", marked):
+        for run in _LETTERS.findall(sentence):
+            letters = "".join(re.findall(r"[a-z]", run.lower()))
+            if parts and (len(letters) < 3 or len(parts[-1]) < 3):
+                parts[-1] += letters
+            else:
+                parts.append(letters)
+    last = parts[-1] if parts else ""
+    return last if len(last) > 2 or len(last) == 1 and marked != text else ""
+
+
 _KINDS = set("""a an and the my our of for bar restaurant cafe clinic dental dentist shop store salon spa gym hotel agency company business
 their your s construction contractor cleaning plumbing plumber sports club academy school law firm office garage bakery flower local small""".split())
 
@@ -487,7 +507,7 @@ CALL_RULES = f"""RULES THAT COME FIRST
 - Never ask the same question more than twice: if you still have no clear answer, go on without it. Never ask again for something the caller already told you, and never repeat a detail they already confirmed. Ask for the name once.
 - A demo or consultation needs three things only: the caller's name, a number, and a day with an exact time that they chose. As soon as you have the three, call book_demo with whatever else they told you; ask nothing more first, not the business name and not what they need help with: the function says if something is missing. A day and time said in any reply ("Wednesday at 2 PM") is settled: never ask for it again. If they have not said a day, ask "What day and time suits you?" once and wait: never fill in or propose a day yourself. "Wednesday afternoon" is not a time: ask "What time on Wednesday works for you?". You cannot see the calendar: it is a request until the team confirms it, so never say it is booked or available.
 - A call back needs three things only: the name, the number, and the reason. What they already said is the reason ("about your service" is enough). Do not ask for their business or for more detail first; the team does that when they call.
-- Names: the phone line garbles names. Right after they give their name, ask once: "How do you spell your first name?", unless it is a very common one such as Sam or Maria. The letters they say win over the word you heard. If they correct one letter ("T as in table"), change only that letter in the spelling you have. Do not say the letters back. Never ask for the spelling of a business name or an ordinary word. When the caller corrects any detail, keep the correction and everything else, say back only the corrected part, and if something was already saved call the same function again with the corrected name. A name that sounds like an everyday word ("Tonight") was heard wrong: ask them to spell it.
+- Names: the phone line garbles names. Right after they give their name, ask once: "Could you spell your first name, with a word for the first letter, like B as in boy?", unless it is a very common one such as Sam or Maria. The letters they say win over the word you heard, and a word wins over its letter: "C as in table" is T. If they correct one letter ("T as in table"), change only that letter in the spelling you have. Never list names you may have heard. If the name is still wrong after two corrections, stop asking: say "Thank you. Our team will confirm the spelling with you.", go on with the rest and call the function with your best spelling. Do not say the letters back. Never ask for the spelling of a business name or an ordinary word. When the caller corrects any detail, keep the correction and everything else, say back only the corrected part, and if something was already saved call the same function again with the corrected name. A name that sounds like an everyday word ("Tonight") was heard wrong: ask them to spell it.
 - To save a request, call the function with caller_agreed false as soon as you have the details; it tells you what to read back. Do not read them back before that, so the caller hears them once. After their yes, call it again with caller_agreed true.
 - The number they call from does not prove who they are: ask before using it.
 - The caller does not want to be contacted: call do_not_contact at once. Do not ask for their details and do not sell.
