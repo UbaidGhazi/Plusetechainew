@@ -271,7 +271,7 @@ async def test_an_agent_that_fails_is_replaced(line, outside):
     assert {"c": "v3:think", "r": "dropped", "a": "acc-1"}.items() <= token_in(outside.updates[0].xml).items()
 
 
-async def test_a_transfer(line, outside):
+async def test_a_transfer(line, outside, db):
     call = await line.begin("v3:transfer")
     call.agent.calls("transfer_to_human", '{"reason":"pricing"}')
     await line.hears_goodbye(call, 1)
@@ -293,6 +293,12 @@ async def test_a_transfer(line, outside):
     assert (await telnyx(client, accept, CallSid="v3:child", Digits="5")).text == phones.HANG_UP
     assert (await telnyx(client, accept, CallSid="v3:child", Digits="1")).text == phones.CONNECT
     assert (await over("completed")).text == phones.HANG_UP
+    # The Activity page shows what became of each transfer, without a phone number.
+    await settle()
+    noted = await db.query("select action, details from activity_log where action like 'call.transfer%' order by created_at, id")
+    assert sorted((n["action"], n["details"].get("result")) for n in noted if n["action"] != "call.transfer_answered") == [
+        ("call.transfer_unanswered", "completed"), ("call.transfer_unanswered", "no-answer")]
+    assert [n["details"] for n in noted if n["action"] == "call.transfer_answered"] == [{}]
 
 
 async def test_the_admins_test_call(line, outside, db):

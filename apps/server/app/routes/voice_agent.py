@@ -23,6 +23,7 @@ from urllib.parse import parse_qsl
 
 from fastapi import APIRouter, Body, Request, WebSocket
 from fastapi.responses import Response
+from starlette.background import BackgroundTask
 
 from ..activity import log_activity
 from ..agents import pack
@@ -63,8 +64,21 @@ def _payload(receptionist, request, call_sid=None):
     return payload
 
 
-def _twiml(text):
-    return Response(text, media_type="text/xml; charset=utf-8")
+def _twiml(text, after=None):
+    return Response(text, media_type="text/xml; charset=utf-8", background=after)
+
+
+def _note_transfer(request, action, **details):
+    """How a transfer ended, on the Activity page. Written after the phone company has its answer: the caller never waits."""
+    state = request.app.state
+
+    async def write():
+        try:
+            await log_activity(state.db, action, state.settings.business_id, entity_type="call", **details)
+        except Exception as err:
+            log.warning("voice: a transfer was not noted (%s)", error_code(err))
+
+    return BackgroundTask(write)
 
 
 @router.post("/api/voice/{company}/incoming")
@@ -91,11 +105,11 @@ async def accept(request: Request, company: str, _: FromPhone):
     if fields.get("Digits") != "1":
         return _twiml(phones.HANG_UP)
     receptionist.take(payload["c"])
-    return _twiml(phones.CONNECT)
+    return _twiml(phones.CONNECT, _note_transfer(request, "call.transfer_answered"))
 
 
-def _back_to_agent(receptionist, fields, payload, resume):
-    return _twiml(receptionist.stream_twiml(fields["CallSid"], fields.get("AccountSid"), payload.get("f"), resume, payload.get("v")))
+def _back_to_agent(receptionist, fields, payload, resume, after=None):
+    return _twiml(receptionist.stream_twiml(fields["CallSid"], fields.get("AccountSid"), payload.get("f"), resume, payload.get("v")), after)
 
 
 @router.post("/api/voice/{company}/dropped")
@@ -115,7 +129,10 @@ async def transfer_result(request: Request, company: str, _: FromPhone):
     if receptionist.was_taken(payload["c"]):
         return _twiml(phones.HANG_UP)
     # No answer, busy, voicemail or failed: the caller goes back to the agent, which offers a callback.
-    return _back_to_agent(receptionist, fields, payload, "no_answer")
+    status = fields.get("DialCallStatus", "")
+    note = _note_transfer(request, "call.transfer_unanswered",
+                          result=status if status in ("no-answer", "busy", "failed", "canceled", "completed") else "unknown")
+    return _back_to_agent(receptionist, fields, payload, "no_answer", note)
 
 
 @router.websocket(STREAM_PATH)

@@ -54,6 +54,12 @@ const FALLBACK_REASONS = {
 }
 
 /** One readable line for any activity log entry (lead history lines come from the lead labels). */
+const TRANSFER_RESULTS = {
+  'no-answer': 'nobody picked up',
+  busy: 'the line was busy',
+  completed: 'it was picked up, but nobody pressed 1 (or it was voicemail)',
+}
+
 export function describeAdminActivity(entry) {
   const d = entry.details ?? {}
   switch (entry.action) {
@@ -79,6 +85,10 @@ export function describeAdminActivity(entry) {
       return `FAQ version ${d.version} published (${d.items} answers)`
     case 'channel.state_changed':
       return `${CHANNEL_KIND_LABELS[d.kind] ?? d.kind} turned ${CHANNEL_STATE_LABELS[d.to]?.toLowerCase() ?? d.to}`
+    case 'call.transfer_answered':
+      return 'Phone transfer connected: a person pressed 1'
+    case 'call.transfer_unanswered':
+      return `Phone transfer not taken: ${TRANSFER_RESULTS[d.result] ?? 'the call did not connect'}. The caller went back to the AI`
     case 'channel.whatsapp_added':
       return `WhatsApp number ending ${d.numberEnding} added${d.monthlyLimit != null ? ` (${d.monthlyLimit} conversations a month)` : ''}`
     case 'whatsapp.needs_relink':
