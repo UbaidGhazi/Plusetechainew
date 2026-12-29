@@ -1,9 +1,9 @@
-"""Puts the OpenAI key and the live Stripe keys into the server's settings, by hand:
+"""Puts the Deepgram key, the OpenAI key and the live Stripe keys into the server's settings, by hand:
 
     sudo python3 /opt/deskavo/current/deploy/aws/keys.py
 
-It asks for each value (nothing shows while pasting; Enter leaves it as it is), checks it with OpenAI or Stripe, and restarts
-the API. If the API does not start with the new values, the old ones come back. It never prints a value.
+It asks for each value (nothing shows while pasting; Enter leaves it as it is), checks it with that company, and
+restarts the API. If the API does not start with the new values, the old ones come back. It never prints a value.
 """
 
 import getpass
@@ -30,13 +30,14 @@ def ask(name, starts):
             return None
         if re.fullmatch(rf"(?:{starts})[A-Za-z0-9_-]{{16,}}", value):
             return value
-        print(f"  That is not it: it must start with {starts.replace('|', ' or ')}. Try again.")
+        hint = f"it must start with {starts.replace('|', ' or ')}" if starts else "a key is one long word of letters and digits"
+        print(f"  That is not it: {hint}. Try again.")
 
 
-def get(url, key):
+def get(url, key, scheme="Bearer"):
     """(status, answer)"""
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"}), timeout=20) as r:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": f"{scheme} {key}"}), timeout=20) as r:
             return r.status, json.load(r)
     except urllib.error.HTTPError as err:
         return err.code, {}
@@ -89,6 +90,10 @@ def main():
     with open(ENV, encoding="utf-8") as f:
         text = f.read()
     values = {}
+    if key := ask("Deepgram key", ""):
+        if get("https://api.deepgram.com/v1/projects", key, "Token")[0] != 200:
+            sys.exit("Deepgram does not accept this key. Nothing changed.")
+        values["DEEPGRAM_API_KEY"] = key
     if key := ask("OpenAI key", "sk-"):
         if get("https://api.openai.com/v1/models", key)[0] == 401:
             sys.exit("OpenAI does not accept this key. Nothing changed.")

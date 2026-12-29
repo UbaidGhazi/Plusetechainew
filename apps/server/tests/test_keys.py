@@ -13,6 +13,7 @@ ADDRESS = "https://a.test/api/stripe/events"
 def test_only_the_named_settings_change():
     text = "A=1\n# STRIPE_SECRET_KEY=no\nSTRIPE_SECRET_KEY=old\nB=2"
     out = keys.with_values(text, {"STRIPE_SECRET_KEY": r"new\1", "OPENAI_API_KEY": "k"})
+    assert keys.with_values("K=a\nB=2\nK=b\n", {"K": "c"}) == "K=c\nB=2\nK=c\n"  # a setting written twice: both change
     assert out == "A=1\n# STRIPE_SECRET_KEY=no\nSTRIPE_SECRET_KEY=new\\1\nB=2\nOPENAI_API_KEY=k\n"
 
 
@@ -20,6 +21,8 @@ def test_a_wrong_kind_of_key_is_asked_again(monkeypatch):
     typed = iter(["sk_test_" + "a" * 20, " rk_live_" + "a" * 20 + " "])
     monkeypatch.setattr(keys.getpass, "getpass", lambda _: next(typed))
     assert keys.ask("Stripe", "sk_live_|rk_live_") == "rk_live_" + "a" * 20
+    typed = iter(["two words", "b" * 40])
+    assert keys.ask("Deepgram key", "") == "b" * 40
 
 
 def test_payments_go_live_only_when_stripe_is_ready(monkeypatch):
