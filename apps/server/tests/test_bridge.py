@@ -297,6 +297,34 @@ async def test_a_caller_who_talks_is_not_spoken_over(call):
     await until(lambda: any(m.get("message") == MISSED for m in c.agent.sent if not isinstance(m, bytes)))
 
 
+async def test_a_word_that_was_not_heard_is_asked_for_soon(call):
+    """A real call: the caller said their name, no words came of it, and the line was silent until they said "Hello?"."""
+    c = await call(timing={"quiet_after": 1, "filler_after": 5})
+    now = asyncio.get_running_loop().time
+
+    def said():
+        return [m["message"] for m in c.agent.sent if not isinstance(m, bytes) and m["type"] == "InjectAgentMessage"]
+
+    c.agent.says(b"\x10" * 80)  # "What's your name?"
+    await asyncio.sleep(0.5)
+    c.phone.sends(media(*[0x10] * 800))  # a click: not a word
+    await asyncio.sleep(0.05)
+    assert not c.bridge.lost
+    c.phone.sends(media(*[0x10] * 1600))
+    await until(lambda: c.bridge.lost)
+    spoke = now()
+    await until(lambda: said() == [MISSED])
+    assert 0.5 < now() - spoke < 0.9  # not the 1.6 of a caller who is thinking
+
+
+async def test_an_agent_cut_off_by_nothing_goes_on_soon(call):
+    c = await call(timing={"quiet_after": 1, "filler_after": 5})
+    c.agent.says(b"\x10" * 80, {"type": "UserStartedSpeaking"})
+    await until(lambda: c.bridge.lost)
+    c.agent.says({"type": "ConversationText", "role": "user", "content": "Store visits."})
+    await until(lambda: not c.bridge.lost)  # the words came: the answer gets its usual time
+
+
 async def test_a_broken_line_is_not_a_hang_up(call):
     c = await call()
     c.phone.hang_up()

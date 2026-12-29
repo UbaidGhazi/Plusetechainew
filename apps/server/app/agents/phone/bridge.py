@@ -42,6 +42,10 @@ AFTER_MARK = "deskavo-after"
 WARN_BEFORE_SECONDS = 60
 GREETING_MAX_SECONDS = 15  # the caller is always heard again after this
 QUIET = b"\xff"  # mu-law silence
+A_WORD_SECONDS = 0.24  # this much sound from the caller is a word, not a click
+# How much of the usual wait is left when the caller's words seem lost. With less, words that are only late are asked for again.
+LOST = 0.65
+ECHO_SECONDS = 0.4  # the agent's own voice may still come back from the caller's phone
 FILLERS = ["One moment, please.", "Just a second, let me check."]
 MISSED = "Sorry, I missed that. Could you say it again, please?"
 STILL_THERE = "Are you still there? Take your time, I am listening."
@@ -98,6 +102,8 @@ class Bridge:
         self.loud_at = 0  # when the caller last made a sound
         self.agent_at = self.nudged_at = 0  # when the agent's socket last sent anything, and when we last asked it to speak up
         self.owed = False  # the caller made a sound, and no answer to it has started
+        # Seconds of sound since the agent spoke; LOST when the caller spoke (or cut the agent off) and no words came of it.
+        self.sound, self.lost = 0, 0
         self.nudges, self.asked_at, self.slowest = 0, None, 0
         self.stream = {}  # streamSid, for a phone company that uses one
         self.started = self.ready = self.done = False
@@ -138,15 +144,28 @@ class Bridge:
         if self._in_greeting():
             self.greeting_ends = self.plays_until + 0.8
         if not self.filler_playing:
-            self.owed = False
+            self.owed, self.lost = False, 0
+            self.sound = 0
             if self.asked_at:
                 self.slowest, self.asked_at = max(self.slowest, asyncio.get_running_loop().time() - self.asked_at), None
         self._watch_silence()
 
     def _watch_silence(self, wait=None):
-        """Starts the wait again: a caller who has just been asked something gets a little longer than one who waits for us."""
+        """Starts the wait again: a caller who has just been asked something gets a little longer than one who waits for us. When their
+        words were lost the wait is short. (Deepgram ends a turn after 3 seconds of silence: it is just longer.)"""
         still_playing = max(0, self.plays_until - asyncio.get_running_loop().time())
-        self._later("quiet", still_playing + (wait or self.quiet_after * (1 if self.owed else 1.6)), self._quiet)
+        self._later("quiet", still_playing + (wait or self.quiet_after * (self.lost or (1 if self.owed else 1.6))), self._quiet)
+
+    def _heard_sound(self, frame):
+        """The caller spoke after the agent did. If no words come of it, the agent asks again soon, not after a long silence."""
+        now = asyncio.get_running_loop().time()
+        self.loud_at = now
+        if not self.ready or self.owed or self._in_greeting() or now < self.plays_until + ECHO_SECONDS:
+            return
+        self.sound += len(frame) / (((self.settings.get("audio") or {}).get("input") or {}).get("sample_rate") or 8000)
+        if self.sound >= A_WORD_SECONDS:
+            self.owed, self.lost = True, LOST
+            self._watch_silence()
 
     def _refused(self):
         """Deepgram did not say our words, as someone was speaking."""
@@ -163,8 +182,9 @@ class Bridge:
         if self.nudges >= MAX_NUDGES:
             return
         self.owed = self.owed or self.loud_at > self.plays_until  # they did answer, but it was not heard (a short word)
-        if (heard := asyncio.get_running_loop().time() - self.loud_at) < self.quiet_after:
-            self._watch_silence(self.quiet_after - heard)  # they are talking: never spoken over
+        wait = self.quiet_after * (self.lost or 1)
+        if (heard := asyncio.get_running_loop().time() - self.loud_at) < wait:
+            self._watch_silence(wait - heard)  # they are talking: never spoken over
             return
         self.nudges, self.nudged_at = self.nudges + 1, asyncio.get_running_loop().time()
         log.info("voice: the line was quiet, so the agent spoke up (%s)", "an answer was missing" if self.owed else "waiting for the caller")
@@ -302,7 +322,7 @@ class Bridge:
                 if not self._in_greeting():
                     now = asyncio.get_running_loop().time()
                     self.interrupted += now < self.plays_until
-                    self.plays_until, self.owed = now, True
+                    self.plays_until, self.owed, self.lost = now, True, LOST
                     self._watch_silence()
                     await self._to_phone("clear")
             case "ConversationText":
@@ -312,7 +332,7 @@ class Bridge:
                     self.transcript.append({"role": "caller" if caller else "agent", "text": text})
                 if caller:  # they have finished a turn: if no answer starts soon, say something short
                     self._later("filler", self.filler_after, self._filler)
-                    self.nudges, self.owed, self.asked_at = 0, True, asyncio.get_running_loop().time()
+                    self.nudges, self.owed, self.lost, self.asked_at = 0, True, 0, asyncio.get_running_loop().time()
                     self._watch_silence()
             case "FunctionCallRequest":
                 self._stop("filler")  # it would only be said after the answer
@@ -380,7 +400,7 @@ class Bridge:
             case "media" if payload := (message.get("media") or {}).get("payload"):
                 frame = base64.b64decode(payload + "=" * (-len(payload) % 4))
                 if _is_speech(frame):
-                    self.loud_at = asyncio.get_running_loop().time()
+                    self._heard_sound(frame)
                 if self._in_greeting():
                     frame = QUIET * len(frame)
                 if self.ready:
