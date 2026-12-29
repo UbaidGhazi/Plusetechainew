@@ -117,7 +117,7 @@ async def test_a_restaurant_that_wants_marketing_hears_growthos_first(call, chat
     assert "GrowthOS" in reply["text"] and "Lead Desk" not in reply["text"]
     known = {"business_kind": "a store", "business_name": "Harbour Books", "marketing_now": "word of mouth", "outcome": "new customers"}
     said = await call()("suggest_plan", channels=["phone"], goal="more_customers", **known)
-    assert said.startswith("Recommend GrowthOS first") and "winning new customers and bringing past ones back" in said
+    assert said.startswith("First give one or two of these ideas") and "winning new customers and bringing past ones back" in said
     do = call()
     first, second = [await do("suggest_plan", channels=["phone"], goal="answer_customers") for _ in range(2)]
     assert first.count("GrowthOS") == 1 and "GrowthOS" not in second  # offered once a call
@@ -335,7 +335,7 @@ async def test_marketing_is_recommended_only_after_four_questions(call):
         assert "Do not recommend anything yet" in said and asked in said
         given[key] = answer
     # A caller who does not answer is not asked again.
-    assert (await do("suggest_plan", channels=[], goal="more_customers", **given)).startswith("Recommend GrowthOS first")
+    assert (await do("suggest_plan", channels=[], goal="more_customers", **given)).startswith("First give one or two of these ideas")
 
 
 async def test_no_price_is_brought_up_unasked(call):
@@ -344,6 +344,40 @@ async def test_no_price_is_brought_up_unasked(call):
     assert "has not asked about a price" in await do("check_price", product="GrowthOS")
     talk(do, "Would you like a consultation?", "How much is it?")
     assert "No approved price" in await do("check_price", product="GrowthOS")
+
+
+async def test_a_caller_who_asks_for_advice_gets_it(call):
+    ask = call()
+    args = {"channels": [], "goal": "more_customers"}
+    talk(ask, "How can I help?", "What is GrowthOS?")
+    said = await ask("suggest_plan", **args)
+    assert said.startswith("Answer first") and "marketing and growth service" in said and "What kind of business do you run?" in said
+    talk(ask, "What kind of business do you run?", "A fashion store. What do you advise?")
+    said = await ask("suggest_plan", **args, business_kind="a fashion store")
+    assert "one clear offer" in said and "marketing and growth service" in said and "Do not recommend" not in said
+    again = await ask("suggest_plan", **args, business_kind="a fashion store")
+    assert "one clear offer" in again and "do not describe it again" in again and "marketing and growth service" not in again
+
+
+@pytest.mark.parametrize("problem, name, idea", [
+    ("I run a football academy, attendance takes hours.", "AcademyOS", "marks attendance"),
+    ("Scheduling my crews is a mess.", "TradesOS", "weekly schedule"),
+    ("We are in IT recruitment, screening is slow.", "TalentOS", "must-have skills"),
+])
+async def test_advice_for_the_services_in_development(call, problem, name, idea):
+    ask = call()
+    talk(ask, "How can I help?", problem, "I see.", "What would you recommend?")
+    said = await ask("suggest_plan", channels=["phone"], goal="answer_customers")
+    assert name in said and idea in said and "in development" in said and "discovery call" in said
+
+
+async def test_what_else_there_is_and_a_plan_still_works(call):
+    ask = call()
+    talk(ask, "How can I help?", "What do you have besides the receptionist?")
+    said = await ask("suggest_plan", channels=["phone", "website"], goal="answer_customers")
+    assert all(name in said for name in ("GrowthOS", "AcademyOS", "TradesOS", "TalentOS")) and "what kind of business" in said
+    talk(ask, "What kind of business do you run?", "A dental clinic, we miss calls.")
+    assert "fits" in await ask("suggest_plan", channels=["phone"], goal="answer_customers", business_kind="a dental clinic")
 
 
 async def test_the_same_call_again(db, call):

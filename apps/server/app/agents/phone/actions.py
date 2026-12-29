@@ -235,21 +235,43 @@ def _learn(args, call):
     return next((q for key, q in _QUESTIONS.items() if key not in profile and _asks(call, key)), None)
 
 
+def _describe(call, key):
+    """How the agent brings up a service: what it is only the first time, so the caller never hears the same words twice."""
+    again = key in call.memory.get("services", [])
+    call.memory["services"] = [key]
+    s = pack.SERVICES[key]
+    return (f'Then say in a few new words how {s["name"]} helps with exactly that. They know what it is: do not describe it again.' if again
+            else f'Then say how {s["name"]} helps with that; if you have not described it yet: "{s["say"]}"')
+
+
 def _plan_question(args, call):
+    said = [t["text"] for t in call.heard if t["role"] == "caller"]
+    if said and pack.asks_what_we_offer(said[-1]):
+        known = _remember(args, call).get("business_kind")
+        return _say(f'Answer that first: "{pack.all_services_passage()["say"]}"' + ("" if known else " Then ask what kind of business they run."))
+    wants_advice = pack.ON and bool(said) and bool(pack.WANTS_ADVICE.search(said[-1]))
     if pack.ON and args.get("goal") in ("more_customers", "both"):
-        if question := _learn(args, call):
+        question = _learn(args, call)
+        # Somebody who asks for advice gets it, once we know what kind of business it is for.
+        if question and not (wants_advice and call.memory["profile"].get("business_kind")):
+            if said and "growthos" in said[-1].lower():  # they asked about it: an answer comes before a question
+                about = pack.SERVICES["growth"]["say"].replace("That points to GrowthOS,", "GrowthOS is")
+                return _say(f'Answer first: "{about}" Then ask only this: "{question}"')
             return _say(f'Do not recommend anything yet. Ask only this: "{question}" If they already said it, do not ask: call suggest_plan'
                         " again with it. After their answer call suggest_plan again with everything they told you.")
         # Marketing comes first: a front-desk plan alone does not bring customers.
-        call.memory["services"] = ["growth"]
-        s = pack.SERVICES["growth"]
         also = " Then say a phone, website or WhatsApp desk can be added for the enquiries." if args["goal"] == "both" else ""
-        return _say(f'Recommend GrowthOS first: "{s["say"]}"{also} Ask which matters most if they have not said, then offer a free'
-                    " consultation with our team.")
+        return _say(f'First give one or two of these ideas, fitted to their business: {pack.IDEAS["growth"]}'
+                    f' {_describe(call, "growth")}{also} Then ask one thing: which matters most, if they have not said, or whether'
+                    " they would like a free consultation with our team.")
     if pack.ON:
         _remember(args, call)
     asked = args.get("channels") if isinstance(args.get("channels"), list) else []
     channels = list(dict.fromkeys(c for c in asked if c in ("phone", "website", "whatsapp")))
+    service = next((k for t in reversed(said) if (k := pack.service_for(t))), None)
+    if service in pack.IDEAS and (wants_advice or not channels):  # they are not after a front-desk plan
+        return _say(f'Give one or two of these ideas, fitted to what they told you: {pack.IDEAS[service]}'
+                    f' {_describe(call, service)} Then offer a free discovery call.')
     if not channels:
         return _say("Ask where their customers reach them: phone calls, a website, or WhatsApp.")
     return {"data": {"channels": channels, "calls": _count(args.get("monthly_call_minutes")), "chats": _count(args.get("monthly_chats"))}}

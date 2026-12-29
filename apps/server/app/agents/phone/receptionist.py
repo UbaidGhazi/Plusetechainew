@@ -37,7 +37,7 @@ BACKUP_THINK = {"type": "anthropic", "model": "claude-haiku-4-5", "temperature":
 DESKAVO_SPOKEN = r'\{"word": "Deskavo", "pronounce": "dˈɛskəvoʊ"\}'
 MAX_KNOWLEDGE_CHARS = 18_000  # keeps every turn quick; the most useful passages come first
 # Deepgram cuts a longer prompt off (25,000 characters for the models it runs), so the knowledge makes room.
-MAX_PROMPT_CHARS = 24_500
+MAX_PROMPT_CHARS = 24_900
 MAX_SO_FAR_CHARS = 3_000
 KIND_ORDER = ["plan", "about", "faq", "policy", "page"]
 
@@ -72,7 +72,9 @@ def knowledge_for_call(passages):
     """Approved passages as plain text, safest and most useful first, within the size limit."""
     allowed = [p for p in passages if (p.get("locale") or "en") == "en"
                and not any(refused.search(f"{p['title']} {p['body']}") for _, refused in NEVER_IN_KNOWLEDGE)]
-    allowed.sort(key=lambda p: KIND_ORDER.index(p["kind"]) if p["kind"] in KIND_ORDER else 99)
+    # With the pack's longer rules not everything fits: what cannot be ordered yet goes behind the live plans and their limits.
+    soon = {p["name"] for p in PLANS if pack.ON and p.get("comingSoon")}
+    allowed.sort(key=lambda p: (KIND_ORDER.index(p["kind"]) if p["kind"] in KIND_ORDER else 99, p["title"] in soon))
     out, size = [], 0
     for p in allowed:
         body = pack.without_prices(p["body"])
